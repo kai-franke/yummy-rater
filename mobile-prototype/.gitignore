@@ -1,0 +1,13 @@
+/node_modules/
+/.expo/
+/dist/
+/android/
+/ios/
+*.apk
+*.keystore
+*.jks
+*.p12
+*.idsig
+/.hallmark/
+*.log
+.env*

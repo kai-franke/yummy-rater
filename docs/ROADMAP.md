@@ -1,0 +1,41 @@
+# Reihenfolge bis zum Pilotbetrieb
+
+[Produkt](../PRODUCT.md) · [Umfang](MVP.md) · [Migration](MIGRATION.md)
+
+Der Plan ordnet die Arbeit nach überprüfbaren Ergebnissen. Die Nummern A1–A13 beziehen sich auf die [Abnahmefälle](MVP.md).
+
+**Aktueller Stand.** Der [Expo-Prototyp](../mobile-prototype/README.md) startet mit Design B und deckt Teile der Schritte 1 und 4 mit Beispieldaten ab. Im [Gerätetest](GERAETETEST.md) unter Android 11 führten virtuelle Kamera, manuelle Eingabe und Kachel zum selben Produkt. Auch nach dem Beenden und Neustarten der App im Flugmodus blieben eigene und simulierte fremde Bewertungen getrennt. Auf einem iPhone und einem Android-Telefon stehen noch Versuche mit echten Packungen und ein Neustart im Flugmodus aus. Für den Pilotbetrieb ist der Umgang mit den Diagnoseereignissen von ML Kit zu klären.
+
+**Kosten früh prüfen.** Vor einem externen Pilotbetrieb die Originale zählen und messen, Mailversand prüfen und den [Kostenvergleich](KOSTEN.md) mit tatsächlichen Größen aktualisieren. Erst nach erfolgreichem lokalem Versuch Supabase Free mit synthetischen Konten erproben. Vor einer kostenpflichtigen Verteilung den Bedarf an TestFlight, Apple-Anmeldung und Google Play klären.
+
+## Zwei Risiken zuerst prüfen
+
+**Am Regal.** In einem Expo-Entwicklungsbuild auf je einem iPhone und Android-Gerät dieselbe reale Packung in beiden Sprachen scannen, manuell eingeben und offline wiederfinden. Eine kontrollierte Testidentität und lokale Beispieldaten genügen für diesen Versuch. Produktcodes beider Geräte, Fehllesungen und Zeit bis zur sichtbaren eigenen Bewertung vergleichen.
+
+**Beim Umzug.** Unabhängig davon einen synthetischen Altbestand anlegen. Google und GitHub mit gleicher lokaler Kennung, unklare Herkunft, ungültige Codes, fehlende Fotos und doppelte Importe simulieren. Vor einer produktiven Umstellung die ungeklärten Fälle mit dem tatsächlichen Bestand abgleichen.
+
+## Lieferbare Schritte
+
+| Schritt | Voraussetzung | Vorführbares Ergebnis | Prüfung |
+| --- | --- | --- | --- |
+| 1 · Wiedererkennen | Keine | Ein eigener und ein nur geteilter Testeintrag lassen sich auf beiden Geräten im Flugmodus unterscheiden. Die Kamera kann verweigert werden. | A2, A9 teilweise |
+| 2 · Umzug proben | Keine | Zweimaliger Probeimport mit Kontrollbericht, gesperrten unklaren Zuordnungen und getesteter Wiederherstellung. | A13 |
+| 3 · Konto öffnen | Erkenntnisse aus 2 | Erstanmeldung über Google, Apple, GitHub und passwortlose E-Mail. Das richtige Konto öffnet sich nach Neustart offline. | A1 |
+| 4 · Zu Hause bewerten | 1, 3 | Ein Produkt mit oder ohne Code anlegen, bewerten und erneut scannen. Foto und Notiz überstehen einen Neustart. | A2–A5 |
+| 5 · Geräte abgleichen | 4 | Externe Angaben ergänzen, Konflikte entscheiden, Packungen zusammenführen und Einträge offline löschen. | A4, A6, A10, A11 |
+| 6 · Mit anderen teilen | 5 | Zwei Kontakte per Link und QR-Code einladen, verschieden berechtigen, finden und wieder entfernen. | A7–A9 |
+| 7 · Eigene Daten kontrollieren | 6 | Export lesen und Testkonto löschen. Ein getrenntes Empfängergerät holt den Entzug nach. | A12 |
+| 8 · Pilotbetrieb freigeben | 2–7 | Vollständigen Umzug samt Rückkehrprobe belegen. Auf beiden Plattformen und in beiden Sprachen alle Fälle mit dem Release-Kandidaten prüfen. | A1–A13 |
+
+Deutsch, Englisch, Barrierefreiheit und Verhalten bei fehlendem Netz gehören in jeden Schritt. Ein späterer öffentlicher Start braucht eine eigene Entscheidung.
+
+## Offene Details mit vorgeschlagenen Vorgaben
+
+| Thema | Vorschlag |
+| --- | --- |
+| Sortierung | Mit „Zuletzt von mir bearbeitet“ starten. Danach die gewählte Sortierung beibehalten. |
+| Suche | Bei „Kontakt Lisa“ und „mindestens vier Sterne“ sollen beide Kriterien auf Lisas Urteil zutreffen. Ein gutes Urteil eines anderen Kontakts reicht dafür nicht. |
+| Freigaben | „Alle“ umfasst aktuelle und künftige Bewertungen. Unbewertete Einträge bleiben privat. Bei einem neuen eigenen Foto oder einer geänderten Notiz die bestehende Freigabe am Eingabefeld sichtbar machen. |
+| Ohne Code | Gleichnamige Produkte verschiedener Personen zunächst getrennt lassen. Zusammengehörigkeit lässt sich am Namen allein nicht sicher erkennen. |
+| Anmeldung | Für passwortlose E-Mail im Prototyp Einmalcode und Rückkehr per Link auf beiden Plattformen vergleichen. |
+| Technik | Vor einer dauerhaften Festlegung von Backend, Identitätsdienst und Bildspeicher die [Prüfungen im Architekturvorschlag](ARCHITECTURE.md) und die Bestandsaufnahme auswerten. |

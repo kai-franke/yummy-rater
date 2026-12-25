@@ -1,0 +1,26 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Dose (deal 1/3, seed mobile-native-app-personal-1c35·a846a08e·2026-12-21·r0)
+ * nav: collection · signature: packshot and repurchase · states: empty, full, saved, error
+ * dose: white, Yummy yellow action · axes: light/grotesk-sans/chromatic-green · posture: restrained · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S5 R4 V4 · weakest: hierarchy on small screens, keep own opinion first */
+/* Hallmark · waive 39b · collection rows and shelf cards are press targets · the packshot and repurchase answer open the same product anywhere on its row while Scannen stays 48px tall */
+:root {
+  --color-paper: #fffcf5;
+  --color-focus: #17654b;
+  --color-accent: #f1cb42;
+  --color-accent-ink: #1c2823;
+}
+html,
+body {
+  overflow-x: clip;
+  background: var(--color-paper);
+}
+:focus-visible {
+  outline: 3px solid var(--color-focus) !important;
+  outline-offset: -3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

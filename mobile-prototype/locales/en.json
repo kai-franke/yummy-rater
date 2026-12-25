@@ -1,0 +1,5 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Yummy Rater uses the camera to scan product barcodes."
+  }
+}

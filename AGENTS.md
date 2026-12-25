@@ -1,0 +1,20 @@
+# Yummy Rater
+
+## Orientierung
+
+- [Produkt und Dokumentenübersicht](PRODUCT.md), [Glossar](GLOSSARY.md) und [Produktentscheidungen](docs/REQUIREMENTS.md) beschreiben die geplante native App. Q45 ergänzt die Anmeldung um GitHub. Q46 legt die Auswahl beim Zusammenführen fest.
+- [Roadmap](docs/ROADMAP.md) und [Abnahmeszenarien](docs/MVP.md) helfen bei der Auswahl und Prüfung eines Ausbauschritts. [Design B · Regal](docs/DESIGN.md) ist als Startansicht festgelegt. Weitere Vorschläge in Architektur, Datenmodell und Gestaltung bleiben offen.
+- Der aktuelle Checkout enthält die bisherige Next.js-App. Verwende sie als Quelle für Fachverhalten, Bildmaterial und [Datenübernahme](docs/MIGRATION.md). Die neue App zielt auf React Native mit Expo, iOS und Android, Deutsch und Englisch.
+
+## Bei der Entwicklung
+
+- Formuliere den betroffenen Nutzungsfall und prüfe beobachtbares Verhalten. Bei Änderungen am Scan auch manuelle Eingabe, fehlendes Netz und Wiederanlauf prüfen.
+- Trenne eigene Daten, fremde Freigaben und Zugriffsentscheidungen. Prüfe Entzug, Kontowechsel und Sichtbarkeit optionaler Felder mit unterschiedlichen Testkonten.
+- Für den Umzug synthetische Testdaten verwenden. Bestehende Konten und Originalbilder erhalten. Keine echten Kontodaten, Fotos, Zugangsdaten oder Datenbankabzüge ins Repository aufnehmen.
+- Wenn sich eine vereinbarte Regel ändert, aktualisiere die zugehörigen Anforderungen und Abnahmefälle. Berichte, welche Plattformen und Szenarien tatsächlich geprüft wurden.
+
+## Aktueller Stand der Werkzeuge
+
+`npm run dev`, `npm run lint` und `npm run build` im Projektverzeichnis betreffen die Web-App. Sie verwendet `MONGODB_URI` und beim Build Roboto über Next.js. In der vorbereiteten Cloud-Umgebung stehen Hinweise zum lokalen Start und zur Schriftkonfiguration im Start-Skill.
+
+Der [Bedienprototyp](mobile-prototype/README.md) ist ein getrenntes Expo-Projekt. In `mobile-prototype/` mit `npm ci` installieren. Dort prüfen `npm test` die Logik und `npm run bundle` den Export für iOS, Android und Web. Anschließend prüft `npm run test:camera` die Testbarcodes mit Chromium und Poppler im Webexport. `npm run web` startet die Webansicht und `npm start` die Expo-Entwicklung, jeweils auf Port 4388. Ein Bundle ersetzt keinen [Gerätetest](docs/GERAETETEST.md). Keine produktiven Daten in die Demo übernehmen. Vor einer Dienstwahl [Kosten und Grenzen](docs/KOSTEN.md) prüfen.

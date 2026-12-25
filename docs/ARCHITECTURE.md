@@ -1,0 +1,100 @@
+# Architektur für die native App
+
+[Produkt](../PRODUCT.md) · [Kosten und vier Backends im Vergleich](KOSTEN.md) · [Datenmodell](DATA-MODEL.md) · [Umsetzung](ROADMAP.md)
+
+**Für den Pilotbetrieb mit der Familie empfehle ich SQLite auf dem Gerät und Supabase Free in einer EU-Region.** Die App liest bei jedem Scan lokal. PostgreSQL, Auth und privater Bildspeicher sind zunächst die einzigen geplanten Cloud-Bausteine neben dem E-Mail-Versand. So lässt sich ein Pilotbetrieb ohne laufende Plattformgebühr erproben. Bilder, Mailversand, Verfügbarkeit und Altzugänge können diese Wahl ändern.
+
+Festgelegt sind React Native mit Expo, iOS und Android, die vier Zugänge und das Verhalten gemäß [Anforderungskatalog](REQUIREMENTS.md). Der [Bedienprototyp](../mobile-prototype/README.md) arbeitet ausschließlich mit lokalen Beispielen. Das folgende Serverkonzept ist ein Vorschlag. Für den Prototyp wurde kein Dienst gebucht und keine Verbindung zu Nutzerdaten hergestellt.
+
+Im [Geräteversuch](GERAETETEST.md) lesen `expo-camera` auf dem Telefon und ZXing im Browser dieselben Testcodes. Beide Wege und die manuelle Eingabe nutzen die gleiche Prüfung der GTIN. Auf dem Telefon liegen die Demodaten in einer SQLite-Datenbank für eine einzige Testidentität. Eine eindeutige Spalte pro normalisierter GTIN verhindert doppelte Codes. Diese vereinfachte Struktur enthält weder eine Trennung nach Konten noch eine Warteschlange zum Abgleich.
+
+## Ein Scan im Flugmodus
+
+1. Die Kamera oder die manuelle Eingabe liefert eine Kennung. Ein gemeinsamer Ablauf validiert sie, beendet den Scan und unterdrückt Mehrfachmeldungen desselben Vorgangs.
+2. Die App fragt die lokale Datenbank des aktiven Kontos nach eigenem Produkt und erlaubten Kontakturteilen. Die Anzeige hängt weder vom Server noch von Open Food Facts ab.
+3. Fehlen Angaben, öffnet sich die Erfassung. Die App kann online ergänzende Daten anfordern. Bei einem unbekannten Offline-Code speichert sie den Eintrag erst auf Wunsch.
+4. Eine lokale Transaktion schreibt den gewählten Zustand und den Auftrag zur Übertragung zusammen. Die Oberfläche bestätigt „Auf diesem Gerät gespeichert“. Erst der bestätigte Abgleich macht daraus „Synchronisiert“.
+5. Beim nächsten erreichbaren Abgleich überträgt die App Änderungen, holt Freigaben und Widerrufe ab und ergänzt fehlende Produktdaten. Nutzerangaben haben Vorrang.
+
+## Bausteine und Alternativen
+
+| Entscheidung | Vorschlag und Begründung | Was der Prototyp zeigen muss |
+| --- | --- | --- |
+| Oberfläche | Expo mit TypeScript und nativen Bedienelementen. Die bisherige Next.js-Oberfläche mit Material UI und DOM-Kamera gehört zur Web-App. Die neue App übernimmt Bildmaterial und Verhalten. | Kamera, manuelle Alternative, große Schrift und Navigation auf echten Geräten prüfen. |
+| Kamera | `expo-camera` als erster Kandidat für Verpackungscodes und Einladungs-QR. Beide Modi getrennt halten. | Erkennungsqualität bei Spiegelung und wenig Licht, Berechtigungswechsel, führende Nullen und Unterschiede zwischen iOS und Android messen. |
+| Lokaler Speicher | SQLite über `expo-sqlite` für Sammlung, Suchdaten, Aufträge und Abgleichstand. Vorschaubilder und ausstehende Originale liegen in kontogebundenen Dateien. | Neustart nach lokalem Speichern, Platzmangel und Unterbrechung einer Bildübertragung nachstellen. |
+| Suche | Zuerst exakte Codezuordnung. Für Text eine lokale, fehlertolerante Suche erproben, etwa mit Fuse.js. Eingaben aus privaten Notizen bleiben auf dem Gerät. | Trefferqualität beider Sprachen, Speicher und Antwortzeit mit repräsentativem Umfang prüfen. |
+| Backend | Eine schmale serverseitige Abgleichfunktion in PostgreSQL, über Supabase RPC aufgerufen. Änderungen nur über geprüfte Operationen erlauben. Die bisherige Next.js-API liefert ganze Nutzerobjekte und kennt keine Geräteversionen. | Wiederholung aus beiden mobilen Clients, Entzug, Versionskonflikt und unterbrochene Antwort mit echten Zugriffsregeln prüfen. |
+| Zentrale Daten | PostgreSQL mit Eindeutigkeitsregeln und Transaktionen. Rechte pro Zeile (RLS) und eine explizite Auswahl zulässiger Felder kombinieren. Die App hat keinen direkten Lesezugriff auf private Kontaktzeilen. MongoDB bleibt Quelle für den Umzug. | Zugriff auf Rohdaten, private Felder und fremde Objekte auch bei manipulierten Anfragen ausschließen. Rückkehr zum Altbestand erproben. |
+| Bilder | Privater Supabase Storage für neue Bilder, Vorschauen auf dem Gerät erzeugen. Cloudinary vor jeder Kopie auf belegte Bytes und kontrollierte Auslieferung prüfen. | Geschützte Auslieferung, ablaufende Links, Widerruf, fehlende Dateien und Löschung prüfen. Bei zu vielen Originalen die [Speicherkosten](KOSTEN.md) neu rechnen. |
+| Anmeldungen | Supabase Auth als Kandidat für Google, Apple, GitHub und passwortlose E-Mail mit eigenem Versand. Anwendungskonto getrennt halten. Eine automatisch verknüpfte Identität darf kein weiteres Altkonto freischalten. | Rückkehr auf beiden Plattformen, Zustellung außerhalb des Projektteams und [Altzuordnung](MIGRATION.md) belegen. Bei ungewollter Verknüpfung Identitätsdienst neu wählen. |
+
+## Fachliche Module
+
+Die Oberfläche ruft jeweils ein kleines Interface auf. Die Tests stellen darüber dieselben Fragen wie die App.
+
+| Modul | Beispiel für einen Aufruf | Verhalten hinter dem Interface |
+| --- | --- | --- |
+| Sammlung | „Zeige mir diese Packung“ | Codes auflösen, eigene und geteilte Daten getrennt zuordnen, fehlende Angaben erkennen. |
+| Erfahrung | „Speichere mein Urteil“ | Zustand, ganze Sterne, optionaler Wiederkauf, Notiz, Foto und Zusammenführung validieren. |
+| Freigaben | „Was darf dieses Konto sehen?“ | Beziehung, Richtung, Auswahl, Feldrechte und Entzug serverseitig auswerten. Nur erlaubte Inhalte ausliefern. |
+| Abgleich | „Gleiche die lokalen Änderungen ab“ | Wiederholungen, Versionsprüfung, Konflikte, Löschungen und Fortschritt über Neustarts behandeln. |
+| Konto | „Öffne meine Sammlung“ | Geprüfte Identitäten, Ersteinrichtung, Kontowechsel, Export und Löschung koordinieren. |
+
+Kamera und manuelle Eingabe liefern dieselbe fachliche Kennung. Open Food Facts ist die einzige externe Produktdatenquelle. Deren Adapter trennt fehlendes Produkt, Nichterreichbarkeit und unvollständige Angaben. Abfrageraten, Quellenangabe und Bedingungen für Daten und Bilder vor dem Pilotbetrieb prüfen. Pro Abfrage genügen Produktcode und nötige Sprachangaben.
+
+## Drei Entwürfe für dieselbe Aufgabe
+
+Eine Person bewertet den Haferdrink im Flugmodus. Währenddessen ändert sie zu Hause auf dem Tablet die Notiz. Lisa widerruft ihre Freigabe. Die erste Serverantwort geht verloren. Die Person soll später ihre eigenen Sterne und die neue Notiz sehen. Lisas Urteil muss verschwinden. Kein zweiter Eintrag darf entstehen.
+
+| Entwurf | Schnittstelle aus Sicht der App | Konsequenz für diesen Fall |
+| --- | --- | --- |
+| A · Lokale Sammlung mit einem Abgleich | `speichern(änderung)`, später `synchronisieren()` | SQLite speichert Änderung und Auftrag gemeinsam. Der Server quittiert jeden Auftrag einmal und liefert bei geändertem Stand die vollständige zulässige Sicht. Ein erneuter Versuch ersetzt die alte Sicht samt Lisas Urteil. Die Datenmenge wächst mit den sichtbaren Einträgen. |
+| B · Eigener TypeScript-Dienst mit PostgreSQL | `ausführen(befehl)`, `beobachten(sicht)`, `abgleichen(cursor)` | Ein Änderungsprotokoll liefert nur betroffene Einträge und Entzüge. Das spart Übertragung bei vielen Kontakten. Dafür müssen Reihenfolge, Löschungen, Aufbewahrung, abgelaufene Cursor und Wiederaufbau zusätzlich getestet werden. |
+| C · Direkte Firestore-Anbindung | `ansicht = useProdukt(code)`, `ansicht.speichern(änderung)` | Die Oberfläche reagiert direkt auf lokale und entfernte Änderungen. Überschreiben nach Eingangsreihenfolge genügt Q40 nicht. Für den Widerruf müssen alle erlaubten Kopien und privaten Felder getrennt gepflegt werden. Wiederaufgebaute Abos können weitere Lesevorgänge verursachen. |
+
+**Empfehlung für den Start.** Die Oberfläche beobachtet wie in C den lokalen Treffer über `useProdukt(code)`. Dahinter liegt A. Die Oberfläche kennt weder Supabase noch Netzstatus als Voraussetzung für einen Treffer. Der [Kostenvergleich](KOSTEN.md) schätzt für A im Beispiel knapp 1 GB monatlich vor Bildern und Protokollaufwand. Wenn gemessene Vollübertragungen das Budget gefährden, kann B hinter derselben Oberfläche folgen. Dafür genügt zuerst ein Änderungsprotokoll in PostgreSQL. Ein weiterer Server ist eine eigene Entscheidung.
+
+## Ein möglicher Abgleich für den Pilotbetrieb
+
+Die folgende Skizze beschreibt den Vertrag zwischen Gerät und Server. Die aktuelle Demo spricht diesen Dienst noch nicht an.
+
+```ts
+type Auftrag = {
+  id: string
+  eintrag: string
+  basisVersion: number
+  felder: Record<string, { vorher: Wert, nachher: Wert }>
+}
+
+type Antwort = {
+  stand: string
+  quittungen: Array<{ id: string, ergebnis: 'angewandt' | 'konflikt' | 'abgelehnt' }>
+  sicht: { art: 'unverändert' } | { art: 'vollständig', einträge: SichtbarerEintrag[] }
+}
+
+const antwort = await abgleichen(letzterBestätigterStand, offeneAufträge)
+```
+
+1. Das Gerät bündelt eigene Änderungen. Der Server ermittelt das Konto aus der verifizierten Sitzung. Er prüft jeden Auftrag auf erlaubte Felder, Eigentum, Werte, Version und bereits bestätigte Vorgangs-ID. Ein anderer Inhalt unter derselben ID wird abgewiesen.
+2. Der Server verarbeitet zusammengehörige Änderungen atomar. Eine Änderung der **sichtbaren** Daten erhöht den Stand jedes betroffenen Kontos. Dazu zählen auch Freigaben, Feldrechte, Widerrufe und Löschungen. Stand und zugehörige Sicht müssen aus demselben konsistenten Datenbankzustand stammen.
+3. Auch bei einer Wiederholung erhält das Gerät aktuelle Berechtigungen. Die Quittung enthält keine alten fremden Inhalte. Bei identischem Stand genügt die kurze Antwort. Andernfalls liefert der Server die vollständige zulässige Sicht samt Medienreferenzen. Fehlende Berechtigung bedeutet, dass auch das betreffende Feld im Ergebnis fehlt.
+4. Das Gerät prüft Konto, Antwort und Ausgangsstand. Pro Konto läuft nur ein Abgleich gleichzeitig. In einer lokalen Transaktion ersetzt es den bestätigten Stand, übernimmt Quittungen, merkt Konflikte vor, legt noch offene eigene Änderungen darüber und erneuert den Suchindex. Das gilt auch für Änderungen während der Übertragung. Erst danach gilt der neue Stand.
+5. Bei Verbindungsabbruch bleibt der bisherige Stand erhalten. Eine unvollständige Übertragung gilt nie als leere Sammlung. Ein ausdrücklich vollständig empfangener leerer Stand entfernt dagegen alle alten Freigaben. Nicht mehr erlaubte Bilder sofort sperren und aus dem Speicher entfernen.
+
+## Regeln für den Betrieb
+
+- **Anmeldung zuerst.** Die Ersteinrichtung braucht Netz. Nach erfolgreicher Anmeldung darf das eingerichtete Gerät offline lokal arbeiten. Abgelaufene Serverberechtigung pausiert die Übertragung bis zur erneuten Autorisierung. Ein Kontowechsel trennt Dateien, Datenbank und Aufträge. Vor Abmeldung auf noch nicht übertragene Daten hinweisen.
+- **Übertragung mit Wiederholung.** Jede Änderung hat eine stabile Vorgangs-ID, eine Ausgangsversion und die geänderten Felder. Der Server prüft Identität und Rechte bei jeder Übertragung. Ein erneuter Versuch mit derselben ID liefert dasselbe Ergebnis. Die App entfernt einen Auftrag erst nach Bestätigung.
+- **Konflikte.** Pro Feld vergleichen wir Ausgangswert, lokalen und bestätigten Stand. Gleiche Werte und disjunkte Änderungen lassen sich übernehmen. Bei verschiedenen Änderungen desselben Felds wählt die Person. Zusammengehörige Angaben wie Zustand und Sterne gemeinsam validieren. Die Lösung erneut gegen die aktuelle Version schreiben. Dafür genügen vorübergehende Änderungsdaten. Es gibt keinen Bewertungsverlauf.
+- **Löschen und Entziehen.** Löschmarkierungen verhindern, dass ein altes Gerät Einträge neu anlegt. Bei Bearbeitung gegen Löschung keine automatische Wiederherstellung. Bei entzogenem Zugriff hat der Entzug Vorrang. Ein abgelaufener Abgleichstand erfordert einen neuen Berechtigungsabgleich, wobei eigene offene Aufträge erhalten bleiben.
+- **Empfang.** Bei Start, Rückkehr in den Vordergrund, gebündelten Änderungen und wieder verfügbarer Verbindung abgleichen. Hintergrundausführung hängt vom Betriebssystem ab. Jeder Scan bleibt lokal. Nach einer längeren Pause des Gratisprojekts den letzten erfolgreichen Stand erkennbar lassen.
+- **Medien.** Neue Fotos vor der lokalen Bestätigung dauerhaft im App-Bereich sichern. Uploads wiederaufnehmen und erst nach gesicherter Zuordnung das ersetzte Bild freigeben. Ein fehlgeschlagener Upload darf die bisherige Aufnahme nicht vernichten.
+
+## Schutz und Überprüfung
+
+Zugangsdaten gehören in den geschützten Gerätespeicher. Die App trennt private Daten pro Konto und schützt lokale Kopien und Sicherungen entsprechend ihrer Sensibilität. Servergeheimnisse bleiben auf dem Server. Die Diagnose kommt ohne Notiztexte, Einladungslinks, Anmeldedaten oder Bildinhalte aus.
+
+Vier [ausführbare Modellfälle](../mobile-prototype/test/sync-model.test.mjs) prüfen die erneute Zustellung nach einem Widerruf, parallele Änderungen, die Rücknahme einer Notizfreigabe und doppelt vergebene Vorgangs-IDs. Dafür wird ein einzelnes Produkt im Arbeitsspeicher verwendet. Dauerhafte Speicherung, tatsächliche Rechteprüfung und Verhalten der Serverfunktionen bleiben offen.
+
+Zuerst die [Abnahmeszenarien](MVP.md) mit kontrollierten Daten durchspielen. Integrationsprüfungen verwenden zwei Geräte desselben Kontos und ein drittes Gerät mit fremdem Konto. Dabei Übertragungen unterbrechen, Aufträge doppelt senden, Rechte während der Trennung ändern und anschließend die sichtbaren Ergebnisse vergleichen.
