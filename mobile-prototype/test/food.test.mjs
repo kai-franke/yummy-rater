@@ -1,0 +1,172 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { foodClient, enrich, needsLookup } from '../food.mjs';
+import { initial, lookup } from '../catalog.mjs';
+
+const code = '3017620422003';
+const draft = lookup([], code);
+const image =
+  'https://images.openfoodfacts.org/images/products/301/762/042/2003/front_de.12.200.jpg';
+const product = {
+  code,
+  product_name_de: 'Creme',
+  product_name: 'Spread',
+  brands: 'Beispiel',
+  generic_name_de: 'Aufstrich',
+  image_front_small_url: image,
+};
+const found = (data = product) => Response.json({ status: 1, product: data });
+test('Only public product fields and a small front image are requested for a valid code', async () => {
+  const calls = [];
+  const client = foodClient(async (url, options) => {
+    calls.push(url);
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.redirect, 'error');
+    assert.match(options.headers['User-Agent'], /YummyRater\/0.2.0/);
+    return url === image
+      ? new Response(new Uint8Array([255, 216, 255, 217]), {
+          headers: { 'Content-Type': 'image/jpeg' },
+        })
+      : found();
+  });
+  const result = await client.lookup(code, 'de');
+  assert.match(
+    calls[0],
+    /^https:\/\/world.openfoodfacts.org\/api\/v2\/product\/3017620422003.json\?fields=/,
+  );
+  assert.equal(calls[1], image);
+  assert.equal(result.status, 'found');
+  const p = enrich(draft, result);
+  assert.equal(p.name, 'Creme');
+  assert.equal(p.brand, 'Beispiel');
+  assert.equal(p.description, 'Aufstrich');
+  assert.match(p.preview, /^data:image\/jpeg;base64,/);
+  assert.equal(p.saved, undefined);
+  assert.equal(needsLookup(p), false);
+});
+
+test('Equivalent codes share one request, cached misses expire, and 429 pauses all codes', async () => {
+  let calls = 0,
+    time = 0;
+  const client = foodClient(
+    async () => {
+      calls++;
+      return calls === 1
+        ? new Response(null, { status: 404 })
+        : new Response(null, { status: 429, headers: { 'retry-after': '120' } });
+    },
+    () => time,
+  );
+  const a = await Promise.all([client.lookup(code), client.lookup('0' + code)]);
+  assert.equal(a[0].status, 'unknown');
+  assert.equal((await client.lookup(code)).status, 'unknown');
+  assert.equal(calls, 1);
+  time += 86400001;
+  assert.equal((await client.lookup(code)).status, 'limited');
+  time += 90000;
+  assert.equal((await client.lookup('036000291452')).status, 'limited');
+  assert.equal(calls, 2);
+  time += 30001;
+  await client.lookup(code);
+  assert.equal(calls, 3);
+});
+
+test('A late match preserves cleared fields, personal and shared opinions and ordering', async () => {
+  const entry = {
+    ...draft,
+    name: 'Eigene Creme',
+    brand: '',
+    manual: { brand: true },
+    photo: 0,
+    saved: true,
+    rating: 4,
+    again: 'no',
+    note: 'Mild',
+    shared: initial.rows[0].shared,
+    order: 11,
+  };
+  const result = await foodClient(async () =>
+    found({ ...product, image_front_small_url: undefined, rating: 1, note: 'ignore' }),
+  ).lookup(code, 'en');
+  assert.equal(result.fields.name, 'Spread');
+  assert.deepEqual(enrich(entry, result), {
+    ...entry,
+    off: { until: result.until, status: 'partial' },
+  });
+  assert.equal(enrich(initial.rows[0], result), initial.rows[0]);
+});
+
+test('No requests for empty, invalid or sample codes or a complete local product', async () => {
+  let calls = 0;
+  const client = foodClient(async () => {
+    calls++;
+  });
+  for (const value of ['', code + '2', '2000000000091', ...initial.rows.map((p) => p.code)]) {
+    assert.equal(needsLookup({ code: value }), false);
+    assert.equal((await client.lookup(value)).status, 'skipped');
+  }
+  assert.equal(needsLookup({ ...draft, name: 'A', brand: 'B', description: 'C', photo: 0 }), false);
+  assert.equal(calls, 0);
+});
+
+test('Bad responses never cause a product match or a third-party image request', async () => {
+  for (const invalid of [
+    new Response('bad json'),
+    new Response(null, { status: 503 }),
+    found({ ...product, code: '036000291452' }),
+    found(null),
+  ]) {
+    assert.equal((await foodClient(async () => invalid).lookup(code)).status, 'unavailable');
+  }
+  let calls = 0;
+  const result = await foodClient(async () => {
+    calls++;
+    return found({
+      ...product,
+      image_front_small_url: 'https://example.org/track.jpg',
+      brands: null,
+    });
+  }).lookup(code);
+  assert.equal(calls, 1);
+  assert.equal(result.status, 'partial');
+  assert.equal(result.fields.name, 'Spread');
+  assert.equal(result.fields.preview, undefined);
+});
+
+test('Image failures preserve text, and opting out cancels pending requests', async () => {
+  const client = foodClient(async (url, { signal }) => {
+    if (url === image) return new Response('not an image');
+    if (url.includes(code)) return found();
+    return new Promise((resolve, reject) =>
+      signal.addEventListener('abort', () => reject(Error('aborted'))),
+    );
+  });
+  const result = await client.lookup(code, 'de');
+  assert.equal(result.status, 'partial');
+  assert.equal(result.fields.name, 'Creme');
+  assert.equal(result.fields.preview, undefined);
+  const pending = client.lookup('036000291452', 'de');
+  client.disable();
+  assert.equal((await pending).status, 'unavailable');
+});
+
+test('Thirty distinct lookups exhaust the rolling minute even on failures', async () => {
+  let calls = 0,
+    time = 0;
+  const client = foodClient(
+    async () => {
+      calls++;
+      throw Error('offline');
+    },
+    () => time,
+  );
+  const codes = [];
+  for (let n = 10000000; codes.length < 31; n++) if (lookup([], String(n))) codes.push(String(n));
+  for (const value of codes.slice(0, 30))
+    assert.equal((await client.lookup(value)).status, 'unavailable');
+  assert.equal((await client.lookup(codes[30])).status, 'limited');
+  assert.equal(calls, 30);
+  time = 60000;
+  assert.equal((await client.lookup(codes[30])).status, 'unavailable');
+  assert.equal(calls, 31);
+});

@@ -47,4 +47,4 @@ Im Pilotbetrieb dieselbe Packung zweimal einsetzen. Zu Hause bewerten, die App b
 
 ## Planungsstand
 
-Der lokale Expo-Prototyp startet im Regal. Für den Versuch gibt es einen Scanner, manuelle Codeeingabe und auf dem Telefon eine SQLite-Datenbank mit Beispieldaten. Supabase Free bleibt ein Vorschlag für den Pilotbetrieb mit der Familie. Tests auf echten Telefonen, Backend, echte Anmeldungen, Freigaben und Umzug stehen aus. Die bisherige Web-App bleibt unverändert.
+Der lokale Expo-Prototyp 0.2.0 startet im Regal. Auf Wunsch ergänzt Open Food Facts fehlende Produktangaben und Vorschaubilder beim Öffnen eines Barcodes. Für den Versuch gibt es einen Scanner, manuelle Codeeingabe und auf dem Telefon eine SQLite-Datenbank mit Beispieldaten. Supabase Free bleibt ein Vorschlag für den Pilotbetrieb mit der Familie. Tests auf echten Telefonen, Backend, echte Anmeldungen, Freigaben und Umzug stehen aus. Die bisherige Web-App bleibt unverändert.

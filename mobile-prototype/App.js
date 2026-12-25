@@ -15,6 +15,7 @@ import { initial, lookup, saveEntry, removeEntry } from './catalog.mjs';
 import { load, persist } from './store';
 import { c, common as s, row, grow, Action, Label, Hit } from './ui';
 import Collection from './Collection';
+import { useFoodSetting } from './FoodLookup';
 import Detail from './Detail';
 import Scanner from './Scanner';
 import { PrototypeSwitcher, useVariant } from './Switcher';
@@ -32,6 +33,7 @@ function Demo() {
     Medium: require('@expo-google-fonts/manrope/500Medium/Manrope_500Medium.ttf'),
     Bold: require('@expo-google-fonts/manrope/800ExtraBold/Manrope_800ExtraBold.ttf'),
   });
+  const setting = useFoodSetting();
   const [boot] = useState(restore);
   const [data, setData] = useState(boot.data);
   const [failed, fail] = useState(false);
@@ -137,11 +139,21 @@ function Demo() {
             />
           )}
           {screen === 'scan' && (
-            <Scanner t={t} lang={data.lang} onCode={(value) => open(lookup(data.rows, value))} />
+            <Scanner
+              setting={setting}
+              t={t}
+              lang={data.lang}
+              onCode={(value) => open(lookup(data.rows, value))}
+            />
           )}
           {screen === 'detail' && (
             <Detail
-              {...{ item, t, width, lang: data.lang }}
+              key={item.id}
+              {...{ setting, t, width, lang: data.lang }}
+              item={data.rows.find((row) => row.id === item.id) ?? item}
+              updateProduct={(p) =>
+                commit({ ...data, rows: data.rows.map((row) => (row.id === p.id ? p : row)) })
+              }
               temporary={boot.unavailable}
               save={(p) => commit({ ...data, rows: saveEntry(data.rows, p) })}
               remove={(id) => {
@@ -174,8 +186,15 @@ function Demo() {
               },
             ]}
           >
-            {comparing && <PrototypeSwitcher {...{ variant, cycle, t }} compact={windowWidth < 370} />}
-            <Action primary onPress={scan} icon={ScanBarcode} style={{ flexGrow: 1, borderRadius: 26 }}>
+            {comparing && (
+              <PrototypeSwitcher {...{ variant, cycle, t }} compact={windowWidth < 370} />
+            )}
+            <Action
+              primary
+              onPress={scan}
+              icon={ScanBarcode}
+              style={{ flexGrow: 1, borderRadius: 26 }}
+            >
               {t('Scannen', 'Scan')}
             </Action>
           </View>

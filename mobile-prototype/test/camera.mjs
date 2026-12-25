@@ -44,10 +44,19 @@ function videoFromSheet(index, filename) {
   assert.deepEqual(image.subarray(0, header.length), header);
   const pixels = image.subarray(header.length);
   assert.equal(pixels.length, 640 * 320);
-  const frame = Buffer.concat([Buffer.from('FRAME\n'), pixels, Buffer.alloc(pixels.length / 2, 128)]);
+  const frame = Buffer.concat([
+    Buffer.from('FRAME\n'),
+    pixels,
+    Buffer.alloc(pixels.length / 2, 128),
+  ]);
   writeFileSync(
     filename,
-    Buffer.concat([Buffer.from('YUV4MPEG2 W640 H320 F10:1 Ip A1:1 C420jpeg\n'), frame, frame, frame]),
+    Buffer.concat([
+      Buffer.from('YUV4MPEG2 W640 H320 F10:1 Ip A1:1 C420jpeg\n'),
+      frame,
+      frame,
+      frame,
+    ]),
   );
 }
 
@@ -66,7 +75,10 @@ for (const { index, code, product, denied } of [
         t.after(() => rmSync(dir, { recursive: true, force: true }));
         const filename = join(dir, 'barcode.y4m');
         videoFromSheet(index, filename);
-        args.push('--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + filename);
+        args.push(
+          '--use-fake-ui-for-media-stream',
+          '--use-file-for-fake-video-capture=' + filename,
+        );
       }
       const browser = await puppeteer.launch({
         executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
@@ -163,3 +175,174 @@ for (const { index, code, product, denied } of [
     },
   );
 }
+
+test('Opt-in lookup during manual edits, quick save and offline restart', async () => {
+  const browser = await puppeteer.launch({
+    executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+    headless: true,
+  });
+  try {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(12000);
+    await page.setViewport({ width: 360, height: 800 });
+    const code = '3017620422003';
+    const image =
+      'https://images.openfoodfacts.org/images/products/301/762/042/2003/front_de.1.200.jpg';
+    const requests = [];
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.setRequestInterception(true);
+    const gate = Promise.withResolvers();
+    const headers = { 'access-control-allow-origin': '*' };
+    page.on('request', async (request) => {
+      const url = request.url();
+      if (!/^https?:/.test(url) || url === origin + '/') return request.continue();
+      requests.push(url);
+      if (url === image)
+        return request.respond({
+          headers,
+          contentType: 'image/jpeg',
+          body: readFileSync('assets/no_product_image.jpg'),
+        });
+      if (
+        !url.startsWith('https://world.openfoodfacts.org/api/v2/product/' + code + '.json?fields=')
+      )
+        return request.abort();
+      await gate.promise;
+      return request.respond({
+        headers,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          status: 1,
+          product: {
+            code,
+            product_name_de: 'Vorschlag',
+            brands: 'Testmarke',
+            generic_name_de: 'Aufstrich',
+            image_front_small_url: image,
+          },
+        }),
+      });
+    });
+    const press = (label) =>
+      page.locator('::-p-aria([name="' + label + '"][role="button"])').click();
+    const visible = (text) =>
+      page.waitForFunction((expected) => document.body.innerText.includes(expected), {}, text);
+    const open = async () => {
+      await press('Scannen');
+      await page.type('input[aria-label="Code eingeben"]', code);
+      await press('Öffnen');
+      await visible('Deine Bewertung');
+    };
+    await page.goto(origin);
+    await open();
+    assert.deepEqual(requests, []);
+    await page.locator('input[type="checkbox"]').click();
+    await visible('wird abgefragt');
+    await page.type('input[aria-label="Produktname"]', 'Mein Glas');
+    await page.type('textarea', 'Privat');
+    await press('4 von 5 Sternen');
+    await press('Nein');
+    await press('Speichern');
+    await visible('Auf diesem Gerät gespeichert');
+    gate.resolve();
+    await visible('Testmarke');
+    await visible('Mein Glas');
+    await visible('Aufstrich');
+    await page.reload();
+    await visible('10 Produkte');
+    await page.setOfflineMode(true);
+    await open();
+    await visible('Testmarke');
+    await visible('Mein Glas');
+    await visible('4/5');
+    await page.waitForFunction(() =>
+      [...document.images].some(
+        (img) => img.src.startsWith('data:image/jpeg') && img.naturalWidth > 0,
+      ),
+    );
+    assert.equal(await page.$eval('textarea', (field) => field.value), 'Privat');
+    assert.equal(requests.length, 2);
+    assert.equal(requests[1], image);
+    assert.ok(!requests[0].includes('Privat'));
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Offline English entry can be enriched later without saving the next edit', async () => {
+  const browser = await puppeteer.launch({
+    executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+    headless: true,
+  });
+  try {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(10000);
+    await page.setViewport({ width: 320, height: 680 });
+    const code = '036000291452';
+    let calls = 0;
+    const gate = Promise.withResolvers();
+    await page.setRequestInterception(true);
+    page.on('request', async (request) => {
+      const url = request.url();
+      if (!/^https?:/.test(url) || url === origin + '/') return request.continue();
+      calls++;
+      if (calls === 1 || !url.includes('product_name_en')) return request.abort();
+      await gate.promise;
+      return request.respond({
+        headers: { 'access-control-allow-origin': '*' },
+        contentType: 'application/json',
+        body: JSON.stringify({
+          status: 1,
+          product: {
+            code,
+            product_name_en: 'Online name',
+            brands: 'New brand',
+            generic_name_en: 'Juice',
+          },
+        }),
+      });
+    });
+    const press = (label) =>
+      page.locator('::-p-aria([name="' + label + '"][role="button"])').click();
+    const visible = (text) =>
+      page.waitForFunction((expected) => document.body.innerText.includes(expected), {}, text);
+    const open = async () => {
+      await press('Scan');
+      await page.type('input[aria-label="Enter barcode"]', code);
+      await press('Open');
+      await visible('Your rating');
+    };
+    await page.goto(origin);
+    await press('Switch to English');
+    await open();
+    await page.locator('input[type="checkbox"]').click();
+    await visible('Open Food Facts unavailable');
+    await page.type('input[aria-label="Product name"]', 'My drink');
+    await page.type('textarea', 'Saved');
+    await press('3 out of 5 stars');
+    await press('Save');
+    await visible('Saved on this device');
+    await page.reload();
+    await visible('My drink');
+    assert.equal(calls, 1);
+    await open();
+    await visible('Checking Open Food Facts');
+    await page.type('textarea', ' draft');
+    await press('5 out of 5 stars');
+    gate.resolve();
+    await visible('New brand');
+    await visible('5/5');
+    await visible('My drink');
+    await page.reload();
+    await open();
+    await visible('New brand');
+    await visible('My drink');
+    await visible('3/5');
+    assert.equal(await page.$eval('textarea', (field) => field.value), 'Saved');
+    assert.equal(calls, 2);
+  } finally {
+    await browser.close();
+  }
+});

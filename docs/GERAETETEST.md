@@ -2,6 +2,23 @@
 
 [Produkt](../PRODUCT.md) · [Prototyp einrichten](../mobile-prototype/README.md) · [Testblatt](Scantest.pdf) · [Abnahmefälle](MVP.md)
 
+## Version 0.2.0 prüfen
+
+1. **Aktualisieren.** In der signierten Testversion 0.1.0 eigene Testbewertungen, Notiz, Sprache, Sortierung und Anzahl merken. Die APK 0.2.0 direkt darüber installieren. Keine Deinstallation, keine Datenlöschung. Bei abweichender Signatur abbrechen. Im Flugmodus starten und dieselben Angaben nach erneutem Start vergleichen.
+2. **Lokal beginnen.** Im Scanner bleibt „Open Food Facts“ zunächst aus. Einen gültigen Barcode außerhalb der Demo eingeben, eigenen Namen, Sterne und Notiz speichern. Die App schließen und ohne Netz wieder öffnen.
+3. **Vorschläge prüfen.** Bei bestehender Verbindung „Open Food Facts“ einschalten. Das gespeicherte Produkt öffnen. Die persönlichen Felder behalten ihre Werte. Einen weiteren Code scannen und vor dem Speichern die Ansicht verlassen. Die Anzahl bleibt unverändert. Bei einem Treffer Marke und Bild mit der Packung vergleichen. Falsche Angaben korrigieren, Bild bei Bedarf entfernen und speichern.
+4. **Ohne Netz wiederholen.** Im Flugmodus über Kachel und Codeeingabe prüfen, ob eine gespeicherte Vorschau erscheint. Bei neuem Code sofort bewerten und speichern. Nach Rückkehr des Netzes „Erneut versuchen“ wählen oder das Produkt erneut öffnen. Die beiden Urteile beim Mangosaft bleiben getrennt. Auch auf Englisch prüfen.
+
+### Prüfstand 0.2.0
+
+- Android 11, x86‑64-Emulator im Flugmodus. Die bisherige 0.1.0 wurde per `adb install -r` auf 0.2.0 aktualisiert. Android behielt die Installationszeit und App-UID bei. Nach dem Kaltstart enthielt das Regal weiterhin zehn Produkte. „Testsaft“ hatte vier Sterne und die Notiz „Mild“, „Mangosaft“ drei eigene Sterne und „Nein“. Sprache Deutsch und Sortierung „Zuletzt geändert“ blieben erhalten.
+- Paket `app.yummyrater.prototype`, Versionscode 2, ARM64 und x86‑64. `apksigner` bestätigte v2/v3 und denselben Zertifikatsfingerabdruck wie bei 0.1.0. `zipalign` bestätigte die Ausrichtung mit 16-KiB-Seiten. Keine zusätzlichen Berechtigungen. Die APK hat SHA-256 `cf0e134b67ba6a9798e4300bee829899a5a98ca1544205f11fc944356a8a7932`.
+- 26 automatisierte Logik- und SQLite-Tests. Unter anderem GTIN-Gleichheit, fehlerhafte Antworten, fremder Bildhost, Bildfehler, manuell geleerte Felder, Abrufgrenze, HTTP 429 und alte Einträge nach erneutem Öffnen.
+- Expo-Export für Android, iOS und Web. Sechs Chromium-Tests mit vier bisherigen Kamerafällen und zwei kontrollierten Netzabläufen. Auf Deutsch wurde während einer verzögerten Antwort gespeichert und mit Bild offline erneut geöffnet. Auf Englisch blieb nach einem Verbindungsfehler der gespeicherte Stand bei einer späteren Ergänzung vom ungespeicherten Entwurf getrennt.
+- Die Netzwerkregeln der Build-Umgebung sperrten die Live-Abfrage. Die Testantworten wurden simuliert. Ein realer Abruf samt Bild, physische Kameras, TalkBack, VoiceOver und ein iOS-Gerät sind noch zu prüfen.
+
+## Bisheriger Versuch mit 0.1.0
+
 **Ziel für 0.1.0** ist, im Flugmodus die eigene Einschätzung zu finden und eine neue Bewertung nach einem Neustart wiederzusehen. Neun fiktive Packungen und die Freigaben von Lisa und Ben liegen als Beispiele bei. Bitte keine persönlichen Daten verwenden. Es gibt keine Anmeldung und der Test greift auf keine bestehenden Konten zu.
 
 ## Test vorbereiten
@@ -27,7 +44,7 @@
 
 Auch mit eigenen Testpackungen unter hellem und schwachem Licht probieren. Bei einer Abweichung Gerät, Systemversion, Sprache, Nummer, Berechtigungszustand und Ergebnis festhalten. Zeit vom Sichtbarwerden des Codes bis zum eigenen Urteil auf echten Telefonen messen.
 
-## Was geprüft wurde
+## Was mit 0.1.0 geprüft wurde
 
 Im [Android-Testbericht mit Bildschirmfotos](Android-Test.pdf) ist der Weg vom Scan bis zum erneuten Öffnen dokumentiert. Die virtuelle Rückkamera bekam nacheinander Bilder der drei EAN-13-Codes. Ein abgeschnittener Barcode blieb erwartungsgemäß ohne Treffer. Vollständig sichtbar öffneten alle drei Codes das richtige Produkt oder die Erfassung.
 
@@ -42,7 +59,7 @@ Der unbekannte Code wurde als „Testsaft“ mit vier Sternen und der Notiz „M
 | Android 11, Emulator x86‑64, Deutsch | Installation der signierten APK und erster Start im Flugmodus mit ausgeschaltetem WLAN. Die Kachel und die manuelle Eingabe nach verweigerter Kamera zeigten denselben Haferdrink mit fünf Sternen, „Ja“ und der Cappuccino-Notiz. Beim Mangosaft genügten drei Berührungen. Nach Beenden des App-Prozesses und Neustart blieben neun Produkte, eigene fünf Sterne und „Nein“ sowie Lisas fünf Sterne, „Ja“ und ihre Notiz erhalten. Das Ändern auf drei Sterne ließ beide Wiederkaufantworten und Lisas Bewertung unverändert. | Die Kontaktangaben stammen aus lokalen Testdaten. Die Mangosaft-Ansicht wurde über den Beispielscan geöffnet. |
 | iOS | Expo-Export und native Projektgenerierung gelangen. Die Kameraerklärung ist auf Deutsch und Englisch vorhanden, eine Mikrofonfreigabe wird nicht angefragt. | Für eine Installation auf dem iPhone fehlen in der Linux-Umgebung Xcode, Signierung und Gerät. |
 
-Freigaben sind simuliert. Fotoaufnahme, Konten, Open Food Facts und Synchronisierung gehören zu späteren Schritten. Der vollständige Fall A4 einschließlich Foto und nachträglicher Datenanreicherung steht aus. Die [Abnahme auf echten Telefonen](MVP.md) bleibt offen.
+In 0.1.0 waren Freigaben simuliert. Fotoaufnahme, Konten und Synchronisierung stehen auch in 0.2.0 noch aus. Der vollständige Fall A4 einschließlich Foto und nachträglicher Datenanreicherung steht aus. Die [Abnahme auf echten Telefonen](MVP.md) bleibt offen.
 
 ## Lokal neu bauen
 

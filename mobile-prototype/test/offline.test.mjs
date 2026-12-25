@@ -71,3 +71,44 @@ test('The previous demo is imported just once, even when the last product is del
   assert.deepEqual(restored.rows, []);
   assert.equal(restored.lang, 'en');
 });
+
+test('0.1.0 collection and subsequent enrichment survive reopening without reordering or duplicate entries', async (t) => {
+  const { foodClient, enrich, needsLookup } = await import('../food.mjs');
+  const start = localDevice(t);
+  const code = '036000291452';
+  const original = { ...lookup([], code), name: 'Mein Saft', note: 'Mild', rating: 4, again: 'no' };
+  const previous = { lang: 'en', sort: 'stars', rows: saveEntry(initial.rows, original) };
+  start().persist(previous);
+  const db = start();
+  const restored = db.load();
+  assert.deepEqual(restored, JSON.parse(JSON.stringify(previous)));
+  const result = await foodClient(async (url) =>
+    url.includes('/api/')
+      ? Response.json({
+          status: 1,
+          product: {
+            code,
+            brands: 'Fruit',
+            product_name: 'Juice',
+            image_front_small_url:
+              'https://images.openfoodfacts.org/images/products/036/000/291/452/front_en.1.200.jpg',
+          },
+        })
+      : new Response(new Uint8Array([255, 216, 255, 217]), {
+          headers: { 'content-type': 'image/jpeg' },
+        }),
+  ).lookup(code, 'en');
+  db.persist({ ...restored, rows: restored.rows.map((row) => enrich(row, result)) });
+  const after = start().load();
+  const entry = lookup(after.rows, '0036000291452');
+  assert.equal(needsLookup(entry), false);
+  assert.match(entry.preview, /^data:image\/jpeg;base64,/);
+  assert.equal(entry.brand, 'Fruit');
+  const { preview, off, ...personal } = entry;
+  assert.deepEqual(personal, { ...previous.rows[0], brand: 'Fruit' });
+  assert.deepEqual(
+    after.rows.filter((p) => p.id !== entry.id),
+    restored.rows.slice(1),
+  );
+  assert.equal(after.rows.length, 10);
+});

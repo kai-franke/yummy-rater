@@ -15,20 +15,41 @@ import {
   repeatLabel,
   Verdict,
 } from './ui';
+import { enrich, needsLookup } from './food.mjs';
+import { FoodSetting, FoodStatus, useFoodLookup } from './FoodLookup';
 import { title } from './catalog.mjs';
 
-export default function Detail({ item, t, lang, save, remove, width, temporary }) {
+export default function Detail({
+  setting,
+  updateProduct,
+  item,
+  t,
+  lang,
+  save,
+  remove,
+  width,
+  temporary,
+}) {
   const [p, set] = useState(item);
   const [editing, edit] = useState(!p.name && !p.de);
   const [confirm, ask] = useState(false);
   const [saved, mark] = useState(false);
   const [error, warn] = useState(false);
+  const lookup = useFoodLookup(item, lang, setting.enabled, (result) => {
+    // Update the draft and the last saved entry independently. A pending
+    // edit must never be saved as a side effect of a network response.
+    set((current) => enrich(current, result));
+    if (item.saved) updateProduct(enrich(item, result));
+  });
   const change = (fields) => {
-    set({ ...p, ...fields });
+    set((current) => ({ ...current, ...fields }));
     mark(false);
     warn(false);
     ask(false);
   };
+  function editField(key, value) {
+    change({ [key]: value, manual: { ...p.manual, [key]: true } });
+  }
   function store() {
     if (!p.code && !p.name?.trim()) return warn(true);
     const next = { ...p, name: p.name?.trim(), saved: true };
@@ -56,18 +77,30 @@ export default function Detail({ item, t, lang, save, remove, width, temporary }
           )}
         </View>
       </View>
+      <FoodStatus {...lookup} p={p} t={t} />
+      {!editing && !!p.description && <Label color={c.subtle}>{p.description}</Label>}
       {editing && (
         <View style={s.section}>
           <Field
             value={p.name ?? p[lang] ?? ''}
             label={t('Produktname', 'Product name')}
-            onChangeText={(name) => change({ name })}
+            onChangeText={(name) => editField('name', name)}
           />
           <Field
             value={p.brand}
             label={t('Marke (optional)', 'Brand (optional)')}
-            onChangeText={(brand) => change({ brand })}
+            onChangeText={(brand) => editField('brand', brand)}
           />
+          <Field
+            value={p.description ?? ''}
+            label={t('Beschreibung (optional)', 'Description (optional)')}
+            onChangeText={(value) => editField('description', value)}
+          />
+          {!!p.preview && (
+            <Action onPress={() => editField('preview', null)}>
+              {t('Produktbild entfernen', 'Remove product image')}
+            </Action>
+          )}
           {error && (
             <Label color={c.red}>{t('Bitte gib einen Namen ein.', 'Please enter a name.')}</Label>
           )}
@@ -164,6 +197,7 @@ export default function Detail({ item, t, lang, save, remove, width, temporary }
           {t('Produkt bearbeiten', 'Edit product')}
         </Action>
       )}
+      {(needsLookup(item) || !!p.off) && <FoodSetting setting={setting} t={t} />}
       {p.saved &&
         (confirm ? (
           <View style={s.section}>

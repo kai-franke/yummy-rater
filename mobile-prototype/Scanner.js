@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { AppState, Keyboard, Platform, View } from 'react-native';
+import { FoodSetting } from './FoodLookup';
 import BarcodeCamera from './BarcodeCamera';
 import { scanSession } from './scan.mjs';
 import { ArrowRight, Barcode, ScanBarcode } from 'lucide-react-native';
 import { c, common as s, row, grow, Field, Action, Label, Hit, Pack } from './ui';
 import { seed, title } from './catalog.mjs';
 
-export default function Scanner({ onCode, t, lang }) {
+export default function Scanner({ setting, onCode, t, lang }) {
   const [digits, set] = useState('');
   const [error, setError] = useState(false);
   const [session] = useState(() => scanSession(onCode));
@@ -77,6 +78,7 @@ export default function Scanner({ onCode, t, lang }) {
           {t('Prüfe Länge und Prüfziffer des Barcodes.', 'Check barcode length and check digit.')}
         </Label>
       )}
+      <FoodSetting setting={setting} t={t} />
       <Label strong size={20}>
         {t('Beispielscans', 'Sample scans')}
       </Label>

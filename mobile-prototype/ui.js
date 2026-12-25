@@ -127,7 +127,18 @@ export function Field({ label, style, ...props }) {
 const x = [0, 418, 836, 1254],
   y = [0, 418, 820, 1254];
 export function Pack({ item: p, size, radius = 14 }) {
+  const [broken, setBroken] = React.useState(null);
   const i = p.photo;
+  if (i == null && p.preview && broken !== p.preview)
+    return (
+      <Image
+        source={{ uri: p.preview }}
+        onError={() => setBroken(p.preview)}
+        contentFit="contain"
+        cachePolicy="none"
+        style={{ width: size, height: size, borderRadius: radius, backgroundColor: c.white }}
+      />
+    );
   if (i == null)
     return (
       <Image

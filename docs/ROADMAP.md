@@ -8,6 +8,18 @@ Der Plan ordnet die Arbeit nach überprüfbaren Ergebnissen. Die Nummern A1–A1
 
 **Kosten früh prüfen.** Vor einem externen Pilotbetrieb die Originale zählen und messen, Mailversand prüfen und den [Kostenvergleich](KOSTEN.md) mit tatsächlichen Größen aktualisieren. Erst nach erfolgreichem lokalem Versuch Supabase Free mit synthetischen Konten erproben. Vor einer kostenpflichtigen Verteilung den Bedarf an TestFlight, Apple-Anmeldung und Google Play klären.
 
+## 0.2.0 · Produktvorschläge im Regal
+
+Der zweite Android-Prototyp zieht die Produktanreicherung aus Schritt 5 vor. Dafür genügen die kostenlose Open-Food-Facts-Schnittstelle und der vorhandene lokale Speicher. Es gibt keinen neuen Server, kein Konto und keine kostenpflichtige Build-Plattform.
+
+| Stand | Ergebnis | Prüfung |
+| --- | --- | --- |
+| Umgesetzt | Nach Aktivierung ergänzen Scan, Codeeingabe und erneutes Öffnen fehlende Angaben und eine kleine Frontansicht. Design B bleibt der Einstieg. | A2 und A3, [Testablauf](GERAETETEST.md) |
+| Umgesetzt | Eigene Korrekturen und geleerte Felder bleiben geschützt. Gespeicherte Vorschauen und Bewertungen sind offline lesbar. | Teil von A4, [Tests](../mobile-prototype/test/food.test.mjs) |
+| Umgesetzt | Gleiche Paketkennung, gleicher Testschlüssel, höherer Versionscode und bestehende SQLite-Datei für das direkte Update. | [Updateprüfung](GERAETETEST.md) |
+| Als Nächstes | Echte Packungen, Live-Dienst und Bildrechte prüfen. Speicherverbrauch bei großen Sammlungen messen. Kamera-Diagnosedaten klären. | Android und iPhone, Deutsch und Englisch |
+| Offen | Eigene Fotoaufnahme, Verarbeitung ausstehender Einträge ohne erneutes Öffnen, Konten, Abgleich und Migration. | A4 vollständig, Schritte 2–8 |
+
 ## Zwei Risiken zuerst prüfen
 
 **Am Regal.** In einem Expo-Entwicklungsbuild auf je einem iPhone und Android-Gerät dieselbe reale Packung in beiden Sprachen scannen, manuell eingeben und offline wiederfinden. Eine kontrollierte Testidentität und lokale Beispieldaten genügen für diesen Versuch. Produktcodes beider Geräte, Fehllesungen und Zeit bis zur sichtbaren eigenen Bewertung vergleichen.
@@ -22,7 +34,7 @@ Der Plan ordnet die Arbeit nach überprüfbaren Ergebnissen. Die Nummern A1–A1
 | 2 · Umzug proben | Keine | Zweimaliger Probeimport mit Kontrollbericht, gesperrten unklaren Zuordnungen und getesteter Wiederherstellung. | A13 |
 | 3 · Konto öffnen | Erkenntnisse aus 2 | Erstanmeldung über Google, Apple, GitHub und passwortlose E-Mail. Das richtige Konto öffnet sich nach Neustart offline. | A1 |
 | 4 · Zu Hause bewerten | 1, 3 | Ein Produkt mit oder ohne Code anlegen, bewerten und erneut scannen. Foto und Notiz überstehen einen Neustart. | A2–A5 |
-| 5 · Geräte abgleichen | 4 | Externe Angaben ergänzen, Konflikte entscheiden, Packungen zusammenführen und Einträge offline löschen. | A4, A6, A10, A11 |
+| 5 · Geräte abgleichen | 4 | Ausstehende Vorschläge beim Abgleich nachholen, Konflikte entscheiden, Packungen zusammenführen und Einträge offline löschen. | A4, A6, A10, A11 |
 | 6 · Mit anderen teilen | 5 | Zwei Kontakte per Link und QR-Code einladen, verschieden berechtigen, finden und wieder entfernen. | A7–A9 |
 | 7 · Eigene Daten kontrollieren | 6 | Export lesen und Testkonto löschen. Ein getrenntes Empfängergerät holt den Entzug nach. | A12 |
 | 8 · Pilotbetrieb freigeben | 2–7 | Vollständigen Umzug samt Rückkehrprobe belegen. Auf beiden Plattformen und in beiden Sprachen alle Fälle mit dem Release-Kandidaten prüfen. | A1–A13 |
