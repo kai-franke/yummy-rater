@@ -28,7 +28,7 @@
       "supportsTablet": true
     },
     "android": {
-      "versionCode": 2,
+      "versionCode": 3,
       "package": "app.yummyrater.prototype",
       "allowBackup": false,
       "blockedPermissions": [

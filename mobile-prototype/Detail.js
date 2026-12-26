@@ -15,12 +15,12 @@ import {
   repeatLabel,
   Verdict,
 } from './ui';
-import { enrich, needsLookup } from './food.mjs';
-import { FoodSetting, FoodStatus, useFoodLookup } from './FoodLookup';
+import { enrich } from './food.mjs';
+import { FoodStatus, useFoodLookup } from './FoodLookup';
 import { title } from './catalog.mjs';
 
 export default function Detail({
-  setting,
+  lookupEnabled,
   updateProduct,
   item,
   t,
@@ -35,7 +35,7 @@ export default function Detail({
   const [confirm, ask] = useState(false);
   const [saved, mark] = useState(false);
   const [error, warn] = useState(false);
-  const lookup = useFoodLookup(item, lang, setting.enabled, (result) => {
+  const lookup = useFoodLookup(item, lang, lookupEnabled, (result) => {
     // Update the draft and the last saved entry independently. A pending
     // edit must never be saved as a side effect of a network response.
     set((current) => enrich(current, result));
@@ -197,7 +197,6 @@ export default function Detail({
           {t('Produkt bearbeiten', 'Edit product')}
         </Action>
       )}
-      {(needsLookup(item) || !!p.off) && <FoodSetting setting={setting} t={t} />}
       {p.saved &&
         (confirm ? (
           <View style={s.section}>

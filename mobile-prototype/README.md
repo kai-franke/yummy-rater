@@ -6,9 +6,11 @@
 
 ## Update auf 0.2.0
 
-Die signierte Test-APK über die 0.1.0 aus dem bisherigen GitHub-Entwurf installieren. **Die alte App installiert lassen und ihre Daten behalten.** Bei einem Signaturfehler abbrechen und die Herkunft der APK prüfen. Ein neu erzeugter Debug-Build ist in der Regel anders signiert.
+Die signierte Test-APK mit dem Zusatz `build3` über 0.1.0 oder den ersten Build von 0.2.0 installieren. **Die alte App installiert lassen und ihre Daten behalten.** Bei einem Signaturfehler abbrechen und die Herkunft der APK prüfen. Ein neu erzeugter Debug-Build ist in der Regel anders signiert.
 
-Im Scanner **Open Food Facts** einschalten, dann eine echte Lebensmittelpackung scannen oder ihren Code eingeben. Die Einstellung ist anfangs ausgeschaltet und lässt sich im Scanner wieder ändern. Nur Testdaten verwenden. Die zehn Nummern der Demo bleiben lokal.
+Beim ersten Start zwischen **Automatisch laden** und **Ohne Abruf nutzen** wählen. Beides funktioniert im Flugmodus. Die App merkt sich die Entscheidung und öffnet danach direkt das Regal. Das Zahnrad oben im Regal öffnet die **Persönlichen Einstellungen**. Dort lässt sich die Wahl jederzeit ändern. Eine im vorigen Build ausdrücklich gespeicherte Wahl bleibt erhalten.
+
+Für automatische Angaben eine echte Lebensmittelpackung scannen oder ihren Code eingeben. Nur Testdaten verwenden. Die zehn Nummern der Demo bleiben lokal.
 
 - Das Regal, die lokale Suche und eigene Bewertungen funktionieren ohne Netz. Ein neuer Scan wird erst mit „Speichern“ zum Eintrag. Ohne Barcode genügt weiterhin der Name.
 - Name, Marke, Beschreibung und Bild sind Vorschläge. Texte lassen sich korrigieren oder leeren, das Bild lässt sich entfernen. Mit „Speichern“ bestätigen. Eine neue Antwort füllt nur freie, unberührte Felder. Bei schon gespeicherten Produkten sichert die App Ergänzungen automatisch, ohne offene Änderungen mitzuspeichern.
@@ -28,7 +30,7 @@ Die Sammlung wird nur auf diesem Gerät gespeichert. Die Android-Testversion ent
 
 Die Webversion verwendet den Browser-Speicher unter `yummy-prototype-v1`. Browser können Kamera und Speicherung lokaler Dateien einschränken. Auf `localhost` oder über HTTPS lassen sich die Kamerarechte im Browser verwalten. Bei gesperrtem Speicher zeigt die Demo einen Hinweis.
 
-Auf dem Telefon speichert [Expo SQLite](store.native.js) Produktzeilen, Sprache und Sortierung in `yummy-prototype.sqlite`. Pro [Transaktion](offline.mjs) wird die gesamte Änderung übernommen oder zurückgerollt. Ein vorhandener Stand der früheren **Demo** unter `yummy-prototype-v1` wird einmalig aus dem nativen Schlüssel-Wert-Speicher übernommen. Zum Zurücksetzen nur den Demo-Schlüssel im Browser entfernen oder die isolierten App-Daten des Prototyps zurücksetzen.
+Auf dem Telefon speichert [Expo SQLite](store.native.js) Produktzeilen, Sprache und Sortierung in `yummy-prototype.sqlite`. Pro [Transaktion](offline.mjs) wird die gesamte Änderung übernommen oder zurückgerollt. Ein vorhandener Stand der früheren **Demo** unter `yummy-prototype-v1` wird einmalig aus dem nativen Schlüssel-Wert-Speicher übernommen. Die Wahl für Open Food Facts liegt getrennt von den Einträgen unter `off-enabled` im nativen SQLite-Schlüssel-Wert-Speicher bzw. unter `yummy-off-enabled` im Browser.
 
 ## Aus dem Repository starten
 
@@ -47,7 +49,7 @@ npm run web
 | `npm start` | Expo-Entwicklungsserver auf Port 4388 für ein kompatibles Expo Go oder einen Development Build. Nur einen Server gleichzeitig starten. |
 | `npm run bundle` | Expo exportiert JavaScript und Assets für iOS, Android und Web. [standalone.mjs](standalone.mjs) erzeugt anschließend `dist/Yummy-Rater.html` einschließlich Schriften und Bildern. Das Verzeichnis `dist/` ist vom Versionsverlauf ausgenommen. |
 | `npm test` | 26 Tests für Sammlung, Scanner, [Produktvorschläge](test/food.test.mjs), [SQLite](test/offline.test.mjs) und Abgleichmodell. |
-| `npm run test:camera` | Vier Kamerafälle und zwei Tests mit verspäteten Produktantworten in den [Browsertests](test/camera.mjs) mit dem letzten HTML-Export und dem gedruckten Inhalt des [Testblatts](../docs/Scantest.pdf). Vorher `npm run bundle` ausführen. |
+| `npm run test:camera` | Vier Kamerafälle, zwei Tests mit verspäteten Produktantworten und zwei Tests zur Speicherung der persönlichen Wahl in den [Browsertests](test/camera.mjs) mit dem letzten HTML-Export und dem gedruckten Inhalt des [Testblatts](../docs/Scantest.pdf). Vorher `npm run bundle` ausführen. |
 
 Die Kameratests brauchen die Entwicklungsabhängigkeiten (`npm ci --include=dev`), Chromium und `pdftoppm` aus Poppler. Bei einem anderen Browserpfad als `/usr/bin/chromium` die Variable `CHROMIUM` setzen. Der Test startet einen temporären Server auf dem eigenen Rechner und ein frisches Browserprofil mit simulierter Kamera. Die Tests sperren externe Anfragen oder beantworten sie mit lokalen Testdaten. Nach dem Laden der HTML-Datei läuft die Prüfung offline. Eine physische Kamera ist dafür nicht nötig.
 

@@ -8,7 +8,7 @@ import {
   ArrowUpDown,
   ChevronRight,
   X,
-  Languages,
+  Settings,
   RotateCcw,
 } from 'lucide-react-native';
 import {
@@ -19,6 +19,7 @@ import {
   Action,
   Hit,
   Label,
+  LanguageButton,
   Field,
   Pack,
   Stars,
@@ -84,7 +85,9 @@ function VariantB({ items, open, t, lang, width }) {
   const cols = width >= 860 ? 4 : width >= 600 ? 3 : 2;
   const tile = Math.floor((width - 14 * (cols - 1)) / cols);
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 24, paddingTop: 10 }}>
+    <View
+      style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 24, paddingTop: 10 }}
+    >
       {items.map((p) => (
         <Hit
           key={p.id}
@@ -111,7 +114,11 @@ function VariantC({ items, open, t, lang, width }) {
   const wide = width >= 600;
   return (
     <View style={{ gap: 14, paddingTop: 8 }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 7 }}
+      >
         {items.map((x) => (
           <Hit
             key={x.id}
@@ -131,7 +138,11 @@ function VariantC({ items, open, t, lang, width }) {
       </ScrollView>
       <View style={{ flexDirection: wide ? 'row' : 'column', gap: 20 }}>
         <View style={{ alignItems: 'center', borderRadius: 20, backgroundColor: c.surface }}>
-          <Pack item={p} size={wide ? Math.min(338, width * 0.46) : Math.min(180, width)} radius={18} />
+          <Pack
+            item={p}
+            size={wide ? Math.min(338, width * 0.46) : Math.min(180, width)}
+            radius={18}
+          />
         </View>
         <View style={[wide && grow, s.section, { justifyContent: 'center' }]}>
           <Label strong size={24}>
@@ -219,6 +230,8 @@ function FilterPanel({ filters, setFilters, t, rows }) {
 export default function Collection({
   data,
   commit,
+  onSettings,
+  onLanguage,
   t,
   variant,
   open,
@@ -246,19 +259,13 @@ export default function Collection({
         <Image
           source={require('./assets/yummy_rater_logo_dark.svg')}
           contentFit="contain"
-          style={{ width: 126, height: 25 }}
+          style={{ width: 126, height: 25, flexShrink: 1 }}
           accessibilityLabel="Yummy Rater"
         />
-        <View style={row}>
-          <Hit
-            label={t('Switch to English', 'Zu Deutsch wechseln')}
-            style={[row, { gap: 6 }]}
-            onPress={() => commit({ ...data, lang: lang === 'de' ? 'en' : 'de' })}
-          >
-            <Languages size={18} color={c.subtle} />
-            <Label size={14} color={c.subtle} strong>
-              {lang === 'de' ? 'EN' : 'DE'}
-            </Label>
+        <View style={[row, { gap: 4 }]}>
+          <LanguageButton {...{ t, lang, onLanguage }} />
+          <Hit label={t('Persönliche Einstellungen', 'Personal settings')} onPress={onSettings}>
+            <Settings size={22} color={c.subtle} />
           </Hit>
           <Hit
             label={t('Ohne Barcode hinzufügen', 'Add without barcode')}

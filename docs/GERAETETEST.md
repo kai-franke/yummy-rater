@@ -5,11 +5,19 @@
 ## Version 0.2.0 prüfen
 
 1. **Aktualisieren.** In der signierten Testversion 0.1.0 eigene Testbewertungen, Notiz, Sprache, Sortierung und Anzahl merken. Die APK 0.2.0 direkt darüber installieren. Keine Deinstallation, keine Datenlöschung. Bei abweichender Signatur abbrechen. Im Flugmodus starten und dieselben Angaben nach erneutem Start vergleichen.
-2. **Lokal beginnen.** Im Scanner bleibt „Open Food Facts“ zunächst aus. Einen gültigen Barcode außerhalb der Demo eingeben, eigenen Namen, Sterne und Notiz speichern. Die App schließen und ohne Netz wieder öffnen.
-3. **Vorschläge prüfen.** Bei bestehender Verbindung „Open Food Facts“ einschalten. Das gespeicherte Produkt öffnen. Die persönlichen Felder behalten ihre Werte. Einen weiteren Code scannen und vor dem Speichern die Ansicht verlassen. Die Anzahl bleibt unverändert. Bei einem Treffer Marke und Bild mit der Packung vergleichen. Falsche Angaben korrigieren, Bild bei Bedarf entfernen und speichern.
+2. **Lokal beginnen.** Beim ersten Start „Ohne Abruf nutzen“ wählen. Nach einem Neustart öffnet sich direkt das Regal. Bestand in Build 2 bereits eine Wahl, wird sie übernommen und kann über das Zahnrad geändert werden. Einen gültigen Barcode außerhalb der Demo eingeben, eigenen Namen, Sterne und Notiz speichern. Die App schließen und ohne Netz wieder öffnen.
+3. **Vorschläge prüfen.** Bei bestehender Verbindung über das Zahnrad im Regal „Automatisch laden“ wählen. Das gespeicherte Produkt öffnen. Die persönlichen Felder behalten ihre Werte. Einen weiteren Code scannen und vor dem Speichern die Ansicht verlassen. Die Anzahl bleibt unverändert. Bei einem Treffer Marke und Bild mit der Packung vergleichen. Falsche Angaben korrigieren, Bild bei Bedarf entfernen und speichern.
 4. **Ohne Netz wiederholen.** Im Flugmodus über Kachel und Codeeingabe prüfen, ob eine gespeicherte Vorschau erscheint. Bei neuem Code sofort bewerten und speichern. Nach Rückkehr des Netzes „Erneut versuchen“ wählen oder das Produkt erneut öffnen. Die beiden Urteile beim Mangosaft bleiben getrennt. Auch auf Englisch prüfen.
 
-### Prüfstand 0.2.0
+### Prüfstand 0.2.0, Build 3
+
+Android 11, x86‑64-Emulator, Deutsch, Flugmodus. Die Installation wurde von 0.1.0 über Build 2 auf Build 3 aktualisiert. Der Zeitpunkt der Erstinstallation blieb gleich. Nach „Ohne Abruf nutzen“ und einem vollständigen Prozessneustart öffnete sich direkt das Regal mit zehn Produkten, „Testsaft“ mit vier Sternen und „Mangosaft“ mit drei Sternen und „Nicht wieder“.
+
+- Beim ersten Start ist keine Antwort vorausgewählt. Zustimmung und Ablehnung führen ins Regal. Das Zahnrad öffnet die persönlichen Einstellungen. Nach einem Neustart bleibt die Wahl erhalten. Scanner und Produktansicht enthalten keinen Schalter.
+- 26 Logik- und SQLite-Tests sowie acht Chromium-Tests bestanden. Die zwei zusätzlichen Fälle prüfen den Wechsel zwischen Ablehnung, Zustimmung und erneutem Abschalten mit Neustarts sowie beide vorhandenen Einstellungswerte aus Build 2. Die Browserprüfung verwendet simulierte Produktantworten. Keine Live-Abfrage oder Prüfung auf physischen Telefonen.
+- Expo-Exporte für Android, iOS und Web. Gleiche Paketkennung und gleiche Signatur wie Build 2, Versionscode 3. Signatur v2/v3 und 16-KiB-Ausrichtung geprüft. APK mit SHA-256 `3d1c89fad1c663ad0d2bdc6ceb0ad7b6b527dcbcefc61245038e5c37a9058461`.
+
+### Prüfstand 0.2.0, Build 2
 
 - Android 11, x86‑64-Emulator im Flugmodus. Die bisherige 0.1.0 wurde per `adb install -r` auf 0.2.0 aktualisiert. Android behielt die Installationszeit und App-UID bei. Nach dem Kaltstart enthielt das Regal weiterhin zehn Produkte. „Testsaft“ hatte vier Sterne und die Notiz „Mild“, „Mangosaft“ drei eigene Sterne und „Nein“. Sprache Deutsch und Sortierung „Zuletzt geändert“ blieben erhalten.
 - Paket `app.yummyrater.prototype`, Versionscode 2, ARM64 und x86‑64. `apksigner` bestätigte v2/v3 und denselben Zertifikatsfingerabdruck wie bei 0.1.0. `zipalign` bestätigte die Ausrichtung mit 16-KiB-Seiten. Keine zusätzlichen Berechtigungen. Die APK hat SHA-256 `cf0e134b67ba6a9798e4300bee829899a5a98ca1544205f11fc944356a8a7932`.

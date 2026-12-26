@@ -14,6 +14,7 @@ Der zweite Android-Prototyp zieht die Produktanreicherung aus Schritt 5 vor. Daf
 
 | Stand | Ergebnis | Prüfung |
 | --- | --- | --- |
+| Umgesetzt | Build 3 fragt einmal beim ersten Start. Das Zahnrad im Regal öffnet die persönlichen Einstellungen. Bisherige Entscheidungen bleiben beim Update erhalten. | A3a, Deutsch und Englisch |
 | Umgesetzt | Nach Aktivierung ergänzen Scan, Codeeingabe und erneutes Öffnen fehlende Angaben und eine kleine Frontansicht. Design B bleibt der Einstieg. | A2 und A3, [Testablauf](GERAETETEST.md) |
 | Umgesetzt | Eigene Korrekturen und geleerte Felder bleiben geschützt. Gespeicherte Vorschauen und Bewertungen sind offline lesbar. | Teil von A4, [Tests](../mobile-prototype/test/food.test.mjs) |
 | Umgesetzt | Gleiche Paketkennung, gleicher Testschlüssel, höherer Versionscode und bestehende SQLite-Datei für das direkte Update. | [Updateprüfung](GERAETETEST.md) |

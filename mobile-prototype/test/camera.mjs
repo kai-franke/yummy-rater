@@ -105,10 +105,11 @@ for (const { index, code, product, denied } of [
           page.waitForFunction((expected) => document.body.innerText.includes(expected), {}, text);
         const press = (label) =>
           page.locator('::-p-aria([name="' + label + '"][role="button"])').click();
-        async function openShelf() {
+        async function openShelf(firstUse = false) {
           // Only the same local HTML file is available between sessions.
           await page.setOfflineMode(false);
           await page.goto(origin);
+          if (firstUse) await press('Ohne Abruf nutzen');
           await visible('Meine Sammlung');
           await page.setOfflineMode(true);
         }
@@ -116,7 +117,7 @@ for (const { index, code, product, denied } of [
           await press('Scannen');
           await press('Kamera starten');
         }
-        await openShelf();
+        await openShelf(true);
         await scan();
         if (denied) {
           await visible('Kamera nicht verfügbar');
@@ -235,9 +236,14 @@ test('Opt-in lookup during manual edits, quick save and offline restart', async 
       await visible('Deine Bewertung');
     };
     await page.goto(origin);
-    await open();
+    await visible('Produktdaten automatisch laden?');
     assert.deepEqual(requests, []);
-    await page.locator('input[type="checkbox"]').click();
+    await press('Automatisch laden');
+    await visible('Meine Sammlung');
+    await page.reload();
+    await visible('Meine Sammlung');
+    assert.deepEqual(requests, []);
+    await open();
     await visible('wird abgefragt');
     await page.type('input[aria-label="Produktname"]', 'Mein Glas');
     await page.type('textarea', 'Privat');
@@ -316,8 +322,8 @@ test('Offline English entry can be enriched later without saving the next edit',
     };
     await page.goto(origin);
     await press('Switch to English');
+    await press('Download automatically');
     await open();
-    await page.locator('input[type="checkbox"]').click();
     await visible('Open Food Facts unavailable');
     await page.type('input[aria-label="Product name"]', 'My drink');
     await page.type('textarea', 'Saved');
@@ -342,6 +348,103 @@ test('Offline English entry can be enriched later without saving the next edit',
     await visible('3/5');
     assert.equal(await page.$eval('textarea', (field) => field.value), 'Saved');
     assert.equal(calls, 2);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('First-use choice and later changes persist without switches in the scanner or product', async () => {
+  const browser = await puppeteer.launch({
+    executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+    headless: true,
+  });
+  try {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(15000);
+    await page.setViewport({ width: 320, height: 680 });
+    const requests = [];
+    await page.setRequestInterception(true);
+    page.on('request', (request) => {
+      if (!/^https?:/.test(request.url()) || request.url() === origin + '/')
+        return request.continue();
+      requests.push(request.url());
+      return request.abort();
+    });
+    const press = (label) =>
+      page.locator('::-p-aria([name="' + label + '"][role="button"])').click();
+    const visible = (text) =>
+      page.waitForFunction((value) => document.body.innerText.includes(value), {}, text);
+    const open = async () => {
+      await press('Scannen');
+      assert.equal(await page.$('input[type="checkbox"]'), null);
+      await page.type('input[aria-label="Code eingeben"]', '036000291452');
+      await press('Öffnen');
+      await visible('Deine Bewertung');
+      assert.equal(await page.$('input[type="checkbox"]'), null);
+    };
+    await page.goto(origin);
+    await visible('Produktdaten automatisch laden?');
+    await page.setOfflineMode(true);
+    await press('Ohne Abruf nutzen');
+    await visible('Meine Sammlung');
+    await page.setOfflineMode(false);
+    await page.reload();
+    await visible('Meine Sammlung');
+    await open();
+    await page.type('input[aria-label="Produktname"]', 'Testglas');
+    await press('Speichern');
+    await visible('Auf diesem Gerät gespeichert');
+    assert.deepEqual(requests, []);
+    await press('Zur Sammlung');
+    await press('Persönliche Einstellungen');
+    await press('Automatisch laden');
+    await page.reload();
+    await visible('Testglas');
+    await open();
+    await visible('Open Food Facts nicht erreichbar');
+    assert.equal(requests.length, 1);
+    await press('Zur Sammlung');
+    await press('Persönliche Einstellungen');
+    await press('Ohne Abruf nutzen');
+    await page.reload();
+    await visible('Meine Sammlung');
+    await open();
+    await visible('Testglas');
+    assert.equal(requests.length, 1);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Existing explicit preferences skip first use, including a previous opt-out', async () => {
+  const browser = await puppeteer.launch({
+    executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+    headless: true,
+  });
+  try {
+    for (const [value, expected] of [
+      ['yes', 'Automatisch laden'],
+      ['no', 'Ohne Abruf nutzen'],
+    ]) {
+      const page = await browser.newPage();
+      page.setDefaultTimeout(15000);
+      await page.evaluateOnNewDocument(
+        (choice) => localStorage.setItem('yummy-off-enabled', choice),
+        value,
+      );
+      await page.goto(origin);
+      await page.locator('::-p-aria([name="Persönliche Einstellungen"][role="button"])').click();
+      await page.waitForFunction(
+        (label) =>
+          [...document.querySelectorAll('[role=button]')].some(
+            (button) =>
+              button.innerText === label && button.getAttribute('aria-pressed') === 'true',
+          ),
+        {},
+        expected,
+      );
+      await page.close();
+    }
   } finally {
     await browser.close();
   }

@@ -15,6 +15,6 @@ function store() {
 export const load = () => store().load();
 export const persist = (state) => store().persist(state);
 
-export const lookupEnabled = () => Storage.getItemSync('off-enabled') === 'yes';
+export const lookupPreference = () => Storage.getItemSync('off-enabled');
 export const setLookupEnabled = (enabled) =>
   Storage.setItemSync('off-enabled', enabled ? 'yes' : 'no');

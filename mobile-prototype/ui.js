@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
-import { Star, Check, X, Minus } from 'lucide-react-native';
+import { Star, Check, X, Minus, Languages } from 'lucide-react-native';
 
 if (Platform.OS === 'web') require('./tokens.css');
 
@@ -106,6 +106,21 @@ export function Action({ children, icon: Icon, primary, active, style, destructi
       {Icon && <Icon aria-hidden size={21} color={color} />}
       <Label strong size={15} color={color}>
         {children}
+      </Label>
+    </Hit>
+  );
+}
+
+export function LanguageButton({ t, lang, onLanguage }) {
+  return (
+    <Hit
+      label={t('Switch to English', 'Zu Deutsch wechseln')}
+      style={[row, { gap: 6 }]}
+      onPress={onLanguage}
+    >
+      <Languages size={18} color={c.subtle} />
+      <Label size={14} color={c.subtle} strong>
+        {lang === 'de' ? 'EN' : 'DE'}
       </Label>
     </Hit>
   );

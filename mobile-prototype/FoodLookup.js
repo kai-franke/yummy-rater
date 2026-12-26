@@ -1,18 +1,19 @@
 import React, { useEffect, useEffectEvent, useState } from 'react';
-import { AppState, Linking, Switch, View } from 'react-native';
+import { AppState, Linking, View } from 'react-native';
 import { fetch } from 'expo/fetch';
-import { c, common as s, grow, Action, Label, Hit } from './ui';
+import { c, common as s, Action, Label, Hit } from './ui';
 import { foodClient, needsLookup, needsImage } from './food.mjs';
-import { lookupEnabled, setLookupEnabled } from './store';
+import { lookupPreference, setLookupEnabled } from './store';
 
 const client = foodClient(fetch);
 
 export function useFoodSetting() {
   const [enabled, set] = useState(() => {
     try {
-      return lookupEnabled();
+      const value = lookupPreference();
+      return value === 'yes' ? true : value === 'no' ? false : null;
     } catch {
-      return false;
+      return null;
     }
   });
   const [failed, fail] = useState(false);
@@ -27,38 +28,6 @@ export function useFoodSetting() {
     set(value);
   }
   return { enabled, toggle, failed };
-}
-
-export function FoodSetting({ setting, t }) {
-  return (
-    <View style={{ gap: 4 }}>
-      <View style={s.spread}>
-        <Label strong style={grow}>
-          Open Food Facts
-        </Label>
-        <Switch
-          accessibilityLabel="Open Food Facts"
-          value={setting.enabled}
-          onValueChange={setting.toggle}
-          trackColor={{ true: c.green }}
-        />
-      </View>
-      <Label size={14} color={c.subtle}>
-        {t(
-          'Fehlende Angaben und Bilder beim Öffnen automatisch laden. Open Food Facts erhält Barcode und IP-Adresse. Bewertungen und Notizen bleiben auf dem Gerät.',
-          'Automatically load missing details and images when opening a product. Open Food Facts receives the barcode and IP address. Ratings and notes stay on this device.',
-        )}
-      </Label>
-      {setting.failed && (
-        <Label color={c.red}>
-          {t(
-            'Einstellung nur für diese Sitzung geändert.',
-            'Setting changed for this session only.',
-          )}
-        </Label>
-      )}
-    </View>
-  );
 }
 
 export function useFoodLookup(item, lang, enabled, receive) {

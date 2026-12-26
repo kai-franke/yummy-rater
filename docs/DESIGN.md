@@ -4,6 +4,10 @@
 
 **Design B · Regal ist die gewählte Startansicht.** Große Verpackungsbilder helfen beim Wiedererkennen, auch wenn der Produktname entfallen ist. Unter dem Bild stehen Marke, Name, Sterne und Wiederkaufantwort. Die Einzelansicht nach dem Scan stellt das eigene Urteil vor die Kontakturteile.
 
+## Erste Nutzung und Einstellungen
+
+Beim ersten Start erklärt die App, welche Daten Open Food Facts bei einer Abfrage erhält. „Automatisch laden“ und „Ohne Abruf nutzen“ sind gleichwertige Optionen ohne Vorauswahl. Beide führen direkt ins Regal. Das Zahnrad oben im Regal öffnet die persönlichen Einstellungen und zeigt die aktuelle Wahl mit einem Häkchen. Der Scanner und die Produktansicht enthalten keine Einstellung zum Datenabruf.
+
 ## Aufbau des Regals
 
 - Auf dem Telefon stehen zwei Kacheln nebeneinander. Ab 600 logischen Einheiten verfügbarer Inhaltsbreite sind es drei, ab 860 vier. Das Verpackungsbild ist quadratisch. Die gesamte Kachel öffnet das Produkt.

@@ -15,6 +15,7 @@ import { initial, lookup, saveEntry, removeEntry } from './catalog.mjs';
 import { load, persist } from './store';
 import { c, common as s, row, grow, Action, Label, Hit } from './ui';
 import Collection from './Collection';
+import Preferences from './Preferences';
 import { useFoodSetting } from './FoodLookup';
 import Detail from './Detail';
 import Scanner from './Scanner';
@@ -37,7 +38,9 @@ function Demo() {
   const [boot] = useState(restore);
   const [data, setData] = useState(boot.data);
   const [failed, fail] = useState(false);
-  const [screen, navigate] = useState('collection');
+  const [selectedScreen, navigate] = useState('collection');
+  const firstUse = setting.enabled === null;
+  const screen = firstUse ? 'preferences' : selectedScreen;
   const [item, select] = useState(null);
   const [query, search] = useState('');
   const [filters, setFilters] = useState({});
@@ -53,13 +56,13 @@ function Demo() {
   }, [data.lang]);
   useEffect(() => {
     scroll.current?.scrollTo({ y: 0, animated: false });
-    if (screen === 'collection') return;
+    if (firstUse || screen === 'collection') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       navigate('collection');
       return true;
     });
     return () => sub.remove();
-  }, [screen, variant]);
+  }, [screen, variant, firstUse]);
   function commit(next) {
     if (boot.unavailable) {
       setData(next);
@@ -79,6 +82,7 @@ function Demo() {
     select(p);
     navigate('detail');
   }
+  const onLanguage = () => commit({ ...data, lang: data.lang === 'de' ? 'en' : 'de' });
   const scan = () => navigate('scan');
   if (!loaded && !fontError) return <View style={s.panel} />;
   const home = screen === 'collection';
@@ -96,7 +100,7 @@ function Demo() {
         }}
       >
         <View style={{ maxWidth: max, width: '100%', gap: 12 }}>
-          {!home && (
+          {!home && !firstUse && (
             <View style={s.spread}>
               <Hit
                 label={t('Zur Sammlung', 'Back to collection')}
@@ -132,24 +136,43 @@ function Demo() {
               )}
             </Label>
           )}
+          {setting.failed && (
+            <Label accessibilityRole="alert" color={c.red}>
+              {t(
+                'Deine Wahl zu Open Food Facts gilt nur für diese Sitzung. Bitte prüfe den Gerätespeicher.',
+                'Your Open Food Facts choice only applies to this session. Check device storage.',
+              )}
+            </Label>
+          )}
+          {screen === 'preferences' && (
+            <Preferences {...{ setting, firstUse, t, onLanguage, lang: data.lang }} />
+          )}
           {home && (
             <Collection
-              {...{ data, commit, t, variant, open, width, query, search, filters, setFilters }}
+              {...{
+                data,
+                commit,
+                t,
+                variant,
+                open,
+                width,
+                query,
+                search,
+                filters,
+                setFilters,
+                onLanguage,
+              }}
+              onSettings={() => navigate('preferences')}
               add={() => open({ id: 'local-' + Date.now(), code: '', brand: '', note: '' })}
             />
           )}
           {screen === 'scan' && (
-            <Scanner
-              setting={setting}
-              t={t}
-              lang={data.lang}
-              onCode={(value) => open(lookup(data.rows, value))}
-            />
+            <Scanner t={t} lang={data.lang} onCode={(value) => open(lookup(data.rows, value))} />
           )}
           {screen === 'detail' && (
             <Detail
               key={item.id}
-              {...{ setting, t, width, lang: data.lang }}
+              {...{ lookupEnabled: setting.enabled, t, width, lang: data.lang }}
               item={data.rows.find((row) => row.id === item.id) ?? item}
               updateProduct={(p) =>
                 commit({ ...data, rows: data.rows.map((row) => (row.id === p.id ? p : row)) })
