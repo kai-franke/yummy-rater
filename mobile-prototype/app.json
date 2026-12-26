@@ -2,7 +2,7 @@
   "expo": {
     "name": "Yummy Rater – Prototyp",
     "slug": "yummy-rater-prototype",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "icon": "./assets/icon.png",
     "locales": {
       "de": "./locales/de.json",
@@ -12,7 +12,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Yummy Rater uses the camera to scan product barcodes.",
+          "cameraPermission": "Yummy Rater uses the camera to scan barcodes and take product photos.",
           "microphonePermission": false,
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true
@@ -28,7 +28,7 @@
       "supportsTablet": true
     },
     "android": {
-      "versionCode": 3,
+      "versionCode": 4,
       "package": "app.yummyrater.prototype",
       "allowBackup": false,
       "blockedPermissions": [

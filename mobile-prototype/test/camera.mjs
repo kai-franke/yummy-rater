@@ -449,3 +449,126 @@ test('Existing explicit preferences skip first use, including a previous opt-out
     await browser.close();
   }
 });
+
+for (const denied of [false, true]) {
+  test(
+    'Offline product photo ' + (denied ? 'denied' : 'retake, restart, cancel and remove'),
+    async () => {
+      const args = ['--use-fake-device-for-media-stream'];
+      if (!denied) args.push('--use-fake-ui-for-media-stream');
+      const browser = await puppeteer.launch({
+        executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+        headless: true,
+        args,
+      });
+      try {
+        if (denied) await browser.defaultBrowserContext().overridePermissions(origin, []);
+        const page = await browser.newPage();
+        page.setDefaultTimeout(20000);
+        await page.setViewport({ width: 360, height: 800 });
+        const errors = [];
+        page.on('pageerror', (error) => errors.push(error.message));
+        page.on('request', (req) => {
+          if (/^https?:/.test(req.url()) && !req.url().startsWith(origin + '/'))
+            errors.push(req.url());
+        });
+        const press = (label) =>
+          page.locator('::-p-aria([name="' + label + '"][role="button"])').click();
+        const visible = (text) =>
+          page.waitForFunction((expected) => document.body.innerText.includes(expected), {}, text);
+        const code = '2000000000091';
+        const stored = () =>
+          page.evaluate(
+            (id) =>
+              JSON.parse(localStorage.getItem('yummy-prototype-v1')).rows.find(
+                (row) => row.code === id,
+              ),
+            code,
+          );
+        async function open(first = false) {
+          await page.setOfflineMode(false);
+          await page.goto(origin);
+          if (first) await press('Ohne Abruf nutzen');
+          await page.setOfflineMode(true);
+          await press('Scannen');
+          await page.type('input[aria-label="Code eingeben"]', code);
+          await press('Öffnen');
+          await visible('Deine Bewertung');
+        }
+        async function capture() {
+          await visible('Auslösen');
+          const track = await page.evaluateHandle(
+            () => document.querySelector('video').srcObject.getVideoTracks()[0],
+          );
+          await press('Auslösen');
+          await visible('Foto verwenden');
+          await page.waitForFunction(
+            (streamTrack) => streamTrack.readyState === 'ended',
+            {},
+            track,
+          );
+          await track.dispose();
+        }
+        async function save() {
+          await press('Speichern');
+          await visible('Auf diesem Gerät gespeichert');
+        }
+        await open(true);
+        await page.type('input[aria-label="Produktname"]', 'Testglas');
+        await page.type('textarea', 'Mild');
+        await press('4 von 5 Sternen');
+        await press('Produktfoto');
+        if (denied) {
+          await visible('Kamera nicht verfügbar');
+          await press('Abbrechen');
+          await save();
+          assert.equal((await stored()).ownPhoto ?? null, null);
+        } else {
+          await capture();
+          await press('Noch einmal');
+          await capture();
+          await press('Foto verwenden');
+          await save();
+          const { ownPhoto } = await stored();
+          assert.match(ownPhoto, /^data:image\/jpeg;base64,/);
+          await open();
+          await visible('Testglas');
+          await page.waitForFunction(
+            (photo) =>
+              [...document.images].some((img) => img.src === photo && img.naturalWidth > 0),
+            {},
+            ownPhoto,
+          );
+          await press('Produktfoto');
+          await press('Foto aufnehmen');
+          await capture();
+          await press('Abbrechen');
+          await save();
+          assert.ok((await stored()).ownPhoto === ownPhoto);
+          await press('Produktfoto');
+          await press('Eigenes Foto entfernen');
+          assert.ok((await stored()).ownPhoto === ownPhoto);
+          await page.evaluate(() => {
+            const write = Storage.prototype.setItem;
+            Storage.prototype.setItem = function () {
+              Storage.prototype.setItem = write;
+              throw new DOMException('Full', 'QuotaExceededError');
+            };
+          });
+          await press('Speichern');
+          await visible('Speichern fehlgeschlagen');
+          assert.ok((await stored()).ownPhoto === ownPhoto);
+          await save();
+          assert.equal((await stored()).ownPhoto ?? null, null);
+        }
+        await open();
+        await visible('Testglas');
+        await visible('4/5');
+        assert.equal(await page.$eval('textarea', (field) => field.value), 'Mild');
+        assert.deepEqual(errors, []);
+      } finally {
+        await browser.close();
+      }
+    },
+  );
+}

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { photoUri } from './photos';
 import { Image } from 'expo-image';
 import { Star, Check, X, Minus, Languages } from 'lucide-react-native';
 
@@ -144,12 +145,15 @@ const x = [0, 418, 836, 1254],
 export function Pack({ item: p, size, radius = 14 }) {
   const [broken, setBroken] = React.useState(null);
   const i = p.photo;
-  if (i == null && p.preview && broken !== p.preview)
+  const own = p.ownPhoto && photoUri(p.ownPhoto);
+  const uri = own || (i == null && p.preview);
+  if (uri && broken !== uri)
     return (
       <Image
-        source={{ uri: p.preview }}
-        onError={() => setBroken(p.preview)}
+        source={{ uri }}
+        onError={() => setBroken(uri)}
         contentFit="contain"
+        recyclingKey={p.ownPhoto ? String(p.id ?? 'draft') : undefined}
         cachePolicy="none"
         style={{ width: size, height: size, borderRadius: radius, backgroundColor: c.white }}
       />

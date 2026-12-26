@@ -4,7 +4,7 @@
 
 **Für den Pilotbetrieb mit der Familie empfehle ich SQLite auf dem Gerät und Supabase Free in einer EU-Region.** Die App liest bei jedem Scan lokal. PostgreSQL, Auth und privater Bildspeicher sind zunächst die einzigen geplanten Cloud-Bausteine neben dem E-Mail-Versand. So lässt sich ein Pilotbetrieb ohne laufende Plattformgebühr erproben. Bilder, Mailversand, Verfügbarkeit und Altzugänge können diese Wahl ändern.
 
-Festgelegt sind React Native mit Expo, iOS und Android, die vier Zugänge und das Verhalten gemäß [Anforderungskatalog](REQUIREMENTS.md). Der [Bedienprototyp](../mobile-prototype/README.md) arbeitet ausschließlich mit lokalen Beispielen. Das folgende Serverkonzept ist ein Vorschlag. Für den Prototyp wurde kein Dienst gebucht und keine Verbindung zu Nutzerdaten hergestellt.
+Festgelegt sind React Native mit Expo, iOS und Android, die vier Zugänge und das Verhalten gemäß [Anforderungskatalog](REQUIREMENTS.md). Der [Bedienprototyp](../mobile-prototype/README.md) startet mit lokalen Beispielen und kann auf Wunsch fehlende Produktdaten abrufen. Das folgende Serverkonzept ist ein Vorschlag. Für den Prototyp wurde kein Dienst gebucht und keine Verbindung zu Nutzerdaten hergestellt.
 
 Im [Geräteversuch](GERAETETEST.md) lesen `expo-camera` auf dem Telefon und ZXing im Browser dieselben Testcodes. Beide Wege und die manuelle Eingabe nutzen die gleiche Prüfung der GTIN. Auf dem Telefon liegen die Demodaten in einer SQLite-Datenbank für eine einzige Testidentität. Eine eindeutige Spalte pro normalisierter GTIN verhindert doppelte Codes. Diese vereinfachte Struktur enthält weder eine Trennung nach Konten noch eine Warteschlange zum Abgleich.
 
@@ -42,6 +42,13 @@ Die Oberfläche ruft jeweils ein kleines Interface auf. Die Tests stellen darüb
 | Konto | „Öffne meine Sammlung“ | Geprüfte Identitäten, Ersteinrichtung, Kontowechsel, Export und Löschung koordinieren. |
 
 Kamera und manuelle Eingabe liefern dieselbe fachliche Kennung. Open Food Facts ist die einzige externe Produktdatenquelle. Deren Adapter trennt fehlendes Produkt, Nichterreichbarkeit und unvollständige Angaben. Abfrageraten, Quellenangabe und Bedingungen für Daten und Bilder vor dem Pilotbetrieb prüfen. Pro Abfrage genügen Produktcode und nötige Sprachangaben.
+
+## Eigene Fotos ab 0.3.0
+
+- [Produktansicht](../mobile-prototype/ProductPhoto.js) und Scanner teilen die Kameraberechtigung. Die Kamera öffnet nur auf Wunsch. Der Prototyp lädt keine eigenen Fotos hoch. Die Aufnahme bleibt vom Feld `preview` für Open Food Facts getrennt. Fehlt bei einem Produkt mit eigenem Bild Text, wird nur dieser angefragt. Ein bereits gespeichertes Produktbild bleibt als Rückfall erhalten.
+- [Auf dem Telefon](../mobile-prototype/photos.native.js) zieht die JPEG-Datei aus dem Kameracache nach `product-photos` im App-Verzeichnis. Das optionale Feld `ownPhoto` enthält nur den erzeugten Dateinamen. SQLite-Datei, vorhandene Einträge und Abrufeinstellung bleiben kompatibel. Keine neuen Android-Berechtigungen.
+- Die [Dateiverwaltung](../mobile-prototype/photoLibrary.mjs) prüft neue Dateien vor der SQLite-Transaktion. Abbruch verwirft den Entwurf. Die alte Datei wird erst nach erfolgreicher Änderung oder Löschung freigegeben. Ein Prozessabbruch kann überzählige Dateien hinterlassen. Beim nächsten erfolgreichen Laden entfernt die App unreferenzierte Aufnahmen. Scheitert das Lesen der Sammlung, entfallen Aufräumen und Fotoaufnahme im vorübergehenden Sitzungsmodus.
+- [Im Web](../mobile-prototype/PhotoCamera.web.js) entsteht ein JPEG mit bis zu 960 Pixeln Kantenlänge aus einem lokalen Videobild ohne Ton. Das Bild liegt als Daten-URL im selben Browser-Speichervorgang wie die Bewertung. Das verfügbare Kontingent ist klein. Ein Schreibfehler lässt den bisherigen Speicherstand bestehen.
 
 ## Open Food Facts in 0.2.0
 

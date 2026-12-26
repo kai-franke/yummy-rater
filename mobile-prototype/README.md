@@ -4,9 +4,11 @@
 
 **Der Prototyp startet in Design B · Regal.** Er zeigt die Situation nach der Anmeldung mit neun fiktiven Packungen und simulierten Freigaben von Lisa und Ben. Bitte ausschließlich Testdaten eingeben.
 
-## Update auf 0.2.0
+## Update auf 0.3.0
 
-Die signierte Test-APK mit dem Zusatz `build3` über 0.1.0 oder den ersten Build von 0.2.0 installieren. **Die alte App installiert lassen und ihre Daten behalten.** Bei einem Signaturfehler abbrechen und die Herkunft der APK prüfen. Ein neu erzeugter Debug-Build ist in der Regel anders signiert.
+Die signierte Test-APK `Yummy-Rater-0.3.0.apk` (Build 4) direkt über die installierte Testversion 0.2.0 installieren. **Die alte App installiert lassen und ihre Daten behalten.** Bei einem Signaturfehler abbrechen und die Herkunft der APK prüfen. Ein neu erzeugter Debug-Build ist in der Regel anders signiert.
+
+**Eigenes Foto aufnehmen.** Im Produkt auf das Bild mit dem Kamerasymbol tippen. Bei einem vorhandenen Bild „Foto aufnehmen“ wählen. Auslösen, Vorschau prüfen und „Foto verwenden“ antippen. Erst **Speichern** übernimmt die Änderung ins Regal. Das gilt auch beim Ersetzen oder Entfernen. Das eigene Foto bleibt lokal. Nach dem Entfernen erscheint wieder das bisherige Produktbild oder der Platzhalter. Bei gesperrter Kamera lässt sich das Produkt weiterhin ohne Foto bewerten.
 
 Beim ersten Start zwischen **Automatisch laden** und **Ohne Abruf nutzen** wählen. Beides funktioniert im Flugmodus. Die App merkt sich die Entscheidung und öffnet danach direkt das Regal. Das Zahnrad oben im Regal öffnet die **Persönlichen Einstellungen**. Dort lässt sich die Wahl jederzeit ändern. Eine im vorigen Build ausdrücklich gespeicherte Wahl bleibt erhalten.
 
@@ -48,8 +50,8 @@ npm run web
 | `npm run web` | Expo-Webserver auf Port 4388. Ohne Parameter startet das Regal mit der Scantaste unten. |
 | `npm start` | Expo-Entwicklungsserver auf Port 4388 für ein kompatibles Expo Go oder einen Development Build. Nur einen Server gleichzeitig starten. |
 | `npm run bundle` | Expo exportiert JavaScript und Assets für iOS, Android und Web. [standalone.mjs](standalone.mjs) erzeugt anschließend `dist/Yummy-Rater.html` einschließlich Schriften und Bildern. Das Verzeichnis `dist/` ist vom Versionsverlauf ausgenommen. |
-| `npm test` | 26 Tests für Sammlung, Scanner, [Produktvorschläge](test/food.test.mjs), [SQLite](test/offline.test.mjs) und Abgleichmodell. |
-| `npm run test:camera` | Vier Kamerafälle, zwei Tests mit verspäteten Produktantworten und zwei Tests zur Speicherung der persönlichen Wahl in den [Browsertests](test/camera.mjs) mit dem letzten HTML-Export und dem gedruckten Inhalt des [Testblatts](../docs/Scantest.pdf). Vorher `npm run bundle` ausführen. |
+| `npm test` | 29 Tests für Sammlung, Scanner, [Produktvorschläge](test/food.test.mjs), [SQLite](test/offline.test.mjs) und Abgleichmodell. |
+| `npm run test:camera` | Vier Scannerfälle, zwei Tests zur Fotoaufnahme, zwei Tests mit verspäteten Produktantworten und zwei Tests zur Speicherung der persönlichen Wahl in den [Browsertests](test/camera.mjs) mit dem letzten HTML-Export und dem gedruckten Inhalt des [Testblatts](../docs/Scantest.pdf). Vorher `npm run bundle` ausführen. |
 
 Die Kameratests brauchen die Entwicklungsabhängigkeiten (`npm ci --include=dev`), Chromium und `pdftoppm` aus Poppler. Bei einem anderen Browserpfad als `/usr/bin/chromium` die Variable `CHROMIUM` setzen. Der Test startet einen temporären Server auf dem eigenen Rechner und ein frisches Browserprofil mit simulierter Kamera. Die Tests sperren externe Anfragen oder beantworten sie mit lokalen Testdaten. Nach dem Laden der HTML-Datei läuft die Prüfung offline. Eine physische Kamera ist dafür nicht nötig.
 

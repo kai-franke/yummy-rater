@@ -34,6 +34,8 @@ Auf dem Telefon genügt „Scannen“. Im Browser gibt es zusätzlich „Kamera 
 | Offener Konflikt | Welche Angabe möchtest du behalten? | Which value do you want to keep? |
 | Freigabe erteilen | Auch meine Notiz teilen | Share my note too |
 
+**Produktfoto.** In der Detailansicht kennzeichnet eine kleine grüne Kamera die antippbare Bildfläche. Ohne Bild öffnet sich die Kamera direkt. Ein vorhandenes Bild lässt sich zuerst groß ansehen. „Foto verwenden“ legt die Auswahl in den Entwurf, ein Hinweis erinnert ans Speichern. „Abbrechen“ kehrt zur Bewertung zurück. Das Regal zeigt das gespeicherte eigene Foto vor der Produktvorschau.
+
 **Schnellbewertung.** Nach dem Scan stehen fünf einzeln wählbare Sterne, „Wieder kaufen?“ mit Ja, Vielleicht und Nein sowie „Speichern“ bereit. Notiz, Foto und Produktkorrekturen öffnen sich bei Bedarf. Das Speichern ohne Wiederkaufantwort bleibt möglich. Kein Dialog unterbricht die drei Berührungen.
 
 **Kontakte.** Pro Person zwei getrennte Abschnitte „Ich teile“ und „Mit mir geteilt“. Vor Freigabe eine Vorschau der tatsächlich sichtbaren Angaben zeigen. Beim Widerruf auf die Verzögerung bis zum nächsten Geräteabgleich hinweisen.

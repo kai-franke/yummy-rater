@@ -15,6 +15,7 @@ import {
   repeatLabel,
   Verdict,
 } from './ui';
+import ProductPhoto from './ProductPhoto';
 import { enrich } from './food.mjs';
 import { FoodStatus, useFoodLookup } from './FoodLookup';
 import { title } from './catalog.mjs';
@@ -64,7 +65,11 @@ export default function Detail({
   return (
     <View style={{ gap: 18 }}>
       <View style={[row, { gap: 16 }]}>
-        <Pack item={p} size={compact ? 90 : 116} radius={18} />
+        {temporary ? (
+          <Pack item={p} size={compact ? 90 : 116} radius={18} />
+        ) : (
+          <ProductPhoto item={p} size={compact ? 90 : 116} t={t} onChange={change} />
+        )}
         <View style={[grow, { gap: 4 }]}>
           {!!p.brand && <Label color={c.subtle}>{p.brand}</Label>}
           <Label strong size={compact ? 19 : 23} accessibilityRole="header">
@@ -77,6 +82,16 @@ export default function Detail({
           )}
         </View>
       </View>
+      {p.ownPhoto !== item.ownPhoto && (
+        <Label color={c.green} accessibilityLiveRegion="polite">
+          {p.ownPhoto
+            ? t('Foto ausgewählt. Bitte noch speichern.', 'Photo selected. Save to keep it.')
+            : t(
+                'Das Foto wird beim Speichern entfernt.',
+                'The photo will be removed when you save.',
+              )}
+        </Label>
+      )}
       <FoodStatus {...lookup} p={p} t={t} />
       {!editing && !!p.description && <Label color={c.subtle}>{p.description}</Label>}
       {editing && (
@@ -96,7 +111,7 @@ export default function Detail({
             label={t('Beschreibung (optional)', 'Description (optional)')}
             onChangeText={(value) => editField('description', value)}
           />
-          {!!p.preview && (
+          {!!p.preview && !p.ownPhoto && (
             <Action onPress={() => editField('preview', null)}>
               {t('Produktbild entfernen', 'Remove product image')}
             </Action>

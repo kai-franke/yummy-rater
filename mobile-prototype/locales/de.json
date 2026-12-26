@@ -1,5 +1,5 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "Yummy Rater verwendet die Kamera, um Produktbarcodes zu lesen."
+    "NSCameraUsageDescription": "Yummy Rater verwendet die Kamera, um Barcodes zu lesen und Produkte zu fotografieren."
   }
 }

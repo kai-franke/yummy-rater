@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { initial, lookup, saveEntry } from '../catalog.mjs';
+import { initial, lookup, removeEntry, saveEntry } from '../catalog.mjs';
 import { openCollection } from '../offline.mjs';
+import { photoLibrary } from '../photoLibrary.mjs';
 
 // A2, A3, A4: exercise the same SQL as the phone, across real file closes.
 function localDevice(t) {
@@ -111,4 +112,70 @@ test('0.1.0 collection and subsequent enrichment survive reopening without reord
     restored.rows.slice(1),
   );
   assert.equal(after.rows.length, 10);
+});
+
+test('Photo replacement, cancellation and deletion follow the committed SQLite entry', (t) => {
+  const start = localDevice(t);
+  const dir = mkdtempSync(join(tmpdir(), 'yummy-photos-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const photo = (name) => join(dir, name);
+  const files = {
+    list: () => readdirSync(dir),
+    exists: (name) => existsSync(photo(name)),
+    remove: (name) => unlinkSync(photo(name)),
+  };
+  const photos = photoLibrary(files);
+  const db = start();
+  const original = {
+    ...lookup([], '036000291452'),
+    ownPhoto: 'a.jpg',
+    name: 'Test',
+    note: 'Privat',
+    rating: 4,
+  };
+  const save = (entry) =>
+    photos.persist({ ...initial, rows: saveEntry(initial.rows, entry) }, db.persist);
+  copyFileSync('assets/no_product_image.jpg', photo('a.jpg'));
+  save(original);
+  assert.throws(() => save({ ...original, ownPhoto: 'missing.jpg' }));
+  copyFileSync(photo('a.jpg'), photo('b.jpg'));
+  const replacement = { ...original, ownPhoto: 'b.jpg', rating: 2 };
+  assert.throws(() => save({ ...replacement, code: initial.rows[0].code }));
+  assert.equal(lookup(db.load().rows, original.code).ownPhoto, 'a.jpg');
+  assert.equal(files.exists('a.jpg'), true);
+  assert.equal(files.exists('b.jpg'), true);
+  photos.discard('b.jpg');
+  assert.equal(files.exists('b.jpg'), false);
+  copyFileSync(photo('a.jpg'), photo('c.jpg'));
+  save({ ...replacement, ownPhoto: 'c.jpg' });
+  assert.equal(files.exists('a.jpg'), false);
+  photos.discard('c.jpg');
+  assert.equal(files.exists('c.jpg'), true);
+  const reopened = start();
+  const state = reopened.load();
+  copyFileSync(photo('c.jpg'), photo('interrupted.jpg'));
+  const fresh = photoLibrary(files);
+  fresh.restore(state.rows);
+  assert.deepEqual(files.list(), ['c.jpg']);
+  const p = lookup(state.rows, '0036000291452');
+  assert.equal(p.ownPhoto, 'c.jpg');
+  assert.equal(p.note, 'Privat');
+  assert.equal(p.rating, 2);
+  fresh.persist({ ...state, rows: removeEntry(state.rows, p.id) }, reopened.persist);
+  assert.deepEqual(files.list(), []);
+});
+
+test('A private photo is never carried over when only the shared product remains', (t) => {
+  const start = localDevice(t);
+  const db = start();
+  const shared = initial.rows[7];
+  const entry = { ...shared, ownPhoto: 'test.jpg', note: 'Private note', rating: 2 };
+  db.persist({ ...initial, rows: saveEntry(initial.rows, entry) });
+  const rows = removeEntry(db.load().rows, entry.id);
+  db.persist({ ...initial, rows });
+  const restored = lookup(start().load().rows, entry.code);
+  assert.deepEqual(restored.shared, shared.shared);
+  assert.equal(restored.ownPhoto, undefined);
+  assert.equal(restored.note, '');
+  assert.equal(restored.rating, null);
 });

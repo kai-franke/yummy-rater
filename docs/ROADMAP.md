@@ -8,6 +8,17 @@ Der Plan ordnet die Arbeit nach überprüfbaren Ergebnissen. Die Nummern A1–A1
 
 **Kosten früh prüfen.** Vor einem externen Pilotbetrieb die Originale zählen und messen, Mailversand prüfen und den [Kostenvergleich](KOSTEN.md) mit tatsächlichen Größen aktualisieren. Erst nach erfolgreichem lokalem Versuch Supabase Free mit synthetischen Konten erproben. Vor einer kostenpflichtigen Verteilung den Bedarf an TestFlight, Apple-Anmeldung und Google Play klären.
 
+## 0.3.0 · Eigene Produktfotos
+
+Build 4 erweitert Schritt 4 um den lokalen Teil von A4. Eine unbekannte Packung lässt sich offline fotografieren, beschriften, bewerten und im Regal wiederfinden. Die App nutzt die vorhandene Kamera und den privaten App-Speicher. Dafür fallen keine Dienstkosten an.
+
+| Stand | Ergebnis | Prüfung |
+| --- | --- | --- |
+| Umgesetzt | Eigene Aufnahme ansehen, wiederholen, übernehmen, ersetzen oder entfernen. Ohne Foto bleibt die Schnellbewertung unverändert. | A3, A4 und A4a, [Gerätetest](GERAETETEST.md) |
+| Umgesetzt | Eigene Fotos haben Vorrang. Abbrechen und Fehler beim Speichern schützen das bisherige Foto. Die App überträgt keine Aufnahmen an Open Food Facts. | [SQLite und Dateien](../mobile-prototype/test/offline.test.mjs), [verspätete Antworten](../mobile-prototype/test/food.test.mjs) |
+| Als Nächstes | Aufnahme, Ausrichtung, kleine Speicherreserven und Leistung bei vielen Bildern auf echten Telefonen prüfen. Live-Abruf, Bildrechte und ML-Kit-Diagnosedaten klären. | Android und iPhone, Deutsch und Englisch |
+| Offen | Ausstehende Produktdaten ohne erneutes Öffnen nachholen, Konten, Abgleich und Migration. | A4 vollständig, Schritte 2–8 |
+
 ## 0.2.0 · Produktvorschläge im Regal
 
 Der zweite Android-Prototyp zieht die Produktanreicherung aus Schritt 5 vor. Dafür genügen die kostenlose Open-Food-Facts-Schnittstelle und der vorhandene lokale Speicher. Es gibt keinen neuen Server, kein Konto und keine kostenpflichtige Build-Plattform.
@@ -18,8 +29,6 @@ Der zweite Android-Prototyp zieht die Produktanreicherung aus Schritt 5 vor. Daf
 | Umgesetzt | Nach Aktivierung ergänzen Scan, Codeeingabe und erneutes Öffnen fehlende Angaben und eine kleine Frontansicht. Design B bleibt der Einstieg. | A2 und A3, [Testablauf](GERAETETEST.md) |
 | Umgesetzt | Eigene Korrekturen und geleerte Felder bleiben geschützt. Gespeicherte Vorschauen und Bewertungen sind offline lesbar. | Teil von A4, [Tests](../mobile-prototype/test/food.test.mjs) |
 | Umgesetzt | Gleiche Paketkennung, gleicher Testschlüssel, höherer Versionscode und bestehende SQLite-Datei für das direkte Update. | [Updateprüfung](GERAETETEST.md) |
-| Als Nächstes | Echte Packungen, Live-Dienst und Bildrechte prüfen. Speicherverbrauch bei großen Sammlungen messen. Kamera-Diagnosedaten klären. | Android und iPhone, Deutsch und Englisch |
-| Offen | Eigene Fotoaufnahme, Verarbeitung ausstehender Einträge ohne erneutes Öffnen, Konten, Abgleich und Migration. | A4 vollständig, Schritte 2–8 |
 
 ## Zwei Risiken zuerst prüfen
 

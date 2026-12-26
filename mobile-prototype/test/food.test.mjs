@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { foodClient, enrich, needsLookup } from '../food.mjs';
+import { foodClient, enrich, needsImage, needsLookup } from '../food.mjs';
 import { initial, lookup } from '../catalog.mjs';
 
 const code = '3017620422003';
@@ -22,7 +22,7 @@ test('Only public product fields and a small front image are requested for a val
     calls.push(url);
     assert.equal(options.credentials, 'omit');
     assert.equal(options.redirect, 'error');
-    assert.match(options.headers['User-Agent'], /YummyRater\/0.2.0/);
+    assert.match(options.headers['User-Agent'], /YummyRater\/0.3.0/);
     return url === image
       ? new Response(new Uint8Array([255, 216, 255, 217]), {
           headers: { 'Content-Type': 'image/jpeg' },
@@ -169,4 +169,33 @@ test('Thirty distinct lookups exhaust the rolling minute even on failures', asyn
   time = 60000;
   assert.equal((await client.lookup(codes[30])).status, 'unavailable');
   assert.equal(calls, 31);
+});
+
+test('An offline photo wins over late image suggestions while missing text is filled', async () => {
+  const entry = {
+    ...draft,
+    ownPhoto: 'pack-test.jpg',
+    saved: true,
+    note: 'Mild',
+    name: 'Mein Glas',
+  };
+  assert.equal(needsImage(entry), false);
+  const calls = [];
+  const client = foodClient(async (url) => {
+    calls.push(url);
+    return found();
+  });
+  const result = await client.lookup(entry.code, 'de', needsImage(entry));
+  assert.equal(calls.length, 1);
+  assert.ok(!calls[0].includes('image_front'));
+  assert.ok(!calls[0].includes('pack-test'));
+  const updated = enrich(entry, {
+    ...result,
+    fields: { ...result.fields, preview: 'data:image/jpeg;base64,abc' },
+  });
+  assert.equal(updated.name, 'Mein Glas');
+  assert.equal(updated.brand, 'Beispiel');
+  assert.equal(updated.preview, undefined);
+  assert.equal(updated.ownPhoto, entry.ownPhoto);
+  assert.equal(updated.note, 'Mild');
 });

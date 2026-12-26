@@ -2,6 +2,21 @@
 
 [Produkt](../PRODUCT.md) · [Prototyp einrichten](../mobile-prototype/README.md) · [Testblatt](Scantest.pdf) · [Abnahmefälle](MVP.md)
 
+## Version 0.3.0 prüfen
+
+1. **Update.** In 0.2.0 die Einstellung zum Produktabruf, Anzahl, Sprache, Sortierung, Sterne, Wiederkauf und eine Notiz festhalten. `Yummy-Rater-0.3.0.apk` über die bestehende Installation installieren. Bei einer abweichenden Signatur abbrechen. Die App weder deinstallieren noch ihre Daten löschen. Im Flugmodus starten und vergleichen. Bei vorhandener Wahl muss sich direkt das Regal öffnen.
+2. **Foto ergänzen.** Ein Testprodukt ohne Bild öffnen. Auf die Kamera am Platzhalter tippen, auslösen und die Vorschau erneut aufnehmen. „Foto verwenden“ wählen, Notiz ergänzen und speichern. Den Prozess beenden und offline neu starten. In Regal und Produktansicht das Foto und die Bewertung prüfen.
+3. **Ersetzen und Entfernen.** Auf das Foto tippen und über „Foto aufnehmen“ ein anderes Bild aufnehmen. Abbrechen, das Produkt neu öffnen und das bisherige Bild prüfen. Dann das eigene Foto entfernen und speichern. Eine vorhandene Produktvorschau muss wieder erscheinen. Sternzahl und Notiz bleiben erhalten.
+4. **Ohne Kamera.** Berechtigung verweigern. Einen Code manuell öffnen, die Fotoaufnahme abbrechen und die Bewertung ohne Bild speichern. Mit aktivem Produktabruf später fehlende Angaben ergänzen lassen. Ein eigenes Foto darf dabei nicht ersetzt werden. Auf Deutsch und Englisch prüfen.
+
+### Prüfstand 0.3.0, Build 4
+
+- Android 11, x86‑64-Emulator, Deutsch, Flugmodus, WLAN aus. Von 0.1.0 auf 0.2.0 Build 3 aktualisiert, „Ohne Abruf nutzen“ gewählt und Build 4 direkt darüber installiert. Zeitpunkt der Erstinstallation unverändert. Ohne erneute Frage öffnete sich das Regal mit zehn Produkten, Sortierung „Zuletzt geändert“, Testsaft mit vier Sternen und „Mild“, Mangosaft mit drei Sternen und „Nicht wieder“.
+- Nach vorab erteiltem Kamerazugriff ein Bild zum Testsaft aufgenommen, übernommen und gespeichert. Nach Prozessstopp und Kaltstart erschien das Bild im Regal und im Produkt mit vier Sternen und „Mild“. Die virtuelle Kamera zeigte in der Live-Vorschau Beispielpackungen und lieferte als JPEG ein schwarzes Testbild mit Zeitstempel. Bildqualität und Ausrichtung auf echten Telefonen bleiben ungeprüft.
+- 29 Logik- und SQLite-Tests bestanden. Die Fälle umfassen auch Ersetzen, Zurückrollen und Aufräumen von Bilddateien, getrennte Kontaktangaben sowie verspätete Bildvorschläge.
+- Zehn Chromium-Tests bestanden. Offline eine Neuaufnahme wiederholt, übernommen und nach erneutem Laden im Produkt angezeigt. Ersetzen abgebrochen, Löschen mit simuliertem Speicherfehler geprüft und erneut gespeichert. Bei verweigerter Kamera blieben Bewertung und Notiz möglich. Open Food Facts wurde simuliert.
+- Expo-Exporte für Android, iOS und Web. Paket `app.yummyrater.prototype`, Versionscode 4, ARM64 und x86‑64. Gleiches Testzertifikat wie bei Build 3, Signatur v2/v3 und 16-KiB-Ausrichtung geprüft. APK mit SHA-256 `15e634627ee8b4001a1402737c9630e5004e72cf4017378845977c7437341b19`.
+
 ## Version 0.2.0 prüfen
 
 1. **Aktualisieren.** In der signierten Testversion 0.1.0 eigene Testbewertungen, Notiz, Sprache, Sortierung und Anzahl merken. Die APK 0.2.0 direkt darüber installieren. Keine Deinstallation, keine Datenlöschung. Bei abweichender Signatur abbrechen. Im Flugmodus starten und dieselben Angaben nach erneutem Start vergleichen.
@@ -67,7 +82,7 @@ Der unbekannte Code wurde als „Testsaft“ mit vier Sternen und der Notiz „M
 | Android 11, Emulator x86‑64, Deutsch | Installation der signierten APK und erster Start im Flugmodus mit ausgeschaltetem WLAN. Die Kachel und die manuelle Eingabe nach verweigerter Kamera zeigten denselben Haferdrink mit fünf Sternen, „Ja“ und der Cappuccino-Notiz. Beim Mangosaft genügten drei Berührungen. Nach Beenden des App-Prozesses und Neustart blieben neun Produkte, eigene fünf Sterne und „Nein“ sowie Lisas fünf Sterne, „Ja“ und ihre Notiz erhalten. Das Ändern auf drei Sterne ließ beide Wiederkaufantworten und Lisas Bewertung unverändert. | Die Kontaktangaben stammen aus lokalen Testdaten. Die Mangosaft-Ansicht wurde über den Beispielscan geöffnet. |
 | iOS | Expo-Export und native Projektgenerierung gelangen. Die Kameraerklärung ist auf Deutsch und Englisch vorhanden, eine Mikrofonfreigabe wird nicht angefragt. | Für eine Installation auf dem iPhone fehlen in der Linux-Umgebung Xcode, Signierung und Gerät. |
 
-In 0.1.0 waren Freigaben simuliert. Fotoaufnahme, Konten und Synchronisierung stehen auch in 0.2.0 noch aus. Der vollständige Fall A4 einschließlich Foto und nachträglicher Datenanreicherung steht aus. Die [Abnahme auf echten Telefonen](MVP.md) bleibt offen.
+In 0.1.0 waren Freigaben simuliert. Die Fotoaufnahme kam in 0.3.0 hinzu. Konten, Synchronisierung und die automatische Nachbearbeitung ungeöffneter Einträge bleiben offen. Die [Abnahme auf echten Telefonen](MVP.md) bleibt offen.
 
 ## Lokal neu bauen
 
