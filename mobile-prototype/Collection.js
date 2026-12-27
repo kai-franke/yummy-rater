@@ -44,7 +44,7 @@ function Summary({ p, t, grid = false }) {
         <Stars value={p.rating} size={grid ? 16 : 15} />
       ) : (
         <Label color={c.subtle} size={14}>
-          {p.wish ? t('Möchte ich probieren', 'Want to try') : t('Unbewertet', 'Not rated')}
+          {p.wish ? t('Möchte ich probieren', 'Want to try') : t('Unbewertet', 'Unrated')}
         </Label>
       )}
       <Verdict t={t} p={p} />

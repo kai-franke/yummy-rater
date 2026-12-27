@@ -4,7 +4,15 @@ import { DatabaseSync } from 'node:sqlite';
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { initial, lookup, removeEntry, saveEntry } from '../catalog.mjs';
+import {
+  initial,
+  lookup,
+  removeEntry,
+  saveEntry,
+  withoutBarcode,
+  ratingFields,
+  entryState,
+} from '../catalog.mjs';
 import { openCollection } from '../offline.mjs';
 import { photoLibrary } from '../photoLibrary.mjs';
 
@@ -178,4 +186,65 @@ test('A private photo is never carried over when only the shared product remains
   assert.equal(restored.ownPhoto, undefined);
   assert.equal(restored.note, '');
   assert.equal(restored.rating, null);
+});
+
+test('A5: a named product retains its ID, state, photo and note after each offline restart', (t) => {
+  const start = localDevice(t);
+  const draft = {
+    ...withoutBarcode([]),
+    name: 'Brötchen',
+    note: 'Mohn',
+    ownPhoto: 'pack-test.jpg',
+  };
+  let data = { ...initial, rows: [] };
+  for (const choice of ['wish', 'unrated', 5, 'wish']) {
+    const row = { ...(data.rows[0] ?? draft), ...ratingFields(choice) };
+    start().persist({ ...data, rows: saveEntry(data.rows, row) });
+    data = start().load();
+    assert.equal(data.rows.length, 1);
+    const [saved] = data.rows;
+    assert.equal(saved.id, draft.id);
+    assert.equal(saved.code, '');
+    assert.equal(saved.name, draft.name);
+    assert.equal(saved.note, draft.note);
+    assert.equal(saved.ownPhoto, draft.ownPhoto);
+    assert.equal(entryState(saved), choice === 5 ? 'rated' : choice);
+  }
+});
+
+test('A4: offline lookup survives a SQLite restart and a failed attempt, then completes once', async (t) => {
+  const { queueLookup, collectLookups, enrich, foodClient } = await import('../food.mjs');
+  const start = localDevice(t);
+  const code = '036000291452';
+  const draft = {
+    ...lookup([], code),
+    saved: true,
+    name: 'Mein Glas',
+    ownPhoto: 'glas.jpg',
+    note: 'Privat',
+  };
+  const rows = saveEntry(initial.rows, queueLookup(draft, true, true));
+  start().persist({ ...initial, rows });
+  let calls = 0;
+  const client = foodClient(async () => {
+    if (++calls === 1) return new Response(null, { status: 503 });
+    return Response.json({ status: 1, product: { code, brands: 'Testmarke' } });
+  });
+  for (const expected of [0, 1, 0]) {
+    const db = start();
+    const data = db.load();
+    const answers = await collectLookups(data.rows, data.lang, client, () => true);
+    assert.equal(answers.size, expected);
+    db.persist({ ...data, rows: data.rows.map((row) => enrich(row, answers.get(row.id))) });
+  }
+  assert.equal(calls, 2);
+  const result = start().load();
+  const entry = lookup(result.rows, '0036000291452');
+  assert.equal(result.rows.length, rows.length);
+  assert.equal(entry.pendingLookup, undefined);
+  assert.equal(entry.brand, 'Testmarke');
+  assert.equal(entry.name, draft.name);
+  assert.equal(entry.note, draft.note);
+  assert.equal(entry.ownPhoto, draft.ownPhoto);
+  assert.equal(entry.order, rows[0].order);
 });

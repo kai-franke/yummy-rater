@@ -26,7 +26,11 @@ export const seed = [
     rating: 3,
     again: 'maybe',
   }),
-  pack(1, 'Nuto', 'Erdnussmus', 'Peanut butter', 4, 'yes', '', { name: 'Ben', rating: 5, again: 'yes' }),
+  pack(1, 'Nuto', 'Erdnussmus', 'Peanut butter', 4, 'yes', '', {
+    name: 'Ben',
+    rating: 5,
+    again: 'yes',
+  }),
   pack(2, 'Cora', 'Dunkle Schokolade', 'Dark chocolate', 3, 'maybe', 'Sehr herb. Gut zum Backen.'),
   pack(3, 'Limo', 'Limette Zero', 'Lime zero', 2, 'no', ''),
   pack(4, 'Kross', 'Paprika Chips', 'Paprika chips', 5, 'yes', ''),
@@ -88,11 +92,34 @@ export function lookup(rows, value) {
 export const title = (p, lang) => p.name || p[lang] || p.code;
 export const initial = { rows: seed, lang: 'de', sort: 'latest' };
 
+export function withoutBarcode(rows, now = Date.now()) {
+  // A repeated timestamp must never reopen a prior entry, even with the same name.
+  const ids = new Set(rows.map((row) => row.id));
+  let id = 'local-' + now;
+  for (let n = 1; ids.has(id); n++) id = 'local-' + now + '-' + n;
+  return { id, code: '', name: '', brand: '', note: '', rating: null, wish: false, again: null };
+}
+
+export function entryState(p) {
+  if (p.rating) return 'rated';
+  return p.wish ? 'wish' : 'unrated';
+}
+
+// Personal notes, photos and the optional repurchase answer are independent of stars.
+export function ratingFields(choice) {
+  if (choice === 'wish' || choice === 'unrated') return { rating: null, wish: choice === 'wish' };
+  if (!Number.isInteger(choice) || choice < 1 || choice > 5) throw Error('Invalid rating');
+  return { rating: choice, wish: false };
+}
+
 export function saveEntry(rows, draft) {
+  const name = draft.name?.trim();
+  if (!draft.code && !name) throw Error('Missing product name');
   const entry = {
     ...draft,
+    ...(name !== undefined && { name }),
+    ...ratingFields(draft.rating ?? (draft.wish ? 'wish' : 'unrated')),
     saved: true,
-    wish: !draft.rating && !!draft.wish,
     order: 1 + Math.max(0, ...rows.map((p) => p.order)),
   };
   return [entry, ...rows.filter((p) => p.id !== draft.id)];
@@ -105,7 +132,15 @@ export function removeEntry(rows, id) {
     // Rebuild the contact's public product fields from its fixture, dropping my edits.
     const source = seed.find((item) => item.id === id);
     return [
-      { ...source, shared: p.shared, saved: false, note: '', rating: null, again: null, wish: false },
+      {
+        ...source,
+        shared: p.shared,
+        saved: false,
+        note: '',
+        rating: null,
+        again: null,
+        wish: false,
+      },
     ];
   });
 }
@@ -138,14 +173,7 @@ export function results({ rows, sort, lang }, query, filters) {
         (!brand || p.brand === brand) &&
         (!stars || opinion(p)?.rating >= stars) &&
         (!again || opinion(p)?.again === again) &&
-        (!state ||
-          (state === 'wish'
-            ? p.wish
-            : state === 'rated'
-              ? !!p.rating
-              : state === 'unrated'
-                ? p.saved && !p.wish && !p.rating
-                : !p.rating)),
+        (!state || (state === 'missing' ? !p.rating : p.saved && entryState(p) === state)),
     )
     .sort((a, b) =>
       sort === 'name'

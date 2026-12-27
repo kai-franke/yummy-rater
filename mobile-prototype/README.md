@@ -2,7 +2,13 @@
 
 [Produkt](../PRODUCT.md) · [Gestaltung](../docs/DESIGN.md) · [Architektur](../docs/ARCHITECTURE.md) · [Kosten](../docs/KOSTEN.md)
 
-## 0.4.0 · Ein eigenes Regal pro Konto
+## 0.5.0 · Zu Hause bewerten
+
+**Ohne Barcode.** Im Regal **+** wählen und einen Namen eingeben. Marke und Beschreibung lassen sich bei Bedarf einblenden. „Möchte ich probieren“, „Unbewertet“ oder einen bis fünf Sterne wählen und speichern. Sterne lösen die Vormerkung ab. Über „Unbewertet“ lassen sie sich wieder entfernen. Notiz, Foto und Wiederkaufantwort bleiben beim Wechsel erhalten.
+
+**Mit Barcode im Flugmodus.** Wer „Automatisch laden“ gewählt hat, kann eine unbekannte Packung sofort speichern. Sobald das Regal wieder eine Verbindung hat, fragt es fehlende Angaben bei Open Food Facts ab. Das funktioniert auch nach einem Neustart. „Ohne Abruf nutzen“ verwirft ausstehende Anfragen. [Prüfablauf A4 und A5](../docs/GERAETETEST.md#version-050-prüfen).
+
+## Ein eigenes Regal pro Konto
 
 Die Testversion startet mit einer **simulierten Anmeldung**. Sie verschickt keine E-Mails und braucht keine Zugangsdaten. Zum Anmelden muss das Gerät eine Verbindung melden. Die eingerichtete Sammlung öffnet sich anschließend auch im Flugmodus. Bitte ausschließlich Testdaten eingeben.
 
@@ -13,7 +19,7 @@ Die Testversion startet mit einer **simulierten Anmeldung**. Sie verschickt kein
 | Apple | Noah | Ein leeres Regal |
 | E-Mail | Kim | Ein leeres Regal nach Eingabe des angezeigten Testcodes `246810` |
 
-**Update von 0.3.0.** Die Test-APK 0.4.0 (Build 5) direkt über der bisherigen Testversion installieren und deren Daten behalten. Bei abweichender Signatur abbrechen. Beim ersten Start nach dem Update mit Verbindung „Mit Google anmelden“ für **Mia** wählen. Nur dieses Testkonto verwendet die bisherige lokale Datenbank, die Fotodateien und die Entscheidung zu Open Food Facts. Diese Zuordnung gilt ausschließlich für die fiktive Demo.
+**Update auf 0.5.0.** Die Test-APK (Build 6) direkt über der bisherigen Testversion installieren und deren Daten behalten. Bei abweichender Signatur abbrechen. Beim Wechsel von 0.3.0 beim ersten Start mit Verbindung „Mit Google anmelden“ für **Mia** wählen. Nur dieses Testkonto verwendet die bisherige lokale Datenbank, die Fotodateien und die Entscheidung zu Open Food Facts. Diese Zuordnung gilt ausschließlich für die fiktive Demo.
 
 **Konto wechseln.** Im Regal das Zahnrad öffnen und unten „Konto wechseln oder abmelden“ wählen. Bis „Jetzt abmelden“ lässt sich der Vorgang abbrechen. Nach der Abmeldung bleibt die Sammlung lokal erhalten. Erneut anmelden, um sie wieder zu öffnen. Ein anderes Gerät kennt die Änderungen noch nicht. Die Testkonten sind frei auswählbar und bieten keinen Schutz vor anderen Personen am selben Gerät.
 
@@ -61,10 +67,10 @@ npm run web
 | `npm run web` | Expo-Webserver auf Port 4388. Ohne Parameter startet das Regal mit der Scantaste unten. |
 | `npm start` | Expo-Entwicklungsserver auf Port 4388 für ein kompatibles Expo Go oder einen Development Build. Nur einen Server gleichzeitig starten. |
 | `npm run bundle` | Expo exportiert JavaScript und Assets für iOS, Android und Web. [standalone.mjs](standalone.mjs) erzeugt anschließend `dist/Yummy-Rater.html` einschließlich Schriften und Bildern. Das Verzeichnis `dist/` ist vom Versionsverlauf ausgenommen. |
-| `npm test` | 38 Tests für [Kontozugriff](test/accounts.test.mjs), Sammlung, Scanner, [Produktvorschläge](test/food.test.mjs), [SQLite](test/offline.test.mjs) und Abgleichmodell. |
-| `npm run test:camera` | Kontowechsel mit Offline-Neustart, vier Scannerfälle, zwei Tests zur Fotoaufnahme, zwei Tests mit verspäteten Produktantworten und zwei Tests zur Speicherung der persönlichen Wahl in den [Browsertests](test/camera.mjs) mit dem letzten HTML-Export und dem gedruckten Inhalt des [Testblatts](../docs/Scantest.pdf). Vorher `npm run bundle` ausführen. |
+| `npm test` | 44 Tests für [Kontozugriff](test/accounts.test.mjs), Sammlung, Scanner, [Produktvorschläge](test/food.test.mjs), [SQLite](test/offline.test.mjs) und Abgleichmodell. |
+| `npm run test:camera` | Bewerten ohne Code in zwei Konten, Nachladen und Widerruf nach Offline-Speicherung, Kontowechsel mit Offline-Neustart, vier Scannerfälle, zwei Tests zur Fotoaufnahme, zwei Tests mit verspäteten Produktantworten und zwei Tests zur Speicherung der persönlichen Wahl in den [Browsertests](test/camera.mjs) mit dem letzten HTML-Export und dem gedruckten Inhalt des [Testblatts](../docs/Scantest.pdf). Vorher `npm run bundle` ausführen. |
 
-Die Kameratests brauchen die Entwicklungsabhängigkeiten (`npm ci --include=dev`), Chromium und `pdftoppm` aus Poppler. Bei einem anderen Browserpfad als `/usr/bin/chromium` die Variable `CHROMIUM` setzen. Der Test startet einen temporären Server auf dem eigenen Rechner und ein frisches Browserprofil mit simulierter Kamera. Die Tests sperren externe Anfragen oder beantworten sie mit lokalen Testdaten. Nach dem Laden der HTML-Datei läuft die Prüfung offline. Eine physische Kamera ist dafür nicht nötig.
+Die Kameratests brauchen die Entwicklungsabhängigkeiten (`npm ci --include=dev`), Chromium und `pdftoppm` aus Poppler. Bei einem anderen Browserpfad als `/usr/bin/chromium` die Variable `CHROMIUM` setzen. Der Test startet einen temporären Server auf dem eigenen Rechner und ein frisches Browserprofil mit simulierter Kamera. Die Tests sperren externe Anfragen oder beantworten sie mit lokalen Testdaten. Die Tests simulieren auch Verbindungsverlust und Wiederverbindung. Eine physische Kamera ist dafür nicht nötig.
 
 Für den früheren Designvergleich öffnet `?variant=A`, `?variant=B` oder `?variant=C` im Webserver die gewählte Variante mit Umschalter. Bei einer lokal geöffneten HTML-Datei stattdessen z. B. `#variant=A` anhängen und neu laden. Im regulären Start bleibt die Auswahl ausgeblendet.
 

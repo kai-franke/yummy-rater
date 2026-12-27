@@ -2,6 +2,20 @@
 
 [Produkt](../PRODUCT.md) · [Prototyp einrichten](../mobile-prototype/README.md) · [Testblatt](Scantest.pdf) · [Abnahmefälle](MVP.md)
 
+## Version 0.5.0 prüfen
+
+1. **Update.** Build 6 über die bestehende Testversion 0.4.0 installieren. Bei abweichender Signatur abbrechen. Die Sammlung, Fotos, Sortierung und Abrufwahl vor und nach dem Update vergleichen. Bei einem frischen Start mit Verbindung ein [Testkonto](../mobile-prototype/README.md) einrichten.
+2. **Ohne Barcode (A5).** Als Mia im Flugmodus im Regal **+** wählen. Nur Leerzeichen speichern und den Hinweis am Namen prüfen. „Brötchen“ eingeben, „Möchte ich probieren“ wählen und speichern. Die App schließen, offline neu starten und das Brötchen auf „Unbewertet“ setzen. Nach erneutem Start vier Sterne vergeben. Nach jedem Speichern sollte genau ein Brötchen mit dem gewählten Zustand und ohne Nullwertung erscheinen. Als Alex auf Englisch mit zwei Sternen wiederholen und beide Konten vergleichen.
+3. **Mit Barcode (A4).** Bei eingeschaltetem Abruf im Flugmodus eine dem Gerät unbekannte Testpackung mit bekanntem Eintrag bei Open Food Facts scannen. Einen eigenen Namen, ein Foto und eine Notiz speichern, die Marke frei lassen. Die App sofort schließen, offline öffnen und die eigenen Angaben prüfen. Im Regal die Verbindung herstellen. Die Marke sollte ohne erneutes Öffnen erscheinen. Erneut scannen und prüfen, dass das ursprüngliche Produkt samt Foto und Notiz erscheint.
+4. **Abruf widerrufen.** Mit einer anderen Packung wiederholen. Vor dem Wiederverbinden in den persönlichen Einstellungen „Ohne Abruf nutzen“ wählen. Es darf keine nachträgliche Anfrage für diese Packung erfolgen. Der Eintrag bleibt erhalten.
+
+### Prüfstand 0.5.0, Build 6
+
+- 44 Logik- und Speichertests sowie 9 Tests der Umzugsprobe bestanden. Nach einem simulierten Dienstausfall blieb der offene Abruf in SQLite über das Schließen der Datei hinweg erhalten. Nach erfolgreicher Ergänzung löste der nächste Start keinen weiteren Abruf aus.
+- 14 Chromium-Tests im lokalen HTML-Export bestanden. In A5 wechselten Mia (Deutsch, 390 Pixel Breite) und Alex (Englisch, 320 Pixel) offline vom Wunsch über den unbewerteten Eintrag zu unterschiedlichen Sternen. In A4 ergänzte genau eine simulierte Antwort die Marke. Eigener Name, Notiz und Bild aus der Testkamera blieben erhalten. Nach Widerruf vor dem Wiederverbinden gab es keine Anfrage.
+- Android-Testpaket `app.yummyrater.prototype` für ARM64 und x86‑64, Versionscode 6. Signatur v2/v3 und 16-KiB-Ausrichtung geprüft. Testzertifikat und Berechtigungen stimmen mit 0.4.0 überein. SHA-256 `5ba483449f7352104237f1896b9ef14df6281576a1a3fb68280a694f949c40dd`.
+- Expo-Exporte für Android, iOS und Web erstellt. Die Installation über 0.4.0, Tests auf physischen Telefonen, der Live-Abruf und der Geräteabgleich stehen aus.
+
 ## Version 0.4.0 prüfen
 
 1. **Ohne Netz beginnen.** Im Flugmodus frisch starten. Die Anmeldung muss die fehlende Verbindung auf Deutsch und Englisch erklären. Ohne eingerichtetes Konto darf kein Regal erscheinen.

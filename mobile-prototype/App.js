@@ -11,13 +11,15 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 import { ArrowLeft, ScanBarcode } from 'lucide-react-native';
-import { lookup, saveEntry, removeEntry } from './catalog.mjs';
+import { lookup, saveEntry, removeEntry, withoutBarcode } from './catalog.mjs';
 import { sessions, watchSession } from './store';
 import SignIn from './SignIn';
 import { c, common as s, row, grow, Action, Label, Hit, PhotoContext } from './ui';
 import Collection from './Collection';
 import Preferences from './Preferences';
-import { useFoodSetting } from './FoodLookup';
+import { useNetworkState } from 'expo-network';
+import { clearLookup } from './food.mjs';
+import { useFoodSetting, useShelfLookups } from './FoodLookup';
 import Detail from './Detail';
 import Scanner from './Scanner';
 import { PrototypeSwitcher, useVariant } from './Switcher';
@@ -111,6 +113,14 @@ function Demo({ session, onLogout }) {
   const onLanguage = () => commit({ ...data, lang: data.lang === 'de' ? 'en' : 'de' });
   const scan = () => navigate('scan');
   const home = screen === 'collection';
+  const network = useNetworkState();
+  const online = network.isConnected === true && network.isInternetReachable !== false;
+  useShelfLookups(data, home && setting.enabled && online, commit);
+  function toggle(enabled) {
+    setting.toggle(enabled);
+    if (!enabled && data.rows.some((p) => p.pendingLookup))
+      commit({ ...data, rows: data.rows.map(clearLookup) });
+  }
   return (
     <KeyboardAvoidingView style={grow} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
@@ -163,7 +173,15 @@ function Demo({ session, onLogout }) {
           )}
           {screen === 'preferences' && (
             <Preferences
-              {...{ setting, firstUse, t, onLanguage, account, onLogout, lang: data.lang }}
+              {...{
+                setting: { ...setting, toggle },
+                firstUse,
+                t,
+                onLanguage,
+                account,
+                onLogout,
+                lang: data.lang,
+              }}
             />
           )}
           {home && (
@@ -182,7 +200,7 @@ function Demo({ session, onLogout }) {
                 onLanguage,
               }}
               onSettings={() => navigate('preferences')}
-              add={() => open({ id: 'local-' + Date.now(), code: '', brand: '', note: '' })}
+              add={() => open(withoutBarcode(data.rows))}
             />
           )}
           {screen === 'scan' && (
@@ -191,7 +209,7 @@ function Demo({ session, onLogout }) {
           {screen === 'detail' && (
             <Detail
               key={item.id}
-              {...{ lookupEnabled: setting.enabled, t, width, lang: data.lang }}
+              {...{ lookupEnabled: setting.enabled, online, t, width, lang: data.lang }}
               item={data.rows.find((row) => row.id === item.id) ?? item}
               updateProduct={(p) =>
                 commit({ ...data, rows: data.rows.map((row) => (row.id === p.id ? p : row)) })

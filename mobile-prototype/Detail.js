@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { View } from 'react-native';
-import { Check, Star, Trash2, PencilLine } from 'lucide-react-native';
+import { Check, Star, Trash2, PencilLine, ChevronDown, ChevronUp } from 'lucide-react-native';
 import {
   c,
   common as s,
@@ -15,12 +15,13 @@ import {
   Verdict,
 } from './ui';
 import ProductPhoto from './ProductPhoto';
-import { enrich } from './food.mjs';
+import { enrich, queueLookup } from './food.mjs';
 import { FoodStatus, useFoodLookup } from './FoodLookup';
-import { title } from './catalog.mjs';
+import { title, entryState, ratingFields } from './catalog.mjs';
 
 export default function Detail({
   lookupEnabled,
+  online,
   updateProduct,
   item,
   t,
@@ -31,10 +32,12 @@ export default function Detail({
 }) {
   const [p, set] = useState(item);
   const [editing, edit] = useState(!p.name && !p.de);
+  const nameField = useRef(null);
+  const [more, expand] = useState(!!(p.code || p.brand || p.description));
   const [confirm, ask] = useState(false);
   const [saved, mark] = useState(false);
   const [error, warn] = useState(false);
-  const lookup = useFoodLookup(item, lang, lookupEnabled, (result) => {
+  const lookup = useFoodLookup(item, lang, lookupEnabled, online, (result) => {
     // Update the draft and the last saved entry independently. A pending
     // edit must never be saved as a side effect of a network response.
     set((current) => enrich(current, result));
@@ -43,15 +46,19 @@ export default function Detail({
   const change = (fields) => {
     set((current) => ({ ...current, ...fields }));
     mark(false);
-    warn(false);
+    if (fields.name?.trim()) warn(false);
     ask(false);
   };
   function editField(key, value) {
     change({ [key]: value, manual: { ...p.manual, [key]: true } });
   }
   function store() {
-    if (!p.code && !p.name?.trim()) return warn(true);
-    const next = { ...p, name: p.name?.trim(), saved: true };
+    if (!p.code && !p.name?.trim()) {
+      warn(true);
+      nameField.current?.focus();
+      return;
+    }
+    const next = queueLookup({ ...p, name: p.name?.trim(), saved: true }, lookupEnabled, !online);
     if (save(next)) {
       set(next);
       mark(true);
@@ -65,6 +72,11 @@ export default function Detail({
       <View style={[row, { gap: 16 }]}>
         <ProductPhoto item={p} size={compact ? 90 : 116} t={t} onChange={change} />
         <View style={[grow, { gap: 4 }]}>
+          {!p.code && (
+            <Label size={14} color={c.subtle}>
+              {t('Ohne Barcode', 'No barcode')}
+            </Label>
+          )}
           {!!p.brand && <Label color={c.subtle}>{p.brand}</Label>}
           <Label strong size={compact ? 19 : 23} accessibilityRole="header">
             {title(p, lang) || t('Neues Produkt', 'New product')}
@@ -91,27 +103,51 @@ export default function Detail({
       {editing && (
         <View style={s.section}>
           <Field
+            ref={nameField}
             value={p.name ?? p[lang] ?? ''}
             label={t('Produktname', 'Product name')}
+            aria-invalid={error}
             onChangeText={(name) => editField('name', name)}
           />
-          <Field
-            value={p.brand}
-            label={t('Marke (optional)', 'Brand (optional)')}
-            onChangeText={(brand) => editField('brand', brand)}
-          />
-          <Field
-            value={p.description ?? ''}
-            label={t('Beschreibung (optional)', 'Description (optional)')}
-            onChangeText={(value) => editField('description', value)}
-          />
+          {error && (
+            <Label accessibilityRole="alert" color={c.red}>
+              {t('Bitte gib einen Namen ein.', 'Please enter a name.')}
+            </Label>
+          )}
+          {!p.code && (
+            <Hit
+              style={[row, { alignSelf: 'flex-start' }]}
+              accessibilityState={{ expanded: more }}
+              onPress={() => expand(!more)}
+            >
+              {more ? (
+                <ChevronUp size={18} color={c.green} />
+              ) : (
+                <ChevronDown size={18} color={c.green} />
+              )}
+              <Label strong color={c.green} size={15}>
+                {t('Marke und Beschreibung', 'Brand and description')}
+              </Label>
+            </Hit>
+          )}
+          {more && (
+            <>
+              <Field
+                value={p.brand}
+                label={t('Marke (optional)', 'Brand (optional)')}
+                onChangeText={(brand) => editField('brand', brand)}
+              />
+              <Field
+                value={p.description ?? ''}
+                label={t('Beschreibung (optional)', 'Description (optional)')}
+                onChangeText={(value) => editField('description', value)}
+              />
+            </>
+          )}
           {!!p.preview && !p.ownPhoto && (
             <Action onPress={() => editField('preview', null)}>
               {t('Produktbild entfernen', 'Remove product image')}
             </Action>
-          )}
-          {error && (
-            <Label color={c.red}>{t('Bitte gib einen Namen ein.', 'Please enter a name.')}</Label>
           )}
         </View>
       )}
@@ -132,7 +168,7 @@ export default function Detail({
               style={grow}
               active={p.rating === i}
               label={t(i + ' von 5 Sternen', i + ' out of 5 stars')}
-              onPress={() => change({ rating: p.rating === i ? null : i, wish: false })}
+              onPress={() => change(ratingFields(p.rating === i ? 'unrated' : i))}
             >
               <Star
                 aria-hidden
@@ -143,6 +179,46 @@ export default function Detail({
               />
             </Hit>
           ))}
+        </View>
+        <View style={s.wrap}>
+          {[
+            ['unrated', t('Unbewertet', 'Unrated')],
+            ['wish', t('Möchte ich probieren', 'Want to try')],
+          ].map(([choice, label]) => {
+            const selected = entryState(p) === choice;
+            return (
+              <Hit
+                key={choice}
+                label={label}
+                active={selected}
+                aria-pressed={selected}
+                style={[
+                  row,
+                  {
+                    gap: 5,
+                    flexGrow: 1,
+                    flexBasis: compact ? '100%' : 'auto',
+                    paddingHorizontal: 10,
+                    paddingVertical: 8,
+                    backgroundColor: selected ? c.green : c.white,
+                  },
+                ]}
+                onPress={() => {
+                  if (!selected) change(ratingFields(choice));
+                }}
+              >
+                {selected && <Check aria-hidden size={17} color={c.white} />}
+                <Label
+                  strong
+                  size={14}
+                  color={selected ? c.white : c.ink}
+                  style={{ flexShrink: 1 }}
+                >
+                  {label}
+                </Label>
+              </Hit>
+            );
+          })}
         </View>
         <Label strong>{t('Wieder kaufen?', 'Buy again?')}</Label>
         <View style={[row, { gap: 6 }]}>
@@ -161,16 +237,6 @@ export default function Detail({
             </Action>
           ))}
         </View>
-        {!p.rating && (
-          <Action
-            active={!!p.wish}
-            onPress={() => change({ wish: !p.wish })}
-            icon={p.wish ? Check : undefined}
-            style={!p.wish && { backgroundColor: c.white }}
-          >
-            {t('Möchte ich probieren', 'Want to try')}
-          </Action>
-        )}
         <Field
           label={t('Deine Notiz (optional)', 'Your note (optional)')}
           value={p.note}

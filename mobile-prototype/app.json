@@ -2,7 +2,7 @@
   "expo": {
     "name": "Yummy Rater – Prototyp",
     "slug": "yummy-rater-prototype",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "scheme": "app.yummyrater.prototype",
     "icon": "./assets/icon.png",
     "locales": {
@@ -31,7 +31,7 @@
       "supportsTablet": true
     },
     "android": {
-      "versionCode": 5,
+      "versionCode": 6,
       "package": "app.yummyrater.prototype",
       "allowBackup": false,
       "blockedPermissions": [

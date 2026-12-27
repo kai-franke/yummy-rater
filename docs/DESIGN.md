@@ -27,7 +27,8 @@ Auf dem Telefon genügt „Scannen“. Im Browser gibt es zusätzlich „Kamera 
 
 | Situation | Deutsch | English |
 | --- | --- | --- |
-| Eigene Bewertung fehlt | Noch nicht bewertet | Not rated yet |
+| Eigene Bewertung fehlt | Unbewertet | Unrated |
+| Für später vorgemerkt | Möchte ich probieren | Want to try |
 | Nur fremdes Urteil vorhanden | Nicht in deiner Sammlung | Not in your collection |
 | Keine Treffer ohne Netz | Auf diesem Gerät nicht gefunden | Not found on this device |
 | Lokal gesichert | Auf diesem Gerät gespeichert | Saved on this device |

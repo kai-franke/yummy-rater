@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { foodClient, enrich, needsImage, needsLookup } from '../food.mjs';
+import {
+  foodClient,
+  enrich,
+  needsImage,
+  needsLookup,
+  queueLookup,
+  clearLookup,
+  collectLookups,
+} from '../food.mjs';
 import { initial, lookup } from '../catalog.mjs';
 
 const code = '3017620422003';
@@ -22,7 +30,7 @@ test('Only public product fields and a small front image are requested for a val
     calls.push(url);
     assert.equal(options.credentials, 'omit');
     assert.equal(options.redirect, 'error');
-    assert.match(options.headers['User-Agent'], /YummyRater\/0\.4\.0/);
+    assert.match(options.headers['User-Agent'], /YummyRater\/0\.5\.0/);
     return url === image
       ? new Response(new Uint8Array([255, 216, 255, 217]), {
           headers: { 'Content-Type': 'image/jpeg' },
@@ -198,4 +206,74 @@ test('An offline photo wins over late image suggestions while missing text is fi
   assert.equal(updated.preview, undefined);
   assert.equal(updated.ownPhoto, entry.ownPhoto);
   assert.equal(updated.note, 'Mild');
+});
+
+test('A4: only saved offline gaps with consent can start a shelf lookup', async () => {
+  const saved = { ...draft, saved: true };
+  const rows = [
+    queueLookup(draft, true, true),
+    queueLookup(saved, false, true),
+    queueLookup(saved, true, false),
+    queueLookup(initial.rows[0], true, true),
+    queueLookup({ ...saved, code: '', name: 'Brötchen' }, true, true),
+    queueLookup({ ...saved, code: '123456789' }, true, true),
+    queueLookup(
+      { ...saved, manual: { name: true, brand: true, description: true, preview: true } },
+      true,
+      true,
+    ),
+    queueLookup(
+      { ...saved, name: 'Meine Creme', ownPhoto: 'pack.jpg', manual: { description: true } },
+      true,
+      true,
+    ),
+  ];
+  assert.deepEqual(
+    rows.filter((p) => p.pendingLookup),
+    [rows.at(-1)],
+  );
+  const requests = [];
+  const client = foodClient(async (url) => {
+    requests.push(url);
+    return found();
+  });
+  const answers = await collectLookups(rows, 'de', client, () => true);
+  assert.equal(requests.length, 1);
+  assert.doesNotMatch(requests[0], /image_front|pack.jpg|Meine/);
+  const original = rows.at(-1);
+  const next = enrich(original, answers.get(original.id));
+  assert.equal(next.pendingLookup, undefined);
+  assert.equal(next.name, 'Meine Creme');
+  assert.equal(next.ownPhoto, 'pack.jpg');
+  assert.equal(next.brand, 'Beispiel');
+  assert.equal(next.description, undefined);
+  assert.equal((await collectLookups([next], 'de', client, () => true)).size, 0);
+  assert.equal(clearLookup(original).pendingLookup, undefined);
+});
+
+test('A4: an unavailable service keeps work pending, a confirmed miss ends it and cancellation stops the batch', async () => {
+  const pending = queueLookup({ ...draft, saved: true }, true, true);
+  const other = queueLookup({ ...lookup([], '036000291452'), saved: true }, true, true);
+  const rows = [pending, other];
+  for (const status of [429, 503]) {
+    let calls = 0;
+    const client = foodClient(async () => {
+      calls++;
+      return new Response(null, { status });
+    });
+    assert.equal((await collectLookups(rows, 'en', client, () => true)).size, 0);
+    assert.equal(calls, 1);
+    assert.equal(pending.pendingLookup, true);
+  }
+  let current = true;
+  let calls = 0;
+  const client = foodClient(async () => {
+    current = false;
+    calls++;
+    return new Response(null, { status: 404 });
+  });
+  const result = await collectLookups(rows, 'en', client, () => current);
+  assert.equal(calls, 1);
+  assert.equal(enrich(other, result.get(pending.id)), other);
+  assert.deepEqual(enrich(pending, result.get(pending.id)), clearLookup(pending));
 });

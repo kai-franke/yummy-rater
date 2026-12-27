@@ -2,7 +2,7 @@ import React, { useEffect, useEffectEvent, useState } from 'react';
 import { AppState, Linking, View } from 'react-native';
 import { fetch } from 'expo/fetch';
 import { c, common as s, Action, Label, Hit } from './ui';
-import { foodClient, needsLookup, needsImage } from './food.mjs';
+import { foodClient, needsLookup, needsImage, collectLookups, enrich } from './food.mjs';
 
 const client = foodClient(fetch);
 
@@ -30,13 +30,38 @@ export function useFoodSetting({ lookupPreference, setLookupEnabled }) {
   return { enabled, toggle, failed };
 }
 
-export function useFoodLookup(item, lang, enabled, receive) {
+export function useShelfLookups(data, active, commit) {
+  const pending = useEffectEvent(() => data.rows);
+  const apply = useEffectEvent((answers) => {
+    if (!active || !answers.size) return;
+    const rows = data.rows.map((p) =>
+      p.pendingLookup && answers.has(p.id) ? enrich(p, answers.get(p.id)) : p,
+    );
+    commit({ ...data, rows });
+  });
+  useEffect(() => {
+    if (!active) return;
+    let current = true;
+    collectLookups(pending(), data.lang, client, () => current).then((answers) => {
+      if (current) apply(answers);
+    });
+    return () => {
+      current = false;
+    };
+  }, [active, data.lang]);
+}
+
+export function useFoodLookup(item, lang, enabled, online, receive) {
   const [status, set] = useState('');
   const [attempt, retry] = useState(0);
   const accept = useEffectEvent(receive);
   const start = useEffectEvent((respond) => {
     if (!enabled || !needsLookup(item)) {
       set('');
+      return;
+    }
+    if (!online) {
+      set('offline');
       return;
     }
     set('loading');
@@ -47,12 +72,12 @@ export function useFoodLookup(item, lang, enabled, receive) {
     start((result) => {
       if (!current) return;
       set(result.status);
-      if (result.fields) accept(result);
+      if (result.fields || (item.pendingLookup && result.status === 'unknown')) accept(result);
     });
     return () => {
       current = false;
     };
-  }, [enabled, item.id, lang, attempt]);
+  }, [enabled, online, item.id, lang, attempt]);
 
   useEffect(() => {
     if (status !== 'unavailable') return;
@@ -66,6 +91,10 @@ export function useFoodLookup(item, lang, enabled, receive) {
 
 export function FoodStatus({ p, status, retry, t }) {
   const message = {
+    offline: t(
+      'Offline. Fehlende Angaben werden nach dem Speichern bei Verbindung ergänzt.',
+      'Offline. Save now to fill in missing details when you reconnect.',
+    ),
     loading: t('Open Food Facts wird abgefragt …', 'Checking Open Food Facts…'),
     unknown: t(
       'Bei Open Food Facts unbekannt. Du kannst selbst ergänzen.',

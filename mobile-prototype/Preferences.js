@@ -43,8 +43,8 @@ export default function Preferences({ setting, firstUse, t, lang, onLanguage, ac
         </Label>
         <Label>
           {t(
-            'Beim Öffnen eines Produkts kann Open Food Facts fehlende Angaben und Bilder ergänzen. Deine Eingaben haben Vorrang.',
-            'When you open a product, Yummy Rater can fill in missing details and images from Open Food Facts. Your own entries take priority.',
+            'Open Food Facts kann beim Öffnen fehlende Angaben und Bilder ergänzen. Speichere offline und die App holt den Abruf bei Verbindung nach. Deine Eingaben haben Vorrang.',
+            'Open Food Facts can fill in missing details and images when you open a product. If you save offline, the app checks again when you reconnect. Your entries take priority.',
           )}
         </Label>
         <Label color={c.subtle} size={15}>

@@ -14,7 +14,7 @@ Der erste technische Prototyp darf kleiner sein. Er beantwortet zuerst die Frage
 
 ## Abnahme auf echten Geräten
 
-Die Abnahme auf physischen Geräten steht aus. Der [Gerätetest](GERAETETEST.md) hält Vorprüfungen für A1 bis A4 und A9 getrennt fest. Die Beispiele verwenden erfundene Testkonten und Testprodukte. Je Lauf Plattform, Sprache, Gerät, Netzstatus, App-Version und Ergebnis festhalten.
+Die Abnahme auf physischen Geräten steht aus. Der [Gerätetest](GERAETETEST.md) hält Vorprüfungen für A1 bis A5 und A9 getrennt fest. Die Beispiele verwenden erfundene Testkonten und Testprodukte. Je Lauf Plattform, Sprache, Gerät, Netzstatus, App-Version und Ergebnis festhalten.
 
 | Fall | Durchführung | Erwartetes Ergebnis |
 | --- | --- | --- |

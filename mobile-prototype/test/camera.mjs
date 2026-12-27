@@ -673,3 +673,162 @@ test('A1: sign in, switch, resume offline and sign out across all four test iden
   );
   assert.deepEqual(errors, []);
 });
+
+async function offlineShelf(t, width, product) {
+  const browser = await puppeteer.launch({
+    executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+    headless: true,
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(10000);
+  await page.setViewport({ width, height: 844 });
+  const errors = [],
+    requests = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setRequestInterception(true);
+  page.on('request', (req) => {
+    const url = req.url();
+    if (url === origin + '/') return req.respond({ contentType: 'text/html', body: html });
+    if (!/^https?:/.test(url)) return req.continue();
+    if (product && url.startsWith('https://world.openfoodfacts.org/api/v2/product/')) {
+      requests.push(url);
+      return req.respond({
+        headers: { 'access-control-allow-origin': '*' },
+        contentType: 'application/json',
+        body: JSON.stringify({ status: 1, product }),
+      });
+    }
+    errors.push(url);
+    return req.abort();
+  });
+  const visible = (text) =>
+    page.waitForFunction((value) => document.body.innerText.includes(value), {}, text);
+  const press = (label) => page.locator('::-p-aria([name="' + label + '"][role="button"])').click();
+  const rows = (key = 'yummy-prototype-v1') =>
+    page.evaluate((k) => JSON.parse(localStorage.getItem(k)).rows, key);
+  await page.goto(origin);
+  await press('Mit Google anmelden');
+  await press('Automatisch laden');
+  await page.setOfflineMode(true);
+  return { page, visible, press, rows, errors, requests };
+}
+
+test('A5: switch from wish to unrated to stars offline in two independent accounts', async (t) => {
+  const { page, visible, press, rows, errors } = await offlineShelf(t, 390);
+  const name = 'Brötchen';
+  for (const english of [false, true]) {
+    const key = english ? 'yummy-collection-demo-alex' : 'yummy-prototype-v1';
+    const choose = (de, en) => press(english ? en : de);
+    const save = async () => {
+      await choose('Speichern', 'Save');
+      await visible(english ? 'Saved on this device' : 'Auf diesem Gerät gespeichert');
+      await page.reload();
+      await visible(name);
+      const products = (await rows(key)).filter((p) => p.name === name);
+      assert.equal(products.length, 1);
+      return products[0];
+    };
+    const open = () => page.locator('::-p-text(Brötchen)').click();
+    if (english) {
+      await press('Persönliche Einstellungen');
+      await press('Konto wechseln oder abmelden');
+      await press('Jetzt abmelden');
+      await page.setOfflineMode(false);
+      await page.setViewport({ width: 320, height: 844 });
+      await press('Switch to English');
+      await press('Sign in with GitHub');
+      await press('Download automatically');
+      await page.setOfflineMode(true);
+    }
+    await choose('Ohne Barcode hinzufügen', 'Add without barcode');
+    const input = english ? 'input[aria-label="Product name"]' : 'input[aria-label="Produktname"]';
+    await page.type(input, '  ');
+    await choose('Speichern', 'Save');
+    await visible(english ? 'Please enter a name.' : 'Bitte gib einen Namen ein.');
+    await page.type(input, name);
+    await choose('Möchte ich probieren', 'Want to try');
+    const wish = await save();
+    assert.equal(wish.wish, true);
+    assert.equal(wish.rating, null);
+    await open();
+    await choose('Unbewertet', 'Unrated');
+    const unrated = await save();
+    assert.equal(unrated.id, wish.id);
+    assert.equal(unrated.wish, false);
+    assert.equal(unrated.rating, null);
+    assert.doesNotMatch(await page.evaluate(() => document.body.innerText), /0\/5/);
+    await open();
+    await choose('4 von 5 Sternen', '2 out of 5 stars');
+    await choose('Nein', 'No');
+    await page.type('textarea', english ? 'Alex' : 'Mia');
+    const rated = await save();
+    assert.equal(rated.id, wish.id);
+    assert.equal(rated.wish, false);
+    assert.equal(rated.rating, english ? 2 : 4);
+    assert.equal(rated.again, 'no');
+    assert.equal(rated.note, english ? 'Alex' : 'Mia');
+  }
+  assert.equal((await rows()).find((p) => p.name === name).note, 'Mia');
+  assert.deepEqual(errors, []);
+});
+
+for (const revoke of [false, true]) {
+  test(
+    'A4: offline photo and note survive restart, then ' +
+      (revoke ? 'cancel lookup' : 'fill only missing fields'),
+    async (t) => {
+      const code = '036000291452';
+      const { page, visible, press, rows, errors, requests } = await offlineShelf(t, 360, {
+        code,
+        product_name_de: 'Fremder Name',
+        brands: 'Testmarke',
+        generic_name_de: 'Aufstrich',
+      });
+      const product = async () => {
+        const matches = (await rows()).filter((p) => p.code === code);
+        assert.equal(matches.length, 1);
+        return matches[0];
+      };
+      await press('Scannen');
+      await page.type('input[aria-label="Code eingeben"]', code);
+      await press('Öffnen');
+      await visible('Offline. Fehlende Angaben');
+      await page.type('input[aria-label="Produktname"]', 'Mein Glas');
+      await page.type('textarea', 'Mild');
+      await press('Produktfoto');
+      await press('Auslösen');
+      await press('Foto verwenden');
+      await press('Speichern');
+      await visible('Auf diesem Gerät gespeichert');
+      await page.reload();
+      await visible('Mein Glas');
+      const before = await product();
+      assert.equal(before.pendingLookup, true);
+      assert.match(before.ownPhoto, /^data:image\/jpeg;base64,/);
+      assert.deepEqual(requests, []);
+      if (revoke) {
+        await press('Persönliche Einstellungen');
+        await press('Ohne Abruf nutzen');
+        await press('Zur Sammlung');
+        await visible('Mein Glas');
+        assert.equal((await product()).pendingLookup, undefined);
+      }
+      await page.setOfflineMode(false);
+      if (!revoke) await visible('Testmarke');
+      await page.reload();
+      await visible('Mein Glas');
+      const after = await product();
+      assert.equal(after.id, before.id);
+      assert.equal(after.pendingLookup, undefined);
+      assert.equal(after.name, 'Mein Glas');
+      assert.equal(after.ownPhoto, before.ownPhoto);
+      assert.equal(after.note, 'Mild');
+      assert.equal(after.brand, revoke ? before.brand : 'Testmarke');
+      assert.equal(requests.length, revoke ? 0 : 1);
+      assert.doesNotMatch(requests.join(''), /Glas|Mild|base64/);
+      assert.deepEqual(errors, []);
+    },
+  );
+}

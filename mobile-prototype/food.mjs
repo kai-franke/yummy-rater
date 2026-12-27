@@ -6,7 +6,7 @@ const examples = new Set([...seed.map((p) => gtin(p.code)), gtin('2000000000091'
 const fields = ['name', 'brand', 'description', 'preview'];
 const allowedImage =
   /^https:\/\/images\.openfoodfacts\.org\/images\/products\/(?:\d+\/)+front_[a-z]{2}\.\d+\.(?:100|200|400)\.jpg$/;
-const headers = { 'User-Agent': 'YummyRater/0.4.0 (https://github.com/kai-franke/yummy-rater)' };
+const headers = { 'User-Agent': 'YummyRater/0.5.0 (https://github.com/kai-franke/yummy-rater)' };
 
 function missing(p, key) {
   if (p.manual?.[key]) return false;
@@ -29,10 +29,38 @@ export function needsLookup(p, now = Date.now()) {
   );
 }
 
+// Persist the intent with the entry. Never infer it from all barcodes on the shelf.
+export function queueLookup(p, enabled, offline) {
+  const pending = enabled && p.saved && (offline || p.pendingLookup) && needsLookup(p);
+  if (pending) return { ...p, pendingLookup: true };
+  return clearLookup(p);
+}
+
+export function clearLookup(p) {
+  if (!p.pendingLookup) return p;
+  const { pendingLookup, ...rest } = p;
+  return rest;
+}
+
+// One pass per connection or visit to the shelf. Return answers, never a stale shelf.
+export async function collectLookups(rows, lang, client, current) {
+  const answers = new Map();
+  for (const p of rows) {
+    if (!current()) break;
+    if (!p.saved || !p.pendingLookup || !needsLookup(p)) continue;
+    const result = await client.lookup(p.code, lang, needsImage(p));
+    if (result.status === 'limited' || result.status === 'unavailable') break;
+    if (result.fields || result.status === 'unknown') answers.set(p.id, result);
+  }
+  return answers;
+}
+
 // Only fill gaps. In particular never spread an API response over a personal entry.
 export function enrich(p, result) {
-  if (!result?.fields || result.key !== gtin(p.code || '')) return p;
-  const next = { ...p, off: { until: result.until, status: result.status } };
+  if (!result?.key || result.key !== gtin(p.code || '')) return p;
+  if (result.status === 'unknown') return clearLookup(p);
+  if (!result.fields) return p;
+  const next = { ...clearLookup(p), off: { until: result.until, status: result.status } };
   for (const field of fields) {
     if (missing(p, field) && result.fields[field]) next[field] = result.fields[field];
   }

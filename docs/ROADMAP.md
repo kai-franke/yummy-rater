@@ -4,9 +4,17 @@
 
 Der Plan ordnet die Arbeit nach überprüfbaren Ergebnissen. Die Nummern A1–A13 beziehen sich auf die [Abnahmefälle](MVP.md).
 
-**Aktueller Stand.** Der [Expo-Prototyp](../mobile-prototype/README.md) öffnet nach der Einrichtung das Regal in Design B. Die Tests decken den lokalen Teil von Schritt 3 sowie Teile der Schritte 1 und 4 mit Beispieldaten ab. Im [Gerätetest](GERAETETEST.md) unter Android 11 führten virtuelle Kamera, manuelle Eingabe und Kachel zum selben Produkt. Auch nach dem Beenden und Neustarten der App im Flugmodus blieben eigene und simulierte fremde Bewertungen getrennt. Auf einem iPhone und einem Android-Telefon stehen noch Versuche mit echten Packungen und ein Neustart im Flugmodus aus. Für den Pilotbetrieb ist der Umgang mit den Diagnoseereignissen von ML Kit zu klären.
+**Aktueller Stand.** Der [Expo-Prototyp](../mobile-prototype/README.md) öffnet nach der Einrichtung das Regal in Design B. Die lokalen Prüfungen decken den Umzug mit Testdaten, die Kontoauswahl und das Bewerten mit und ohne Barcode ab. Im [Gerätetest](GERAETETEST.md) unter Android 11 führten virtuelle Kamera, manuelle Eingabe und Kachel zum selben Produkt. Auch nach dem Beenden und Neustarten der App im Flugmodus blieben eigene und simulierte fremde Bewertungen getrennt. Auf einem iPhone und einem Android-Telefon stehen noch Versuche mit echten Packungen und ein Neustart im Flugmodus aus. Für den Pilotbetrieb ist der Umgang mit den Diagnoseereignissen von ML Kit zu klären.
 
 **Kosten früh prüfen.** Vor einem externen Pilotbetrieb die Originale zählen und messen, Mailversand prüfen und den [Kostenvergleich](KOSTEN.md) mit tatsächlichen Größen aktualisieren. Erst nach erfolgreichem lokalem Versuch Supabase Free mit synthetischen Konten erproben. Vor einer kostenpflichtigen Verteilung den Bedarf an TestFlight, Apple-Anmeldung und Google Play klären.
+
+## 0.5.0 · Schritt 4 · Zu Hause bewerten
+
+**A5 lokal geprüft.** Ein Brötchen lässt sich allein mit seinem Namen vormerken. Mia und Alex können es unabhängig voneinander auf „Unbewertet“ setzen und später Sterne vergeben. Nach jedem Offline-Neustart bleibt pro Konto derselbe Eintrag erhalten. Eine fehlende Bewertung erscheint ohne Nullwert.
+
+**A4 lokal geprüft.** Bei eingeschaltetem Abruf merkt sich die App beim Offline-Speichern, welchen Barcodes Angaben fehlen. Sobald das Regal wieder online ist, ergänzt sie freie Felder. Im [Browsertest](../mobile-prototype/test/camera.mjs) lieferte eine simulierte Antwort die Marke. Eigener Name, Foto und Notiz blieben erhalten. Nach Widerruf vor dem Wiederverbinden erfolgte kein Abruf.
+
+**Als Nächstes in Schritt 5** die Änderungen eines Kontos dauerhaft für den Geräteabgleich vormerken. Zuerst eine verlorene Bestätigung simulieren und denselben Vorgang erneut senden. Auf dem zweiten Gerät darf nur ein Eintrag erscheinen. Parallel bleiben die [Prüfung auf echten Telefonen](GERAETETEST.md#version-050-prüfen), der Live-Abruf und die Anbietertests aus Schritt 3 offen.
 
 ## 0.4.0 · Schritt 3 · Konto öffnen
 
@@ -17,8 +25,6 @@ Der Plan ordnet die Arbeit nach überprüfbaren Ergebnissen. Die Nummern A1–A1
 | Lokal geprüft | Getrennte Datenbanken, Fotoverzeichnisse und persönliche Einstellungen. Nach Abmeldung bleibt das Regal beim Neustart gesperrt. | [SQLite und Sitzungen](../mobile-prototype/test/accounts.test.mjs), [Browserablauf A1](../mobile-prototype/test/camera.mjs) |
 | Mit simulierten Antworten geprüft | Der [native Zugang](ARCHITECTURE.md#anmeldung-ab-040) unterstützt OAuth über den Systembrowser und E-Mail-Einmalcodes. Mehrdeutige oder unerwartete Identitäten öffnen kein Regal. | Vier Anmeldewege, abgelehnte Codes, falsche Rücksprungadresse und automatische Kontoverknüpfung |
 | Für A1 noch offen | Isoliertes Supabase-Testprojekt und Anbieter einrichten. Mit kontrollierten Konten auf iOS und Android Anmeldung, Mailzustellung, Kontowechsel und Neustart im Flugmodus prüfen. | [Gerätetest](GERAETETEST.md#version-040-prüfen) in beiden Sprachen |
-
-**Nächster Schritt.** Vor dem Pilotbetrieb die Live-Prüfung mit getrennten und gleichlautenden Adressen abschließen. Für Schritt 4 die lokale Erfassung ohne Code und die Übergänge zwischen „Möchte ich probieren“, „Unbewertet“ und Sternen unter beiden Testkonten prüfen. Der Geräteabgleich aus Schritt 5 steht aus.
 
 ## Schritt 2 · Umzugsprobe mit Testdaten
 
@@ -33,7 +39,7 @@ Build 4 erweitert Schritt 4 um den lokalen Teil von A4. Eine unbekannte Packung 
 | Umgesetzt | Eigene Aufnahme ansehen, wiederholen, übernehmen, ersetzen oder entfernen. Ohne Foto bleibt die Schnellbewertung unverändert. | A3, A4 und A4a, [Gerätetest](GERAETETEST.md) |
 | Umgesetzt | Eigene Fotos haben Vorrang. Abbrechen und Fehler beim Speichern schützen das bisherige Foto. Die App überträgt keine Aufnahmen an Open Food Facts. | [SQLite und Dateien](../mobile-prototype/test/offline.test.mjs), [verspätete Antworten](../mobile-prototype/test/food.test.mjs) |
 | Als Nächstes | Aufnahme, Ausrichtung, kleine Speicherreserven und Leistung bei vielen Bildern auf echten Telefonen prüfen. Live-Abruf, Bildrechte und ML-Kit-Diagnosedaten klären. | Android und iPhone, Deutsch und Englisch |
-| Offen | Ausstehende Produktdaten ohne erneutes Öffnen nachholen, echte Konten, Abgleich und produktive Migration. | A4 vollständig, Schritte 2–8 |
+| Seit 0.5.0 | Fehlende Angaben für offline gespeicherte Barcodes bei Zustimmung im Regal nachholen. | A4 lokal |
 
 ## 0.2.0 · Produktvorschläge im Regal
 
@@ -59,7 +65,7 @@ Der zweite Android-Prototyp zieht die Produktanreicherung aus Schritt 5 vor. Daf
 | 1 · Wiedererkennen | Keine | Ein eigener und ein nur geteilter Testeintrag lassen sich auf beiden Geräten im Flugmodus unterscheiden. Die Kamera kann verweigert werden. | A2, A9 teilweise |
 | 2 · Umzug proben | Keine | Zweimaliger Probeimport mit Kontrollbericht, gesperrten unklaren Zuordnungen und getesteter Wiederherstellung. | [A13 lokal geprüft](MIGRATION.md#lokale-umzugsprobe-a13) |
 | 3 · Konto öffnen | Erkenntnisse aus 2 | Erstanmeldung über Google, Apple, GitHub und passwortlose E-Mail. Das richtige Konto öffnet sich nach Neustart offline. | [A1 lokal geprüft, Anbietertests offen](GERAETETEST.md#version-040-prüfen) |
-| 4 · Zu Hause bewerten | 1, 3 | Ein Produkt mit oder ohne Code anlegen, bewerten und erneut scannen. Foto und Notiz überstehen einen Neustart. | A2–A5 |
+| 4 · Zu Hause bewerten | 1, 3 | Ein Produkt mit oder ohne Code anlegen, bewerten und erneut scannen. Foto und Notiz überstehen einen Neustart. | [A2–A5 lokal, Geräteprüfung offen](GERAETETEST.md#version-050-prüfen) |
 | 5 · Geräte abgleichen | 4 | Ausstehende Vorschläge beim Abgleich nachholen, Konflikte entscheiden, Packungen zusammenführen und Einträge offline löschen. | A4, A6, A10, A11 |
 | 6 · Mit anderen teilen | 5 | Zwei Kontakte per Link und QR-Code einladen, verschieden berechtigen, finden und wieder entfernen. | A7–A9 |
 | 7 · Eigene Daten kontrollieren | 6 | Export lesen und Testkonto löschen. Ein getrenntes Empfängergerät holt den Entzug nach. | A12 |
