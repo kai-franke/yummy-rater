@@ -14,7 +14,7 @@ Der Plan ordnet die Arbeit nach überprüfbaren Ergebnissen. Die Nummern A1–A1
 
 **A4 lokal geprüft.** Bei eingeschaltetem Abruf merkt sich die App beim Offline-Speichern, welchen Barcodes Angaben fehlen. Sobald das Regal wieder online ist, ergänzt sie freie Felder. Im [Browsertest](../mobile-prototype/test/camera.mjs) lieferte eine simulierte Antwort die Marke. Eigener Name, Foto und Notiz blieben erhalten. Nach Widerruf vor dem Wiederverbinden erfolgte kein Abruf.
 
-**Als Nächstes in Schritt 5** die Änderungen eines Kontos dauerhaft für den Geräteabgleich vormerken. Zuerst eine verlorene Bestätigung simulieren und denselben Vorgang erneut senden. Auf dem zweiten Gerät darf nur ein Eintrag erscheinen. Parallel bleiben die [Prüfung auf echten Telefonen](GERAETETEST.md#version-050-prüfen), der Live-Abruf und die Anbietertests aus Schritt 3 offen.
+**Schritt 5 begonnen.** Die native SQLite-Sammlung speichert eigene Änderungen und lokale Vorgangs-IDs gemeinsam. Die [lokale Abgleichprobe](../mobile-prototype/test/outbox.test.mjs) simuliert eine verlorene Bestätigung, einen Neustart und eine Wiederholung. Eine zweite SQLite-Datei empfängt in der Probe genau einen Eintrag. Als Nächstes sind bestätigte Basisversionen, eine dauerhaft quittierende Serverfunktion, Konflikte, Medien und der echte Empfang zu entwickeln. Parallel bleiben die [Prüfung auf echten Telefonen](GERAETETEST.md#version-050-prüfen), der Live-Abruf und die Anbietertests aus Schritt 3 offen.
 
 ## 0.4.0 · Schritt 3 · Konto öffnen
 

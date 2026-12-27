@@ -6,7 +6,7 @@
 
 Festgelegt sind React Native mit Expo, iOS und Android, die vier Zugänge und das Verhalten gemäß [Anforderungskatalog](REQUIREMENTS.md). Der [Bedienprototyp](../mobile-prototype/README.md) startet mit lokalen Beispielen und kann auf Wunsch fehlende Produktdaten abrufen. Das folgende Serverkonzept ist ein Vorschlag. Für den Prototyp wurde kein Dienst gebucht und keine Verbindung zu Nutzerdaten hergestellt.
 
-Im [Geräteversuch](GERAETETEST.md) lesen `expo-camera` auf dem Telefon und ZXing im Browser dieselben Testcodes. Beide Wege und die manuelle Eingabe nutzen die gleiche Prüfung der GTIN. Seit 0.4.0 besitzt jedes Konto eine eigene SQLite-Datei. Eine eindeutige Spalte pro normalisierter GTIN verhindert doppelte Codes innerhalb eines Kontos. Die Warteschlange zum Abgleich steht noch aus.
+Im [Geräteversuch](GERAETETEST.md) lesen `expo-camera` auf dem Telefon und ZXing im Browser dieselben Testcodes. Beide Wege und die manuelle Eingabe nutzen die gleiche Prüfung der GTIN. Seit 0.4.0 besitzt jedes Konto eine eigene SQLite-Datei. Eine eindeutige Spalte pro normalisierter GTIN verhindert doppelte Codes innerhalb eines Kontos. Die lokale [Vormerkung für Schritt 5](#lokale-vormerkung-für-schritt-5) ist begonnen. Der echte Geräteabgleich steht noch aus.
 
 ## Anmeldung ab 0.4.0
 
@@ -89,6 +89,12 @@ Eine Person bewertet den Haferdrink im Flugmodus. Währenddessen ändert sie zu 
 | C · Direkte Firestore-Anbindung | `ansicht = useProdukt(code)`, `ansicht.speichern(änderung)` | Die Oberfläche reagiert direkt auf lokale und entfernte Änderungen. Überschreiben nach Eingangsreihenfolge genügt Q40 nicht. Für den Widerruf müssen alle erlaubten Kopien und privaten Felder getrennt gepflegt werden. Wiederaufgebaute Abos können weitere Lesevorgänge verursachen. |
 
 **Empfehlung für den Start.** Die Oberfläche beobachtet wie in C den lokalen Treffer über `useProdukt(code)`. Dahinter liegt A. Die Oberfläche kennt weder Supabase noch Netzstatus als Voraussetzung für einen Treffer. Der [Kostenvergleich](KOSTEN.md) schätzt für A im Beispiel knapp 1 GB monatlich vor Bildern und Protokollaufwand. Wenn gemessene Vollübertragungen das Budget gefährden, kann B hinter derselben Oberfläche folgen. Dafür genügt zuerst ein Änderungsprotokoll in PostgreSQL. Ein weiterer Server ist eine eigene Entscheidung.
+
+## Lokale Vormerkung für Schritt 5
+
+Die native SQLite-Transaktion schreibt eigene neue, geänderte und gelöschte Einträge gemeinsam mit einer stabilen UUID in `outbox`. Die Schlange bleibt bei einem Neustart in der jeweiligen Kontodatei erhalten. Nur eigene Textangaben, Barcode, Sterne und Vormerkung als zusammengehöriges Feld sowie Wiederkauf werden vorgemerkt. Freigaben, lokale Foto-Pfade und Oberflächenzustände gelangen nicht in diese Vorgänge. Ein erstmalig geladenes Regal oder ein importierter Altstand ist keine neue Änderung. Die HTML-Demo nutzt weiterhin nur ihren lokalen Browser-Speicher.
+
+Die [SQLite-Tests](../mobile-prototype/test/outbox.test.mjs) prüfen die Wiederholung nach verlorener Quittung an einem synthetischen Dienst, den einmaligen Empfang in einer zweiten lokalen Datei, Kontotrennung, Transaktionsabbruch und neue Änderungen während einer ausstehenden Bestätigung. Sie übertragen keine Daten und ersetzen keine serverseitigen Zugriffsprüfungen. Lokale IDs, bestätigte Basisversionen, Konfliktauflösung, Medien, Altstände und der tatsächliche Empfängerabgleich müssen vor einem produktiven Transport noch integriert werden. Bis dahin zeigt die App weiterhin ausschließlich lokale Speicherung an.
 
 ## Ein möglicher Abgleich für den Pilotbetrieb
 
