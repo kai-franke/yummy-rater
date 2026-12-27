@@ -96,6 +96,10 @@ Die native SQLite-Transaktion schreibt eigene neue, geänderte und gelöschte Ei
 
 Die [SQLite-Tests](../mobile-prototype/test/outbox.test.mjs) prüfen die Wiederholung nach verlorener Quittung an einem synthetischen Dienst, den einmaligen Empfang in einer zweiten lokalen Datei, Kontotrennung, Transaktionsabbruch und neue Änderungen während einer ausstehenden Bestätigung. Sie übertragen keine Daten und ersetzen keine serverseitigen Zugriffsprüfungen. Lokale IDs, bestätigte Basisversionen, Konfliktauflösung, Medien, Altstände und der tatsächliche Empfängerabgleich müssen vor einem produktiven Transport noch integriert werden. Bis dahin zeigt die App weiterhin ausschließlich lokale Speicherung an.
 
+## Serverseitige Probe für Schritt 5
+
+Die isolierte [PostgreSQL-Probe](../sync-pilot/README.md) implementiert eine erste RPC für eigene Einträge. Ein lokaler PostgreSQL-Prozess prüft dauerhaft gespeicherte Quittungen, gleiche und konkurrierende Änderungen, kontogebundene Code-Eindeutigkeit, Löschmarkierungen und verweigerten Zugriff auf fremde Konten. Supabase Auth wird durch synthetische Identitäten und Rollen nachgestellt. Es wird keine bestehende Datenbank verändert. App, Freigaben, Medien und tatsächliche JWT-/API- sowie Parallelitätstests bleiben getrennte Aufgaben. Der folgende Vertrag ist weiterhin die Zielarchitektur für den vollständigen Abgleich.
+
 ## Ein möglicher Abgleich für den Pilotbetrieb
 
 Die folgende Skizze beschreibt den Vertrag zwischen Gerät und Server. Die aktuelle Demo spricht diesen Dienst noch nicht an.
