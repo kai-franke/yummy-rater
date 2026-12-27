@@ -4,7 +4,7 @@
 
 ## 0.6.1 · Native Anmeldung und Supabase
 
-Ohne Konfiguration bleibt der Prototyp in der lokalen Demo. Für den [nativen Test mit Supabase](../supabase/README.md) zuerst die Migration in einem isolierten Projekt ausführen, die gewünschten Anbieter einrichten und den Build mit Projektkennung und öffentlichem Schlüssel erstellen. Nach Anmeldung werden eigene Einträge, Notizen und Fotos an dieses Testprojekt übertragen. Nur synthetische Daten verwenden. Der Browser bleibt immer im Demomodus.
+Ohne Konfiguration bleibt der Prototyp in der lokalen Demo. Für den [nativen Test mit Supabase](../supabase/README.md) den Stand beider Migrationen im isolierten Projekt prüfen, die gewünschten Anbieter einrichten und den Build mit Projektkennung und öffentlichem Schlüssel erstellen. Nach Anmeldung werden eigene Einträge, Notizen und Fotos an dieses Testprojekt übertragen. Nur synthetische Daten verwenden. Der Browser bleibt immer im Demomodus.
 
 Im Regal zeigt die App den Stand des Abgleichs. Änderungen ohne Netz bleiben in der lokalen Warteschlange. Bei abgelaufener Sitzung „Erneut anmelden“ wählen und denselben Zugang verwenden. Die [lokalen PostgreSQL-Tests](test/postgres.test.mjs) laufen ohne Projekt, Mailversand und externe Konten.
 
@@ -26,7 +26,7 @@ Beide Testgeräte und die Gegenstelle liegen im selben Browser oder auf demselbe
 
 ## Ein eigenes Regal pro Konto
 
-Die Testversion startet mit einer **simulierten Anmeldung**. Sie verschickt keine E-Mails und braucht keine Zugangsdaten. Zum Anmelden muss das Gerät eine Verbindung melden. Die eingerichtete Sammlung öffnet sich anschließend auch im Flugmodus. Bitte ausschließlich Testdaten eingeben.
+Die Demo startet mit einer **simulierten Anmeldung**. Sie verschickt keine E-Mails und braucht keine Zugangsdaten. Zum Anmelden muss das Gerät eine Verbindung melden. Die eingerichtete Sammlung öffnet sich anschließend auch im Flugmodus. Bitte ausschließlich Testdaten eingeben.
 
 | Anmeldung | Testkonto | Was beim ersten Öffnen zu sehen ist |
 | --- | --- | --- |
@@ -83,7 +83,8 @@ npm run web
 | `npm run web` | Expo-Webserver auf Port 4388. Ohne Parameter startet das Regal mit der Scantaste unten. |
 | `npm start` | Expo-Entwicklungsserver auf Port 4388 für ein kompatibles Expo Go oder einen Development Build. Nur einen Server gleichzeitig starten. |
 | `npm run bundle` | Expo exportiert JavaScript und Assets für iOS, Android und Web. [standalone.mjs](standalone.mjs) erzeugt anschließend `dist/Yummy-Rater.html` einschließlich Schriften und Bildern. Das Verzeichnis `dist/` ist vom Versionsverlauf ausgenommen. |
-| `npm test` | 63 Tests für [Kontozugriff](test/accounts.test.mjs), Sammlung, Scanner, [Produktvorschläge](test/food.test.mjs), [SQLite](test/offline.test.mjs) und Abgleich einschließlich PostgreSQL. |
+| `npm test` | Tests für [Kontozugriff](test/accounts.test.mjs), Sammlung, Scanner, [Produktvorschläge](test/food.test.mjs), [SQLite](test/offline.test.mjs) und Abgleich einschließlich PostgreSQL. |
+| `npm run check:oauth` | [Google und GitHub im Staging-Projekt prüfen](../supabase/README.md#google-und-github-auf-staging-testen). Benötigt die lokale Supabase-Konfiguration und eine Verbindung zum Projekt. |
 | `npm run test:camera` | Packungen verbinden, Gerätewechsel mit verlorener Antwort, Konflikt und Löschung, Bewerten ohne Code in zwei Konten, Nachladen und Widerruf nach Offline-Speicherung, Kontowechsel mit Offline-Neustart, vier Scannerfälle, zwei Tests zur Fotoaufnahme, zwei Tests mit verspäteten Produktantworten und zwei Tests zur Speicherung der persönlichen Wahl in den [Browsertests](test/camera.mjs) mit dem letzten HTML-Export und dem gedruckten Inhalt des [Testblatts](../docs/Scantest.pdf). Vorher `npm run bundle` ausführen. |
 
 Die Kameratests brauchen die Entwicklungsabhängigkeiten (`npm ci --include=dev`), Chromium und `pdftoppm` aus Poppler. Bei einem anderen Browserpfad als `/usr/bin/chromium` die Variable `CHROMIUM` setzen. Der Test startet einen temporären Server auf dem eigenen Rechner und ein frisches Browserprofil mit simulierter Kamera. Die Tests sperren externe Anfragen oder beantworten sie mit lokalen Testdaten. Die Tests simulieren auch Verbindungsverlust und Wiederverbindung. Eine physische Kamera ist dafür nicht nötig.
@@ -92,6 +93,7 @@ Für den früheren Designvergleich öffnet `?variant=A`, `?variant=B` oder `?var
 
 ## Was der Versuch belegt
 
+- Die [SQLite-Probe](test/outbox.test.mjs) prüft unter anderem die Übernahme des aktuellen Regalstands aus der früheren lokalen Warteschlange. Im nativen Test werden neue Änderungen samt Auftragsnummer in derselben Transaktion gespeichert. Bei einer Wiederholung bleibt die Nummer erhalten.
 - Im Webexport wurden Suche, Filter, Sprachen, Variantenwechsel, Beispielscans, Speichern bei abgeschaltetem Netz, erneutes Laden und Löschen geprüft. Die einzelne HTML-Datei lief über einen lokalen Webserver. Der Cloud-Browser sperrte den Direktaufruf über `file:`. Der eingebaute ZXing-Decoder las alle drei Barcodes aus simulierten Kamerastreams ohne Netz. Bei verweigerter Kameranutzung funktionierte die manuelle Eingabe.
 - Die Modellfälle bilden ein einzelnes Produkt im Arbeitsspeicher ab. Sie zeigen, wie zwei Bearbeitungen, ein verlorenes Ergebnis, eine eingeschränkte oder widerrufene Freigabe und eine doppelte Vorgangs-ID behandelt werden sollen. Der neue [Abgleich im Testkonto](sync.mjs) wird zusätzlich mit SQLite und in der Bedienoberfläche geprüft.
 - Der [Gerätetest](../docs/GERAETETEST.md) beschreibt die APK, den aktuellen Prüfstand und die offenen Versuche mit echten Packungen auf iPhone und Android.

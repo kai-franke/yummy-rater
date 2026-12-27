@@ -1,5 +1,3 @@
--- Isolated pilot only. No privileges on the underlying tables for API roles.
-begin;
 create schema yummy_private;
 revoke all on schema yummy_private from public, anon, authenticated;
 
@@ -22,6 +20,7 @@ create table yummy_private.barcodes (
   primary key (shelf, gtin),
   foreign key (shelf, entry_id) references yummy_private.entries on delete cascade
 );
+create index barcodes_entry_idx on yummy_private.barcodes(shelf,entry_id);
 create table yummy_private.receipts (
   shelf uuid references yummy_private.shelves on delete cascade,
   device uuid,
@@ -36,7 +35,6 @@ alter table yummy_private.barcodes enable row level security;
 alter table yummy_private.receipts enable row level security;
 revoke all on all tables in schema yummy_private from public, anon, authenticated;
 
--- An automatically linked user, or a token from a revoked session, gets no data.
 create function yummy_private.current_identity() returns uuid
 language sql stable security definer set search_path = '' as $$
   select (array_agg(i.id))[1] from auth.identities i
@@ -53,10 +51,10 @@ grant execute on function yummy_private.current_identity() to authenticated;
 insert into storage.buckets(id, name, public, file_size_limit, allowed_mime_types)
 values ('yummy-photos', 'yummy-photos', false, 10485760, array['image/jpeg']);
 create policy yummy_read on storage.objects for select to authenticated using (
-  bucket_id = 'yummy-photos' and split_part(name, '/', 1) = yummy_private.current_identity()::text
+  bucket_id = 'yummy-photos' and split_part(name, '/', 1) = (select yummy_private.current_identity()::text)
 );
 create policy yummy_upload on storage.objects for insert to authenticated with check (
-  bucket_id = 'yummy-photos' and split_part(name, '/', 1) = yummy_private.current_identity()::text
+  bucket_id = 'yummy-photos' and split_part(name, '/', 1) = (select yummy_private.current_identity()::text)
   and name ~ '^[0-9a-f-]{36}/pack-[a-z0-9-]+[.]jpg$'
 );
 
@@ -103,9 +101,7 @@ begin
     then raise exception 'invalid entry'; end if;
 end $$;
 
--- Read with p_updates = null. Apply only against the exact revision read by this device.
--- The client computes field choices. All mutations and the receipt commit under one lock.
-create function public.yummy_sync(p_identity uuid, p_device uuid, p_version bigint,
+create function yummy_private.sync(p_identity uuid, p_device uuid, p_version bigint,
                                  p_command jsonb, p_updates jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -146,7 +142,6 @@ begin
     elsif seq_no <> coalesce(prior.seq, 0) + 1 then
       raise exception 'out of order';
     elsif p_updates is not null and p_version = rev then
-      -- A stale edit cannot recreate or overwrite a removed and re-added entry.
       select exists (
         select from jsonb_array_elements(p_command->'changes') c
         left join yummy_private.entries e on e.shelf = owner_id and e.entry_id = c->>'id'
@@ -157,7 +152,6 @@ begin
         if jsonb_typeof(p_updates) <> 'object' or
           (select count(*) from jsonb_object_keys(p_updates)) <> jsonb_array_length(p_command->'changes')
           then raise exception 'invalid updates'; end if;
-        -- Free all affected codes first, so a link can move them atomically.
         delete from yummy_private.barcodes where shelf = owner_id and p_updates ? entry_id;
         for change in select value from jsonb_array_elements(p_command->'changes') loop
           k := change->>'id';
@@ -196,7 +190,14 @@ begin
       'version',deleted_at_revision,'device',deleted_by)) filter (where deleted_by is not null),'{}'))
     from yummy_private.entries where shelf = owner_id);
 end $$;
-revoke all on all functions in schema yummy_private from public, anon;
+
+create function public.yummy_sync(p_identity uuid, p_device uuid, p_version bigint,
+                                 p_command jsonb, p_updates jsonb)
+returns jsonb language sql security invoker set search_path = '' as $$
+  select yummy_private.sync(p_identity,p_device,p_version,p_command,p_updates)
+$$;
+revoke all on all functions in schema yummy_private from public, anon, authenticated;
+grant execute on function yummy_private.current_identity() to authenticated;
+grant execute on function yummy_private.sync(uuid,uuid,bigint,jsonb,jsonb) to authenticated;
 revoke all on function public.yummy_sync(uuid,uuid,bigint,jsonb,jsonb) from public, anon;
 grant execute on function public.yummy_sync(uuid,uuid,bigint,jsonb,jsonb) to authenticated;
-commit;

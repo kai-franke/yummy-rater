@@ -4,7 +4,7 @@
 
 **Für den Pilotbetrieb mit der Familie empfehle ich SQLite auf dem Gerät und Supabase Free in einer EU-Region.** Die App liest bei jedem Scan lokal. PostgreSQL, Auth und privater Bildspeicher sind zunächst die einzigen geplanten Cloud-Bausteine neben dem E-Mail-Versand. So lässt sich ein Pilotbetrieb ohne laufende Plattformgebühr erproben. Bilder, Mailversand, Verfügbarkeit und Altzugänge können diese Wahl ändern.
 
-Festgelegt sind React Native mit Expo, iOS und Android, die vier Zugänge und das Verhalten gemäß [Anforderungskatalog](REQUIREMENTS.md). Der [Bedienprototyp](../mobile-prototype/README.md) startet mit lokalen Beispielen und kann auf Wunsch fehlende Produktdaten abrufen. Das folgende Serverkonzept ist ein Vorschlag. Für den Prototyp wurde kein Dienst gebucht und keine Verbindung zu Nutzerdaten hergestellt.
+Festgelegt sind React Native mit Expo, iOS und Android, die vier Zugänge und das Verhalten gemäß [Anforderungskatalog](REQUIREMENTS.md). Der [Bedienprototyp](../mobile-prototype/README.md) startet mit lokalen Beispielen und kann auf Wunsch fehlende Produktdaten abrufen. Das folgende Serverkonzept ist ein Vorschlag. Das isolierte Supabase-Projekt für den nativen Versuch ist von den Bestandskonten getrennt.
 
 Im [Geräteversuch](GERAETETEST.md) lesen `expo-camera` auf dem Telefon und ZXing im Browser dieselben Testcodes. Beide Wege und die manuelle Eingabe nutzen die gleiche Prüfung der GTIN. Seit 0.4.0 besitzt jedes Konto eine eigene SQLite-Datei. Eine eindeutige Spalte pro normalisierter GTIN verhindert doppelte Codes innerhalb eines Kontos. Ab 0.6.0 speichert dieselbe Transaktion die Aufträge zum Abgleich und prüft auch alle verknüpften Codes auf Eindeutigkeit.
 
@@ -12,7 +12,7 @@ Im [Geräteversuch](GERAETETEST.md) lesen `expo-camera` auf dem Telefon und ZXin
 
 **Lokale Probe.** Der [Kontoablauf](../mobile-prototype/accounts.mjs) unterscheidet vier feste Testidentitäten. Die Anmeldung prüft den gemeldeten Netzstatus, ohne einen Server zu kontaktieren. Mia und Alex haben absichtlich dieselbe Anbieterkennung bei verschiedenen Anbietern. Die bisherigen Demodaten sind nur Mia zugeordnet. Die Lösung enthält keine automatische Zuordnung von Altbeständen.
 
-**Nativer Anbietertest.** Für einen Test mit kontrollierten Identitäten in einem isolierten Supabase-Projekt gelten folgende Schritte. Die App erstellt oder konfiguriert keinen Dienst. Ab 0.6.1 zuerst die [Migration im Testprojekt](../supabase/README.md) ausführen.
+**Nativer Anbietertest.** Für einen Test mit kontrollierten Identitäten in einem isolierten Supabase-Projekt gelten folgende Schritte. Die App erstellt oder konfiguriert keinen Dienst. Ab 0.6.1 zuerst den [Stand der Migrationen im Testprojekt](../supabase/README.md) prüfen.
 
 1. In Supabase Auth Google, Apple und GitHub mit den jeweiligen Testanwendungen einrichten. Bei den Anbietern die von Supabase angegebene HTTPS-Rücksprungadresse registrieren. In der Redirect-Liste von Supabase genau `app.yummyrater.prototype://auth/callback` für die App freigeben.
 2. Passwortlose E-Mail aktivieren und im Anmeldetemplate den Zahlencode `{{ .Token }}` vorsehen. Der Prototyp erwartet 6 bis 10 Ziffern. Testadressen und [Versandgrenzen](KOSTEN.md) beachten. Die Anforderung erlaubt die Anlage eines neuen Testnutzers.
@@ -101,9 +101,19 @@ Der [Testablauf](GERAETETEST.md#version-060-prüfen) verwendet pro Testkonto zwe
 
 ## Supabase-Testbetrieb ab 0.6.1
 
-Die [Einrichtung](../supabase/README.md) beschreibt die isolierte Umgebung. Der [native Abgleich](../mobile-prototype/remote.mjs) verarbeitet im Regal jeweils den ersten Auftrag. Bei einer unterbrochenen Übertragung erkennt die [Datenbankfunktion](../supabase/migrations/20261227000100_yummy_sync.sql) den erneut gesendeten Auftrag. Erst nach einem erfolgreichen lokalen Speichervorgang beginnt der nächste. Vor dem Installieren einer Antwort prüft die App, ob das Regal noch aktiv und der lokale Stand unverändert ist.
+Die [Einrichtung](../supabase/README.md) beschreibt die isolierte Umgebung. Der [native Abgleich](../mobile-prototype/remote.mjs) verarbeitet im Regal jeweils den ersten Auftrag. Bei einer unterbrochenen Übertragung erkennt die [Datenbankfunktion](../supabase/migrations/20261227202134_yummy_sync.sql) den erneut gesendeten Auftrag. Erst nach einem erfolgreichen lokalen Speichervorgang beginnt der nächste. Vor dem Installieren einer Antwort prüft die App, ob das Regal noch aktiv und der lokale Stand unverändert ist.
 
 Die Funktion bestimmt die einzige zulässige Identität aus der Supabase-Sitzung. Sie prüft die übergebene Kennung, sperrt das Regal für die Dauer der Transaktion und akzeptiert Änderungen nur für den beim Vergleich gelesenen Stand. Bei einer zwischenzeitlichen Änderung wiederholt der Client den Vergleich. Die Tabellen im privaten Schema sind vor direkten Clientzugriffen geschützt. Der private Foto-Bucket erlaubt Lesen und Anlegen im Ordner der eigenen Identität. Der Test umfasst nur eigene Einträge und verwendet keine Kontaktdaten.
+
+## Lokale Vormerkung für Schritt 5
+
+Die frühere [SQLite-Probe](../mobile-prototype/test/outbox.test.mjs) hat nie Aufträge übertragen. Beim ersten Öffnen eines nativen Regals ohne `sync_state` übernimmt die App den aktuellen Bestand der eigenen Einträge als Ausgangsauftrag. Damit gehen auch Änderungen vor dem Update ein. Bereits lokal gelöschte Entwürfe werden nicht versendet. Im Demomodus starten beide Kopien mit dem vorhandenen Regal.
+
+Die alten `outbox`-Datensätze bleiben lokal in der Kontodatei. Die App liest sie nicht für den Versand. Neue Aufträge und Bestätigungen laufen ausschließlich über `sync_state`. Auch eine eingehende Serverantwort erzeugt keinen zweiten lokalen Auftrag.
+
+## Serverseitige Probe für Schritt 5
+
+Die isolierte [PostgreSQL-Probe](../sync-pilot/README.md) prüft dauerhaft gespeicherte Quittungen, Versionskonflikte, eindeutige Codes je Konto, Löschmarkierungen und Kontentrennung. Ihre nachgestellten Auth-Tabellen und ihre RPC gehören ausschließlich in die lokale Probe. Die [Tests des nativen Abgleichs](../mobile-prototype/test/postgres.test.mjs) verwenden dagegen die beiden auf Staging angewandten Migrationen.
 
 ## Ein möglicher Abgleich für den Pilotbetrieb
 

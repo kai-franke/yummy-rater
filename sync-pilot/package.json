@@ -1,0 +1,9 @@
+{
+  "name": "yummy-rater-sync-pilot",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": "24.x" },
+  "scripts": { "test": "node --test test/*.test.mjs" },
+  "devDependencies": { "@electric-sql/pglite": "0.6.4" }
+}

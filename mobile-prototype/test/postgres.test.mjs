@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { lookup, removeEntry, saveEntry, withoutBarcode } from '../catalog.mjs';
 import { enqueue, resolve, setupSync } from '../sync.mjs';
+import { supabaseAuth } from '../supabase.mjs';
 import { exchangeOne } from '../remote.mjs';
 import { differences, linkPacks } from '../packs.mjs';
 
@@ -13,14 +14,16 @@ const account = (user) => 'pilot-exampleexample123456-email-' + identity(user);
 const start = (device, user = 1) =>
   setupSync({ rows: [], lang: 'de', sort: 'latest' }, account(user), false, () => uid(device));
 const edit = (s, p) => enqueue(s, { ...s, rows: saveEntry(s.rows, p) });
-const migration = readFileSync(
-  new URL('../../supabase/migrations/20261227000100_yummy_sync.sql', import.meta.url),
-  'utf8',
+const migrations = [
+  '20261227202134_yummy_sync.sql',
+  '20261227202229_qualify_photo_owner.sql',
+].map((name) =>
+  readFileSync(new URL('../../supabase/migrations/' + name, import.meta.url), 'utf8'),
 );
 
-// PostgreSQL executes the unmodified migration. Only Supabase's managed schemas,
+// PostgreSQL executes both unmodified migrations. Only Supabase's managed schemas,
 // JWT context and storage HTTP transport are fixtures.
-async function fixture(t) {
+async function fixture(t, providers = ['email', 'email']) {
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec(`
@@ -35,16 +38,20 @@ async function fixture(t) {
     create function auth.jwt() returns jsonb language sql as
       $$select jsonb_build_object('session_id', current_setting('fixture.sid'))$$;
     create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
-    create table storage.objects(bucket_id text,name text,primary key(bucket_id,name));
+    create table storage.objects(bucket_id text,name text,owner_id text,primary key(bucket_id,name));
     alter table storage.objects enable row level security;
     grant usage on schema storage to authenticated;
     grant select,insert,update,delete on storage.objects to authenticated;
   `);
   for (const i of [1, 2]) {
-    await db.query("insert into auth.identities values ($1,$2,'email')", [identity(i), uid(i)]);
+    await db.query('insert into auth.identities values ($1,$2,$3)', [
+      identity(i),
+      uid(i),
+      providers[i - 1],
+    ]);
     await db.query('insert into auth.sessions values ($1,$2,null)', [uid(i + 20), uid(i)]);
   }
-  await db.exec(migration);
+  for (const migration of migrations) await db.exec(migration);
   const select = (i) =>
     db.exec(
       `set role authenticated; set fixture.uid='${uid(i)}'; set fixture.sid='${uid(i + 20)}';`,
@@ -64,7 +71,9 @@ async function fixture(t) {
       },
       async upload(name, bytes) {
         const path = identity(i) + '/' + name;
-        await db.query("insert into storage.objects values ('yummy-photos',$1)", [path]);
+        await db.query("insert into storage.objects(bucket_id,name) values ('yummy-photos',$1)", [
+          path,
+        ]);
         images.set(path, bytes);
       },
       async download(name) {
@@ -232,7 +241,9 @@ test('0.6.0 upgrade: preserve later queued edits across a lost first answer and 
   const after = await exchangeOne(upgraded, store, files);
   assert.equal(after.rows[0].note, 'Später');
   assert.equal(after.sync.queue.length, 1);
-  const reopened = setupSync(JSON.parse(JSON.stringify(after)), account(1), false, () => uid(105));
+  const reopened = setupSync(JSON.parse(JSON.stringify(after)), account(1), false, () =>
+    uid(105),
+  );
   const complete = await exchangeOne(reopened, store, files);
   assert.equal(complete.sync.version, 2);
   assert.deepEqual(complete.sync.queue, []);
@@ -265,4 +276,71 @@ test('reject incomplete, stale and unrelated replies without consuming the comma
     exchangeOne(pending, { exchange: async () => base }, photos(), () => false),
     /cancel/,
   );
+});
+
+test('Simulated Google and GitHub logins bind the first sync and subsequent reads to their own shelf', async (t) => {
+  const providers = ['google', 'github'];
+  const { db, select } = await fixture(t, providers);
+  const auth = supabaseAuth('exampleexample123456', 'sb_publishable_sample', {
+    vault: { write() {}, clear() {} },
+    pkce: async () => ({ verifier: 'fixture', challenge: 'fixture' }),
+    authorize: async (target, redirect) => {
+      const provider = new URL(target).searchParams.get('provider');
+      return { type: 'success', url: redirect + '?code=' + provider };
+    },
+    request: async (target, options) => {
+      const { pathname } = new URL(target);
+      if (pathname === '/auth/v1/token') {
+        const { auth_code } = JSON.parse(options.body);
+        return Response.json({
+          access_token: auth_code,
+          refresh_token: 'fixture',
+          expires_in: 3600,
+        });
+      }
+      if (pathname === '/auth/v1/logout') return new Response(null, { status: 204 });
+      const provider = options.headers.Authorization.slice('Bearer '.length);
+      const i = providers.indexOf(provider) + 1;
+      assert.ok(i);
+      if (pathname === '/auth/v1/user') {
+        return Response.json({
+          id: uid(i),
+          identities: [{ provider, user_id: uid(i), identity_id: identity(i) }],
+        });
+      }
+      assert.equal(pathname, '/rest/v1/rpc/yummy_sync');
+      await select(i);
+      const { p_identity, p_device, p_version, p_command, p_updates } = JSON.parse(options.body);
+      const { rows } = await db.query('select public.yummy_sync($1,$2,$3,$4,$5) as reply', [
+        p_identity,
+        p_device,
+        p_version,
+        p_command,
+        p_updates,
+      ]);
+      return Response.json(rows[0].reply);
+    },
+  });
+  const startLogin = async (provider, device) => {
+    const { id } = await auth.signIn(provider);
+    const shelf = setupSync({ rows: [] }, id, false, () => uid(device));
+    return { shelf, channel: auth.remote(id) };
+  };
+  const code = '036000291452';
+  const google = await startLogin('google', 201);
+  const saved = edit(google.shelf, { ...lookup([], code), rating: 5 });
+  const confirmed = await exchangeOne(saved, google.channel, photos());
+  assert.equal(confirmed.sync.queue.length, 0);
+  auth.signOut();
+  const github = await startLogin('github', 202);
+  await assert.rejects(exchangeOne(confirmed, google.channel, photos()), /cancel/);
+  const empty = await exchangeOne(github.shelf, github.channel, photos());
+  assert.deepEqual(empty.rows, []);
+  const other = edit(empty, { ...lookup([], code), rating: 2 });
+  assert.equal((await exchangeOne(other, github.channel, photos())).rows[0].rating, 2);
+  auth.signOut();
+  const tablet = await startLogin('google', 203);
+  const restored = await exchangeOne(tablet.shelf, tablet.channel, photos());
+  assert.deepEqual(restored.rows, confirmed.rows);
+  assert.equal(restored.rows[0].rating, 5);
 });

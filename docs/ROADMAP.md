@@ -8,11 +8,13 @@ Der Plan ordnet die Arbeit nach überprüfbaren Ergebnissen. Die Nummern A1–A1
 
 **Kosten früh prüfen.** Vor einem externen Pilotbetrieb die Originale zählen und messen, Mailversand prüfen und den [Kostenvergleich](KOSTEN.md) mit tatsächlichen Größen aktualisieren. Erst nach erfolgreichem lokalem Versuch Supabase Free mit synthetischen Konten erproben. Vor einer kostenpflichtigen Verteilung den Bedarf an TestFlight, Apple-Anmeldung und Google Play klären.
 
-## 0.6.1 · Schritt 5 · Supabase vorbereiten
+## 0.6.1 · Schritt 5 · Anmeldung und Abgleich mit Supabase
 
-**Lokal geprüft.** Die native App kann Sitzungen erneuern und eigene Einträge über eine PostgreSQL-Funktion abgleichen. [Die Datenbanktests](../mobile-prototype/test/postgres.test.mjs) verwenden die SQL-Migration und simulieren die verwalteten Auth- und Storage-Schemas. Sie prüfen getrennte Konten, eine verlorene Antwort, konkurrierende Änderungen, Packungsverknüpfung, Offline-Löschung und eine unterbrochene Fotoübertragung.
+**Lokal geprüft.** Die native App kann Sitzungen erneuern und eigene Einträge über eine PostgreSQL-Funktion abgleichen. [Die Datenbanktests](../mobile-prototype/test/postgres.test.mjs) verwenden beide SQL-Migrationen und simulieren die verwalteten Auth- und Storage-Schemas. Sie prüfen getrennte Konten, eine verlorene Antwort, konkurrierende Änderungen, Packungsverknüpfung, Offline-Löschung und eine unterbrochene Fotoübertragung.
 
-**Als Nächstes** ein [isoliertes Testprojekt einrichten](../supabase/README.md). Mit kontrollierten Konten E-Mail, Google, GitHub und Apple prüfen. Auf zwei Telefonen A1, A4, A6, A10 und A11 mit echten Sitzungen und privaten Testbildern wiederholen. Vor einem Pilotbetrieb den Umgang mit großen Bildern, verwaisten Uploads und unterbrochenen Übertragungen prüfen.
+**Staging.** Im [isolierten Testprojekt](../supabase/README.md) sind beide Migrationen angewandt. Die SQL-Probe mit synthetischen Konten lief erfolgreich und wurde zurückgerollt. Für Google und GitHub sind die Weiterleitungen und der Rückweg bei simuliertem Abbruch geprüft. Für die Zusammenführung wurde der Umstieg von der [lokalen Warteschlange](../mobile-prototype/test/outbox.test.mjs) geprüft. Die [isolierte PostgreSQL-Probe](../sync-pilot/README.md) bleibt getrennt.
+
+**Als Nächstes** die eingerichteten Google- und GitHub-Zugänge mit verschiedenen Testadressen bis zur Rückkehr in die App prüfen. Versand des E-Mail-Codes und Apple separat klären. Auf zwei Telefonen A1, A4, A6, A10 und A11 mit echten Sitzungen und privaten Testbildern wiederholen. Vor einem Pilotbetrieb den Umgang mit großen Bildern, verwaisten Uploads und unterbrochenen Übertragungen prüfen.
 
 ## 0.6.0 · Schritt 5 · Geräte abgleichen
 
@@ -34,7 +36,7 @@ Der Plan ordnet die Arbeit nach überprüfbaren Ergebnissen. Die Nummern A1–A1
 | --- | --- | --- |
 | Lokal geprüft | Getrennte Datenbanken, Fotoverzeichnisse und persönliche Einstellungen. Nach Abmeldung bleibt das Regal beim Neustart gesperrt. | [SQLite und Sitzungen](../mobile-prototype/test/accounts.test.mjs), [Browserablauf A1](../mobile-prototype/test/camera.mjs) |
 | Mit simulierten Antworten geprüft | Der [native Zugang](ARCHITECTURE.md#anmeldung-ab-040) unterstützt OAuth über den Systembrowser und E-Mail-Einmalcodes. Mehrdeutige oder unerwartete Identitäten öffnen kein Regal. | Vier Anmeldewege, abgelehnte Codes, falsche Rücksprungadresse und automatische Kontoverknüpfung |
-| Für A1 noch offen | Isoliertes Supabase-Testprojekt und Anbieter einrichten. Mit kontrollierten Konten auf iOS und Android Anmeldung, Mailzustellung, Kontowechsel und Neustart im Flugmodus prüfen. | [Gerätetest](GERAETETEST.md#version-040-prüfen) in beiden Sprachen |
+| Für A1 noch offen | Mit kontrollierten Konten auf iOS und Android Anmeldung, Mailzustellung, Kontowechsel und Neustart im Flugmodus prüfen. | [Gerätetest](GERAETETEST.md#version-040-prüfen) in beiden Sprachen |
 
 ## Schritt 2 · Umzugsprobe mit Testdaten
 

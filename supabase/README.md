@@ -1,16 +1,36 @@
-# Supabase-Testprojekt für Yummy Rater 0.6.1
+# Schritt 5 – Supabase auf Staging
+
+Die beiden SQL-Dateien unter [migrations](migrations/) sind auf dem isolierten Supabase-Testprojekt bereits in dieser Reihenfolge angewandt. Die erste richtet den Geräteabgleich und den privaten Foto-Speicher ein. Die zweite korrigiert die mehrdeutige Spaltenreferenz bei der Prüfung des Foto-Eigentümers. Vor weiteren Migrationen die Versionsliste abgleichen.
+
+Die [lokale PostgreSQL-Probe](../sync-pilot/README.md) verwendet nachgestellte Identitäten. Ihr SQL gehört ausschließlich in die lokale Probe.
+
+## Was bereits geprüft wurde
+
+Die [SQL-Probe](checks/yummy_sync_smoke.sql) lief im Testprojekt mit synthetischen Konten und Sitzungen. Sie schreibt einen Eintrag, wiederholt denselben Auftrag und liest ihn auf einem zweiten simulierten Gerät. Sie prüft auch den verweigerten direkten Tabellenzugriff, die Kontentrennung und eine abgelaufene Sitzung. Auf dem leeren Testsystem gab es vor dem Rollback genau einen Eintrag und eine Quittung. Die Transaktion hinterließ keine Testdaten.
+
+Die Probe benötigt Schreibrechte auf das Auth-Schema. Nur vollständig von `begin` bis `rollback` in einem isolierten Testprojekt ausführen. Echte Anmeldungen, Fotoübertragungen und der Abgleich auf zwei physischen Geräten sind noch offen.
 
 Ziel ist ein kontrollierter Versuch mit zwei Telefonen für dasselbe Konto und einem zweiten, unabhängigen Testkonto. Nur erfundene Produkte, Notizen und Testbilder verwenden. Vorher [Kosten, E-Mail-Versand und Zugänge](../docs/KOSTEN.md) prüfen. Die lokale Demo und die PostgreSQL-Tests benötigen kein Supabase-Projekt.
 
-## Einrichtung im isolierten Projekt
+## Weitere isolierte Testprojekte einrichten
 
 1. Ein leeres Supabase-Free-Projekt in einer EU-Region anlegen. Projektkennung und **Publishable key** in den Projekteinstellungen ermitteln. Die Daten-API für das Schema `public` aktivieren. `yummy_private` bleibt außerhalb der exponierten Schemas.
-2. Im SQL-Editor dieses Testprojekts die [Migration](migrations/20261227000100_yummy_sync.sql) einmal vollständig ausführen. Sie benötigt die Supabase-Schemas `auth` und `storage`. Bei einem Namenskonflikt bricht die Transaktion ab. Keine bestehenden Tabellen oder Buckets löschen. Prüfen, dass der Bucket `yummy-photos` privat ist und keine anderen Richtlinien Fremdzugriff auf Storage erlauben.
+2. Für ein neues Projekt zuerst [Geräteabgleich](migrations/20261227202134_yummy_sync.sql) und anschließend [Fotozuordnung](migrations/20261227202229_qualify_photo_owner.sql) anwenden. Beide Migrationen setzen die Supabase-Schemas `auth` und `storage` voraus. Keine bestehenden Tabellen oder Buckets löschen. Prüfen, dass der Bucket `yummy-photos` privat ist und keine anderen Richtlinien Fremdzugriff auf Storage erlauben.
 3. Unter Authentication die App-Rücksprungadresse `app.yummyrater.prototype://auth/callback` exakt in die Redirect-Liste aufnehmen. Für OAuth die von Supabase angezeigte HTTPS-Callback-URL in der jeweiligen Anbieteranwendung registrieren. Die App-Rücksprungadresse und der HTTPS-Callback haben unterschiedliche Aufgaben.
-4. Zum Einstieg E-Mail aktivieren und im Anmeldetemplate den Zahlencode `{{ .Token }}` eintragen. 6 bis 10 Ziffern konfigurieren. Der Supabase-Standardversand ist auf Projektteam-Adressen beschränkt. Keine Testperson allein für den Versand zur Projektverwaltung einladen. Für weitere Empfänger einen geprüften SMTP-Dienst einrichten.
+4. Für den E-Mail-Test prüfen, ob die Vorlage einen Link oder einen Zahlencode versendet. Die App akzeptiert nur den Zahlencode. Falls die Vorlage bearbeitet werden kann, `{{ .Token }}` eintragen. 6 bis 10 Ziffern konfigurieren. Der Supabase-Standardversand ist auf Projektteam-Adressen beschränkt. Keine Testperson allein für den Versand zur Projektverwaltung einladen. Für weitere Empfänger einen geprüften SMTP-Dienst einrichten.
 5. Die gewünschten OAuth-Anbieter separat aktivieren. Für Google eine OAuth-Webanwendung, für GitHub eine OAuth-App und für Apple eine Services-ID mit zugehöriger App-ID und konfigurierter Webanmeldung verwenden. Anbieter-Geheimnisse ausschließlich beim Anbieter und im Supabase-Dashboard hinterlegen. Für Apple die Gültigkeit des Client Secret überwachen. Die Bereitstellung der Apple-Entwicklerzugänge kann kostenpflichtig sein.
 
-Für die erste Anmeldung genügt E-Mail. Die App zeigt alle vier Wege. Ein noch inaktiver Anbieter kann keine Sitzung eröffnen. Für jeden Anbieter eine eigene kontrollierte Identität verwenden. Bei automatisch verknüpften Identitäten verweigern Client und Datenbank den Zugriff. Keine Konten aus der alten Web-App übernehmen.
+Die App zeigt alle vier Wege. Ein noch inaktiver Anbieter kann keine Sitzung eröffnen. Für jeden Anbieter eine eigene kontrollierte Identität verwenden. Bei automatisch verknüpften Identitäten verweigern Client und Datenbank den Zugriff. Keine Konten aus der alten Web-App übernehmen.
+
+## Google und GitHub auf Staging testen
+
+Im Verzeichnis `mobile-prototype/` mit Node.js 24.22 und der unten beschriebenen Konfiguration `npm run check:oauth` starten. Diese ausdrückliche Live-Prüfung ruft die Auth-Einstellungen ab und verwendet den PKCE-Anmeldeweg des Clients. Für beide Anbieter prüft sie Weiterleitungsziel, HTTPS-Callback und die Rückleitung zur App bei einem simulierten Abbruch. Sie öffnet kein Anbieterfenster und legt keine Nutzer an. Ein erfolgreicher Codeaustausch und das Öffnen des Regals müssen auf einem Gerät geprüft werden.
+
+Beide Weiterleitungen wurden auf Staging geprüft. Für den Kontowechsel **unterschiedliche bestätigte E-Mail-Adressen** verwenden. Bei gleicher Adresse kann Supabase die Identitäten verknüpfen und damit beide Zugänge im Prototyp sperren.
+
+1. Im nativen Build auf den Hinweis zum Testprojekt achten. Mit Google anmelden und im Systembrowser die Freigabe bestätigen. Nach der Rückkehr in die App „Ohne Abruf nutzen“ wählen. „Synchronisiert“ abwarten und einen erfundenen Eintrag speichern.
+2. Abmelden. Die GitHub-Anmeldung einmal im Browser abbrechen. Die Sammlung muss geschlossen bleiben. Erneut anmelden und bestätigen. Das Google-Regal darf nicht erscheinen.
+3. Zurück zu Google wechseln. Den eigenen Eintrag prüfen und die App im Flugmodus erneut öffnen. Keine Sitzungstokens oder vollständigen Rücksprung-URLs protokollieren.
 
 ## Native Test-App bauen
 
@@ -37,4 +57,9 @@ Die App startet den Abgleich beim Öffnen des Regals, nach Änderungen, bei Rüc
 
 Neue Fotos werden als private JPEG-Dateien bis 10 MiB vor dem zugehörigen Eintrag hochgeladen. Die App wiederholt abgebrochene Übertragungen als ganze Datei. Ein zu großes oder fehlendes Bild hält die Warteschlange an. Ersetzte und verwaiste Dateien bleiben im privaten Test-Bucket. Vor dem Pilotbetrieb sind Größenbehandlung, Bereinigung über die Storage-API und Löschfristen zu klären. Nach dem Test die synthetischen Objekte über die Storage-Verwaltung bereinigen. Eine Löschung von Metadaten per SQL entfernt keine Objekte aus dem Speicher.
 
-Der Versuch umfasst eigene Einträge. Freigaben an Kontakte, der produktive Umzug und Kontolöschung folgen separat. Die [lokalen Tests](../mobile-prototype/test/postgres.test.mjs) führen die Migration in PGlite aus. Sie simulieren die verwalteten Auth- und Storage-Tabellen, die Sitzungsinformationen und den Netzwerktransport. Ein Live-Test bleibt erforderlich.
+Der Versuch umfasst eigene Einträge. Freigaben an Kontakte, der produktive Umzug und Kontolöschung folgen separat. Die [lokalen Tests](../mobile-prototype/test/postgres.test.mjs) führen beide Migrationen in PGlite aus. Sie simulieren die verwalteten Auth- und Storage-Tabellen, die Sitzungsinformationen und den Netzwerktransport. Ein Live-Test bleibt erforderlich.
+## Schnittstelle für den Abgleich
+
+- `public.yummy_sync(p_identity, p_device, p_version, p_command, p_updates)` erwartet die UUID der Auth-Identität, eine stabile Geräte-UUID, die bekannte Revision und zwei JSONB-Argumente. Die Sitzung muss gültig und die Identität eindeutig sein.
+- Zum Lesen beide JSONB-Argumente auf SQL-NULL setzen. Bei neuer Revision liefert `rows` den vollständigen Bestand. Bei einer unsicheren Übertragung denselben Auftrag mit unveränderter Sequenz und leeren Updates (SQL-NULL) auf eine vorhandene Quittung prüfen. Erst nach `ack` aus der Warteschlange entfernen. Bei abweichender Revision den neuen Bestand vor dem Schreiben berücksichtigen. Ein vollständiges Beispiel steht in der SQL-Probe.
+- Fotos vor dem Abgleich als JPEG bis 10 MiB in den privaten Bucket `yummy-photos` unter `<Identitäts-UUID>/pack-<UUID>.jpg` laden. In `ownPhoto` steht nur der Dateiname. Das Aufräumen verwaister Fotos ist offen.

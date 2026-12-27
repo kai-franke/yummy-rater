@@ -6,11 +6,13 @@
 
 Für den nativen Versuch die [Anleitung zum isolierten Supabase-Projekt](../supabase/README.md) verwenden. Zwei getrennte Installationen mit demselben Testkonto und ein unabhängiges Konto für die Zugriffskontrolle vorsehen. A1, A4, A6, A10 und A11 auf iOS und Android in beiden Sprachen durchführen. Insbesondere das Verhalten nach Entzug der Sitzung, die Rückkehr aus dem Systembrowser, die Zustellung von Einmalcodes und einen Neustart im Flugmodus prüfen.
 
-### Lokaler Prüfstand 0.6.1
+### Prüfstand 0.6.1
 
-- 63 Tests in Node.js 24 bestanden. Die vier Anmeldewege, Tokenwechsel, Rückkehr nach einer Unterbrechung und die Abmeldung während der Erneuerung wurden mit simulierten Antworten geprüft. Die SQL-Migration lief in PostgreSQL über PGlite. Getrennte Konten, fehlende Rechte, eine widerrufene Testsitzung, die Wiederholung einer Übertragung, konkurrierende Schreibvorgänge und eine unterbrochene Bildübernahme wurden lokal geprüft.
+- `npm run check:oauth` bestätigte im Staging-Projekt für Google und GitHub beide Weiterleitungen einschließlich der Rücksprungadresse nach simuliertem Abbruch. Die Anbieterfenster wurden dabei nicht geöffnet. Für den [Test auf dem Telefon](../supabase/README.md#google-und-github-auf-staging-testen) zwei verschiedene bestätigte E-Mail-Adressen verwenden. Bei automatisch verknüpften Identitäten bleibt das Regal gesperrt.
+
+- 70 Tests in Node.js 24 bestanden. Die vier Anmeldewege, Tokenwechsel, Rückkehr nach einer Unterbrechung und die Abmeldung während der Erneuerung wurden mit simulierten Antworten geprüft. Beide SQL-Migrationen liefen in PostgreSQL über PGlite. Mit simulierten Google- und GitHub-Sitzungen blieben die Bewertungen derselben Packung beim Kontowechsel getrennt. Getrennte Konten, fehlende Rechte, eine widerrufene Testsitzung, die Wiederholung einer Übertragung, konkurrierende Schreibvorgänge und eine unterbrochene Bildübernahme wurden lokal geprüft.
 - 16 Chromium-Tests im HTML-Export mit simulierten Konten bestanden. Die neun Migrationstests und die Umzugsprobe mit synthetischen Konten bestanden ebenfalls.
-- Expo-Exporte für iOS, Android und Web erstellt. Beim Export mit fiktiver Projektkennung waren die Zugangskonfiguration und der Funktionsaufruf nur in den nativen Bundles vorhanden. Die Prüfung mit dem gehosteten Dienst, echten Anbietern und installierten Apps auf Telefonen steht aus.
+- Expo-Exporte für iOS, Android und Web erstellt. Die Zugangskonfiguration des Testprojekts, die Rücksprungadresse und der Funktionsaufruf waren nur in den nativen Bundles enthalten. Die vollständige Anmeldung und der Abgleich auf Telefonen stehen aus.
 
 ## Version 0.6.0 prüfen
 
