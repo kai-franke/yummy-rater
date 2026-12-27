@@ -8,13 +8,17 @@ Der Plan ordnet die Arbeit nach überprüfbaren Ergebnissen. Die Nummern A1–A1
 
 **Kosten früh prüfen.** Vor einem externen Pilotbetrieb die Originale zählen und messen, Mailversand prüfen und den [Kostenvergleich](KOSTEN.md) mit tatsächlichen Größen aktualisieren. Erst nach erfolgreichem lokalem Versuch Supabase Free mit synthetischen Konten erproben. Vor einer kostenpflichtigen Verteilung den Bedarf an TestFlight, Apple-Anmeldung und Google Play klären.
 
+## 0.6.1 · Schritt 5 · Supabase vorbereiten
+
+**Lokal geprüft.** Die native App kann Sitzungen erneuern und eigene Einträge über eine PostgreSQL-Funktion abgleichen. [Die Datenbanktests](../mobile-prototype/test/postgres.test.mjs) verwenden die SQL-Migration und simulieren die verwalteten Auth- und Storage-Schemas. Sie prüfen getrennte Konten, eine verlorene Antwort, konkurrierende Änderungen, Packungsverknüpfung, Offline-Löschung und eine unterbrochene Fotoübertragung.
+
+**Als Nächstes** ein [isoliertes Testprojekt einrichten](../supabase/README.md). Mit kontrollierten Konten E-Mail, Google, GitHub und Apple prüfen. Auf zwei Telefonen A1, A4, A6, A10 und A11 mit echten Sitzungen und privaten Testbildern wiederholen. Vor einem Pilotbetrieb den Umgang mit großen Bildern, verwaisten Uploads und unterbrochenen Übertragungen prüfen.
+
 ## 0.6.0 · Schritt 5 · Geräte abgleichen
 
 **A4 und A11 lokal geprüft.** Die App sichert eigene Änderungen und offene Aufträge zusammen. In der [SQLite-Probe](../mobile-prototype/test/offline.test.mjs) ging die Bestätigung verloren. Nach dem Neustart und der Wiederholung gab es weiterhin nur einen Eintrag. Ein älterer Stand konnte eine Offline-Löschung nicht rückgängig machen.
 
 **A6 und A10 lokal geprüft.** Im [Testkontenmodus](GERAETETEST.md#version-060-prüfen) lassen sich zwei Packungen nach einer Auswahl pro Feld verbinden. Beide Codes öffnen anschließend denselben Eintrag. Parallele Änderungen von Notiz und Sternen kommen zusammen an. Bei unterschiedlichen Sternen erscheint eine Auswahl.
-
-**Nächster Versuch in Schritt 5.** Der [lokale Abgleich](ARCHITECTURE.md#lokaler-abgleich-ab-060) simuliert zwei Geräte und die Gegenstelle auf einer Installation. Vor dem Versuch mit getrennten Telefonen die erneute Autorisierung und die serverseitige Kontozuordnung im isolierten Testprojekt prüfen. Dann A4, A6, A10 und A11 mit unterbrochener Übertragung einschließlich Foto wiederholen. Die Versuche mit echten Packungen, Live-Abruf und Anmeldeanbietern bleiben offen.
 
 ## 0.5.0 · Schritt 4 · Zu Hause bewerten
 
@@ -72,7 +76,7 @@ Der zweite Android-Prototyp zieht die Produktanreicherung aus Schritt 5 vor. Daf
 | 2 · Umzug proben | Keine | Zweimaliger Probeimport mit Kontrollbericht, gesperrten unklaren Zuordnungen und getesteter Wiederherstellung. | [A13 lokal geprüft](MIGRATION.md#lokale-umzugsprobe-a13) |
 | 3 · Konto öffnen | Erkenntnisse aus 2 | Erstanmeldung über Google, Apple, GitHub und passwortlose E-Mail. Das richtige Konto öffnet sich nach Neustart offline. | [A1 lokal geprüft, Anbietertests offen](GERAETETEST.md#version-040-prüfen) |
 | 4 · Zu Hause bewerten | 1, 3 | Ein Produkt mit oder ohne Code anlegen, bewerten und erneut scannen. Foto und Notiz überstehen einen Neustart. | [A2–A5 lokal, Geräteprüfung offen](GERAETETEST.md#version-050-prüfen) |
-| 5 · Geräte abgleichen | 4 | Ausstehende Vorschläge beim Abgleich nachholen, Konflikte entscheiden, Packungen zusammenführen und Einträge offline löschen. | [A4, A6, A10, A11 lokal simuliert](GERAETETEST.md#version-060-prüfen) |
+| 5 · Geräte abgleichen | 4 | Ausstehende Vorschläge beim Abgleich nachholen, Konflikte entscheiden, Packungen zusammenführen und Einträge offline löschen. | [A4, A6, A10, A11 lokal mit PostgreSQL geprüft](GERAETETEST.md#version-061-prüfen) |
 | 6 · Mit anderen teilen | 5 | Zwei Kontakte per Link und QR-Code einladen, verschieden berechtigen, finden und wieder entfernen. | A7–A9 |
 | 7 · Eigene Daten kontrollieren | 6 | Export lesen und Testkonto löschen. Ein getrenntes Empfängergerät holt den Entzug nach. | A12 |
 | 8 · Pilotbetrieb freigeben | 2–7 | Vollständigen Umzug samt Rückkehrprobe belegen. Auf beiden Plattformen und in beiden Sprachen alle Fälle mit dem Release-Kandidaten prüfen. | A1–A13 |

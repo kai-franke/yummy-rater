@@ -1,3 +1,4 @@
+import { randomUUID } from 'expo-crypto';
 import { openDatabaseSync } from 'expo-sqlite';
 import Storage from 'expo-sqlite/kv-store';
 import * as SecureStore from 'expo-secure-store';
@@ -8,6 +9,7 @@ import { auth } from './auth';
 
 const key = auth.demo ? 'yummy-active-demo' : 'yummy-active-pilot';
 export const sessions = accountSessions(auth, {
+  newDevice: randomUUID,
   selected: () => SecureStore.getItem(key),
   select: (id) =>
     SecureStore.setItem(key, id, {

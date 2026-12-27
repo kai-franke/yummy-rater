@@ -1,0 +1,268 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+import { lookup, removeEntry, saveEntry, withoutBarcode } from '../catalog.mjs';
+import { enqueue, resolve, setupSync } from '../sync.mjs';
+import { exchangeOne } from '../remote.mjs';
+import { differences, linkPacks } from '../packs.mjs';
+
+const uid = (i) => '00000000-0000-4000-8000-' + String(i).padStart(12, '0');
+const identity = (user) => uid(user + 10);
+const account = (user) => 'pilot-exampleexample123456-email-' + identity(user);
+const start = (device, user = 1) =>
+  setupSync({ rows: [], lang: 'de', sort: 'latest' }, account(user), false, () => uid(device));
+const edit = (s, p) => enqueue(s, { ...s, rows: saveEntry(s.rows, p) });
+const migration = readFileSync(
+  new URL('../../supabase/migrations/20261227000100_yummy_sync.sql', import.meta.url),
+  'utf8',
+);
+
+// PostgreSQL executes the unmodified migration. Only Supabase's managed schemas,
+// JWT context and storage HTTP transport are fixtures.
+async function fixture(t) {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(`
+    create role anon;
+    create role authenticated;
+    create schema auth;
+    create schema storage;
+    create table auth.identities(id uuid primary key, user_id uuid, provider text);
+    create table auth.sessions(id uuid primary key, user_id uuid, not_after timestamptz);
+    create function auth.uid() returns uuid language sql as
+      $$select current_setting('fixture.uid')::uuid$$;
+    create function auth.jwt() returns jsonb language sql as
+      $$select jsonb_build_object('session_id', current_setting('fixture.sid'))$$;
+    create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+    create table storage.objects(bucket_id text,name text,primary key(bucket_id,name));
+    alter table storage.objects enable row level security;
+    grant usage on schema storage to authenticated;
+    grant select,insert,update,delete on storage.objects to authenticated;
+  `);
+  for (const i of [1, 2]) {
+    await db.query("insert into auth.identities values ($1,$2,'email')", [identity(i), uid(i)]);
+    await db.query('insert into auth.sessions values ($1,$2,null)', [uid(i + 20), uid(i)]);
+  }
+  await db.exec(migration);
+  const select = (i) =>
+    db.exec(
+      `set role authenticated; set fixture.uid='${uid(i)}'; set fixture.sid='${uid(i + 20)}';`,
+    );
+  const images = new Map();
+  function remote(i = 1) {
+    return {
+      async exchange({ p_device, p_version, p_command, p_updates }) {
+        const { rows } = await db.query('select public.yummy_sync($1,$2,$3,$4,$5) as reply', [
+          identity(i),
+          p_device,
+          p_version,
+          p_command,
+          p_updates,
+        ]);
+        return rows[0].reply;
+      },
+      async upload(name, bytes) {
+        const path = identity(i) + '/' + name;
+        await db.query("insert into storage.objects values ('yummy-photos',$1)", [path]);
+        images.set(path, bytes);
+      },
+      async download(name) {
+        const path = identity(i) + '/' + name;
+        const { rows } = await db.query('select name from storage.objects where name=$1', [path]);
+        assert.equal(rows.length, 1);
+        return images.get(path);
+      },
+    };
+  }
+  await select(1);
+  return { db, select, remote };
+}
+function photos() {
+  const files = new Map();
+  return {
+    has: (k) => files.has(k),
+    read: (k) => files.get(k),
+    install: (k, v) => files.set(k, v),
+  };
+}
+
+test('PostgreSQL: two devices, lost receipt, concurrent writes, link, tombstone and private photo', async (t) => {
+  const { db, select, remote } = await fixture(t);
+  const store = remote();
+  const files = photos();
+  const code = '036000291452';
+  const p = { ...lookup([], code), rating: 3, name: 'Test', ownPhoto: 'pack-a.jpg' };
+  files.install(p.ownPhoto, new Uint8Array([255, 216, 255, 217]));
+  const pending = edit(start(100), p);
+  const lost = await exchangeOne(pending, store, files);
+  assert.equal(lost.sync.version, 1);
+  const copies = photos();
+  await assert.rejects(
+    exchangeOne(
+      start(101),
+      {
+        ...store,
+        download: async () => {
+          throw Error('interrupted');
+        },
+      },
+      copies,
+    ),
+    /interrupted/,
+  );
+  let b = await exchangeOne(start(101), store, copies);
+  assert.deepEqual(copies.read(p.ownPhoto), files.read(p.ownPhoto));
+  b = await exchangeOne(edit(b, { ...b.rows[0], note: 'Mild' }), store, copies);
+  const a = await exchangeOne(pending, store, files);
+  assert.equal(a.sync.version, 2);
+  assert.equal(a.rows.length, 1);
+  assert.equal(a.rows[0].note, 'Mild');
+  await assert.rejects(
+    exchangeOne(edit(start(100), { ...p, rating: 5 }), store, files),
+    /reused operation/,
+  );
+
+  // The competing device commits between the read and conditional write.
+  let race = true;
+  const raced = await exchangeOne(
+    edit(a, { ...a.rows[0], rating: 4 }),
+    {
+      async exchange(args) {
+        if (race && args.p_updates) {
+          race = false;
+          b = await exchangeOne(edit(b, { ...b.rows[0], note: 'Neu' }), store, copies);
+        }
+        return store.exchange(args);
+      },
+    },
+    files,
+  );
+  assert.equal(raced.rows[0].note, 'Neu');
+  assert.equal(raced.rows[0].rating, 4);
+  const wait = await exchangeOne(edit(b, { ...b.rows[0], rating: 2 }), store, copies);
+  assert.deepEqual(wait.sync.conflict.keys, ['rating']);
+  b = await exchangeOne(resolve(wait, { rating: 0 }), store, copies);
+  assert.equal(b.rows[0].rating, 2);
+  const q = { ...lookup([], '96385074'), rating: 5, name: 'Zwei' };
+  b = await exchangeOne(edit(b, q), store, copies);
+  const left = lookup(b.rows, code),
+    right = lookup(b.rows, q.code);
+  const choices = Object.fromEntries(differences(left, right).map((k) => [k, 0]));
+  const linked = enqueue(b, { ...b, rows: linkPacks(b.rows, left, right, choices) });
+  b = await exchangeOne(linked, store, copies);
+  assert.equal(lookup(b.rows, q.code).id, p.id);
+  b = await exchangeOne(enqueue(b, { ...b, rows: removeEntry(b.rows, p.id) }), store, copies);
+  const stale = await exchangeOne(edit(raced, { ...raced.rows[0], rating: 5 }), store, files);
+  assert.deepEqual(stale.rows, []);
+  assert.equal(stale.sync.skipped, true);
+  const bread = edit(b, { ...withoutBarcode([], 42, b.sync.device), name: 'Brötchen' });
+  assert.equal((await exchangeOne(bread, store, copies)).rows[0].name, 'Brötchen');
+
+  await select(2);
+  const other = start(100, 2);
+  assert.equal(await exchangeOne(other, remote(2), photos()), other);
+  await assert.rejects(exchangeOne(other, store, photos()), /invalid session/);
+  assert.deepEqual((await db.query('select * from storage.objects')).rows, []);
+  await assert.rejects(remote(1).upload('pack-b.jpg', new Uint8Array()), /row-level security/);
+  const own = await exchangeOne(
+    edit(other, { ...lookup([], code), rating: 1 }),
+    remote(2),
+    photos(),
+  );
+  assert.equal(own.rows[0].rating, 1);
+  await assert.rejects(db.exec('select * from yummy_private.entries'), /permission denied/);
+  await db.exec('set role anon');
+  await assert.rejects(exchangeOne(start(101), store, files), /permission denied/);
+  await db.exec(
+    `reset role; insert into auth.identities values ('${uid(80)}','${uid(1)}','google');`,
+  );
+  await select(1);
+  await assert.rejects(exchangeOne(start(101), store, files), /invalid session/);
+  await db.exec(
+    `reset role; delete from auth.identities where id='${uid(80)}'; delete from auth.sessions;`,
+  );
+  await select(1);
+  await assert.rejects(exchangeOne(start(101), store, files), /invalid session/);
+});
+
+test('PostgreSQL: invalid entries and unowned fields roll back the entire operation', async (t) => {
+  const { remote } = await fixture(t);
+  const store = remote();
+  const device = start(102);
+  const p = lookup([], '036000291452');
+  for (const fields of [
+    { rating: 6 },
+    { shared: { name: 'Lisa' } },
+    { ownPhoto: 'pack-missing.jpg' },
+    { preview: 'https://example.invalid' },
+    { aliases: ['0036000291452'] },
+    { aliases: ['12345678'] },
+  ]) {
+    const pending = edit(device, p);
+    const command = pending.sync.queue[0];
+    const updates = { [p.id]: { ...pending.rows[0], ...fields } };
+    await assert.rejects(
+      store.exchange({
+        p_device: device.sync.device,
+        p_version: 0,
+        p_command: command,
+        p_updates: updates,
+      }),
+      /invalid|duplicate/,
+    );
+    assert.equal(await exchangeOne(device, store, photos()), device);
+  }
+});
+
+test('0.6.0 upgrade: preserve later queued edits across a lost first answer and a restart', async (t) => {
+  const { remote } = await fixture(t);
+  const local = {
+    ...start(104),
+    sync: { account: account(1), device: 1, version: 0, sequence: 0, queue: [] },
+  };
+  const draft = { ...lookup([], '036000291452'), name: 'Mein Glas', manual: { name: true } };
+  const first = edit(local, draft);
+  const pending = edit(first, { ...first.rows[0], note: 'Später', rating: 5 });
+  const upgraded = setupSync(pending, account(1), false, () => uid(104));
+  const store = remote();
+  const files = photos();
+  assert.equal(upgraded.sync.queue[1].id, uid(104) + '-2');
+  await exchangeOne(upgraded, store, files);
+  const after = await exchangeOne(upgraded, store, files);
+  assert.equal(after.rows[0].note, 'Später');
+  assert.equal(after.sync.queue.length, 1);
+  const reopened = setupSync(JSON.parse(JSON.stringify(after)), account(1), false, () => uid(105));
+  const complete = await exchangeOne(reopened, store, files);
+  assert.equal(complete.sync.version, 2);
+  assert.deepEqual(complete.sync.queue, []);
+  assert.deepEqual((await exchangeOne(start(105), store, files)).rows, complete.rows);
+});
+
+test('reject incomplete, stale and unrelated replies without consuming the command', async () => {
+  const pending = edit(start(100), lookup([], '036000291452'));
+  const base = {
+    device: uid(100),
+    operation: uid(100) + '-1',
+    version: 2,
+    ack: true,
+    skipped: false,
+    rows: [],
+    deleted: {},
+  };
+  for (const change of [
+    { operation: 'unrelated' },
+    { device: uid(101) },
+    { version: -1 },
+    { rows: undefined },
+    { deleted: null },
+  ]) {
+    const reply = { ...base, ...change };
+    await assert.rejects(exchangeOne(pending, { exchange: async () => reply }, photos()));
+    assert.equal(pending.sync.queue.length, 1);
+  }
+  await assert.rejects(
+    exchangeOne(pending, { exchange: async () => base }, photos(), () => false),
+    /cancel/,
+  );
+});

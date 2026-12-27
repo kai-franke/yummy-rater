@@ -8,15 +8,30 @@ function personal(rows) {
 }
 
 const index = (rows) => new Map(rows.map((p) => [p.id, p]));
-const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// PostgreSQL jsonb can reorder keys. An unchanged pack must still compare equal.
+function equal(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => equal(a[k], b[k]));
+}
 const replica = (device) => ({ device, version: 0, sequence: 0, queue: [] });
 
-export function setupSync(data, account, demo) {
+export function setupSync(data, account, demo, newDevice) {
   if (data.sync) {
     if (data.sync.account !== account || !!data.trial !== demo) throw Error('Wrong account');
+    // 0.6.0 had no transport. Its queued native operations still used device 1.
+    if (!demo && data.sync.device === 1 && newDevice) {
+      const device = newDevice();
+      const queue = data.sync.queue.map((op) => ({
+        ...op,
+        device,
+        id: device + '-' + op.sequence,
+      }));
+      return { ...data, sync: { ...data.sync, device, queue } };
+    }
     return data;
   }
-  const sync = { ...replica(1), account };
+  const sync = { ...replica(demo ? 1 : newDevice()), account };
   if (!demo) return enqueue({ ...data, rows: [], sync }, data);
   // Start both simulated devices from the same existing (possibly upgraded) shelf.
   const server = { account, version: 0, rows: personal(data.rows), deleted: {}, receipts: {} };
@@ -73,7 +88,7 @@ function reconcile(from, local, current) {
   return { proposed, conflicts };
 }
 
-function apply(server, command) {
+export function apply(server, command) {
   const rows = index(server.rows);
   const deleted = { ...server.deleted };
   const version = server.version + 1;
@@ -175,7 +190,7 @@ export function synchronize(data, loseReply = false) {
 export function resolve(data, choices) {
   const { sync, trial } = data;
   const { left, right, keys, merge, version } = sync.conflict;
-  if (version !== trial.server.version) return synchronize(data);
+  if (trial && version !== trial.server.version) return synchronize(data);
   const [head, ...rest] = sync.queue;
   let changes;
   if (merge) {
@@ -189,6 +204,7 @@ export function resolve(data, choices) {
   }
   // The rejected attempt never acquired a receipt. Revalidate the chosen values
   // against the displayed revision before processing any subsequent local edits.
-  const command = { ...head, id: head.id + '-choice', version, changes };
+  const command = { ...head, id: head.device + '-' + head.sequence + '-choice', version, changes };
+  if (!trial) return { ...data, sync: { ...sync, queue: [command, ...rest], conflict: null } };
   return synchronize({ ...data, sync: { ...sync, queue: [command, ...rest], conflict: null } });
 }

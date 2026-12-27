@@ -22,6 +22,7 @@ import { clearLookup } from './food.mjs';
 import { useFoodSetting, useShelfLookups } from './FoodLookup';
 import Detail from './Detail';
 import { Compare, LinkPacks } from './Compare';
+import { CloudStatus, useCloudSync } from './CloudSync';
 import { DeviceSettings, SyncNotice, useDeviceSync } from './DeviceSync';
 import { enqueue, resolve } from './sync.mjs';
 import { linkPacks } from './packs.mjs';
@@ -125,6 +126,7 @@ function Demo({ session, onLogout }) {
   const network = useNetworkState();
   const online = network.isConnected === true && network.isInternetReachable !== false;
   useDeviceSync(data, home && online, write);
+  const cloud = useCloudSync(session, data, home && online, write);
   const current = item && (data.rows.find((row) => row.id === item.id) ?? item);
   const cancel = () => navigate('collection');
   const pulling =
@@ -243,6 +245,18 @@ function Demo({ session, onLogout }) {
                 {t('Zum Vergleichen wieder verbinden.', 'Reconnect to compare changes.')}
               </Label>
             ))}
+          {home && session.remote && (
+            <CloudStatus
+              {...{ cloud, data, online, t }}
+              signOut={() => {
+                try {
+                  onLogout(data.lang);
+                } catch {
+                  fail(true);
+                }
+              }}
+            />
+          )}
           {home && (
             <SyncNotice {...{ data, t, online, write }} review={() => navigate('conflict')} />
           )}

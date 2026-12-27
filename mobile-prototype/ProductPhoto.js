@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, Check, RotateCcw, Trash2 } from 'lucide-react-native';
 import { c, Action, Label, Hit, Pack, PhotoContext } from './ui';
 import PhotoCamera from './PhotoCamera';
+import { auth } from './auth';
 
 function PhotoDialog({ item, t, close, choose }) {
   const { discardPhoto, keepCapture } = React.useContext(PhotoContext);
@@ -85,10 +86,15 @@ function PhotoDialog({ item, t, close, choose }) {
             )}
             <Action onPress={close}>{t('Abbrechen', 'Cancel')}</Action>
             <Label color={c.subtle} size={14}>
-              {t(
-                'Dein Foto bleibt auf diesem Gerät. Änderungen gelten erst nach „Speichern“.',
-                'Your photo stays on this device. Changes take effect when you save the product.',
-              )}
+              {auth.demo
+                ? t(
+                    'Dein Foto bleibt auf diesem Gerät. Änderungen gelten erst nach „Speichern“.',
+                    'Your photo stays on this device. Changes take effect when you save the product.',
+                  )
+                : t(
+                    'Beim Abgleich wird das gespeicherte Foto privat in Supabase abgelegt.',
+                    'Sync uploads the saved photo to private storage in Supabase.',
+                  )}
             </Label>
           </View>
         </ScrollView>

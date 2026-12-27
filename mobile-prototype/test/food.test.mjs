@@ -30,7 +30,7 @@ test('Only public product fields and a small front image are requested for a val
     calls.push(url);
     assert.equal(options.credentials, 'omit');
     assert.equal(options.redirect, 'error');
-    assert.match(options.headers['User-Agent'], /YummyRater\/0\.6\.0/);
+    assert.match(options.headers['User-Agent'], /YummyRater\/0\.6\.1/);
     return url === image
       ? new Response(new Uint8Array([255, 216, 255, 217]), {
           headers: { 'Content-Type': 'image/jpeg' },

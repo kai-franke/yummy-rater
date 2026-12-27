@@ -2,6 +2,16 @@
 
 [Produkt](../PRODUCT.md) · [Prototyp einrichten](../mobile-prototype/README.md) · [Testblatt](Scantest.pdf) · [Abnahmefälle](MVP.md)
 
+## Version 0.6.1 prüfen
+
+Für den nativen Versuch die [Anleitung zum isolierten Supabase-Projekt](../supabase/README.md) verwenden. Zwei getrennte Installationen mit demselben Testkonto und ein unabhängiges Konto für die Zugriffskontrolle vorsehen. A1, A4, A6, A10 und A11 auf iOS und Android in beiden Sprachen durchführen. Insbesondere das Verhalten nach Entzug der Sitzung, die Rückkehr aus dem Systembrowser, die Zustellung von Einmalcodes und einen Neustart im Flugmodus prüfen.
+
+### Lokaler Prüfstand 0.6.1
+
+- 63 Tests in Node.js 24 bestanden. Die vier Anmeldewege, Tokenwechsel, Rückkehr nach einer Unterbrechung und die Abmeldung während der Erneuerung wurden mit simulierten Antworten geprüft. Die SQL-Migration lief in PostgreSQL über PGlite. Getrennte Konten, fehlende Rechte, eine widerrufene Testsitzung, die Wiederholung einer Übertragung, konkurrierende Schreibvorgänge und eine unterbrochene Bildübernahme wurden lokal geprüft.
+- 16 Chromium-Tests im HTML-Export mit simulierten Konten bestanden. Die neun Migrationstests und die Umzugsprobe mit synthetischen Konten bestanden ebenfalls.
+- Expo-Exporte für iOS, Android und Web erstellt. Beim Export mit fiktiver Projektkennung waren die Zugangskonfiguration und der Funktionsaufruf nur in den nativen Bundles vorhanden. Die Prüfung mit dem gehosteten Dienst, echten Anbietern und installierten Apps auf Telefonen steht aus.
+
 ## Version 0.6.0 prüfen
 
 Die zwei Testgeräte und die Gegenstelle laufen lokal in der gleichen Installation. Für jeden Versuch den Ausgangsstand auf beiden Testgeräten abgleichen. Nur synthetische Daten verwenden. Über das Zahnrad lassen sich Abgleich und Gerätewechsel steuern. „Abgleich fortsetzen“ wird beim nächsten Besuch im Regal mit Verbindung wirksam.

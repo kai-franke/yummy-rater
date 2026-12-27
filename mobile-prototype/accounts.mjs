@@ -59,11 +59,11 @@ export function accountSessions(auth, device) {
         data = firstCollection(account, lang);
       }
       if (!Array.isArray(data.rows) || !['en', 'de'].includes(data.lang)) throw Error('storage');
-      const prepared = setupSync(data, account.id, !!auth.demo);
+      const prepared = setupSync(data, account.id, !!auth.demo, device.newDevice);
       if (prepared !== data) store.persist(prepared);
       data = prepared;
       if (!resume) device.select(account.id);
-      return { account, store, data };
+      return { account, store, data, remote: auth.remote?.(account.id) };
     } catch (error) {
       store.close?.();
       throw error;
@@ -83,6 +83,7 @@ export function accountSessions(auth, device) {
       return open(account, lang, false);
     },
     signOut() {
+      auth.signOut?.();
       device.select('signed-out');
     },
   };

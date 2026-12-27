@@ -2,6 +2,12 @@
 
 [Produkt](../PRODUCT.md) · [Gestaltung](../docs/DESIGN.md) · [Architektur](../docs/ARCHITECTURE.md) · [Kosten](../docs/KOSTEN.md)
 
+## 0.6.1 · Native Anmeldung und Supabase
+
+Ohne Konfiguration bleibt der Prototyp in der lokalen Demo. Für den [nativen Test mit Supabase](../supabase/README.md) zuerst die Migration in einem isolierten Projekt ausführen, die gewünschten Anbieter einrichten und den Build mit Projektkennung und öffentlichem Schlüssel erstellen. Nach Anmeldung werden eigene Einträge, Notizen und Fotos an dieses Testprojekt übertragen. Nur synthetische Daten verwenden. Der Browser bleibt immer im Demomodus.
+
+Im Regal zeigt die App den Stand des Abgleichs. Änderungen ohne Netz bleiben in der lokalen Warteschlange. Bei abgelaufener Sitzung „Erneut anmelden“ wählen und denselben Zugang verwenden. Die [lokalen PostgreSQL-Tests](test/postgres.test.mjs) laufen ohne Projekt, Mailversand und externe Konten.
+
 ## 0.6.0 · Geräteabgleich ausprobieren
 
 Im Testkonto über das Zahnrad **Abgleich pausieren** wählen, im Regal ein Produkt ändern und speichern. In den Einstellungen bei Verbindung **Bestätigung ausfallen lassen** wählen. Über **Zu Testgerät 2** lässt sich die Änderung schon sehen. Zurück auf Testgerät 1 **Abgleich fortsetzen** und das Regal öffnen. Der erneute Versand erzeugt keinen zweiten Eintrag.
@@ -33,9 +39,9 @@ Die Testversion startet mit einer **simulierten Anmeldung**. Sie verschickt kein
 
 **Konto wechseln.** Im Regal das Zahnrad öffnen und unten „Konto wechseln oder abmelden“ wählen. Bis „Jetzt abmelden“ lässt sich der Vorgang abbrechen. Nach der Abmeldung bleibt die Sammlung lokal erhalten. Erneut anmelden, um sie wieder zu öffnen. Ein anderes Gerät kennt die Änderungen noch nicht. Die Testkonten sind frei auswählbar und bieten keinen Schutz vor anderen Personen am selben Gerät.
 
-Der [Ablauf für A1](../docs/GERAETETEST.md#version-040-prüfen) beschreibt die Prüfung. Für echte Testanmeldungen braucht es einen [eigens konfigurierten nativen Build](../docs/ARCHITECTURE.md#anmeldung-ab-040). Die HTML-Datei bleibt immer im Demomodus.
+Der [Ablauf für A1](../docs/GERAETETEST.md#version-040-prüfen) beschreibt die Prüfung. Für echte Testanmeldungen braucht es ein [isoliertes Projekt und einen konfigurierten nativen Build](../supabase/README.md). Die HTML-Datei bleibt immer im Demomodus.
 
-**Eigenes Foto aufnehmen.** Im Produkt auf das Bild mit dem Kamerasymbol tippen. Bei einem vorhandenen Bild „Foto aufnehmen“ wählen. Auslösen, Vorschau prüfen und „Foto verwenden“ antippen. Erst **Speichern** übernimmt die Änderung ins Regal. Das gilt auch beim Ersetzen oder Entfernen. Das eigene Foto bleibt lokal. Nach dem Entfernen erscheint wieder das bisherige Produktbild oder der Platzhalter. Bei gesperrter Kamera lässt sich das Produkt weiterhin ohne Foto bewerten.
+**Eigenes Foto aufnehmen.** Im Produkt auf das Bild mit dem Kamerasymbol tippen. Bei einem vorhandenen Bild „Foto aufnehmen“ wählen. Auslösen, Vorschau prüfen und „Foto verwenden“ antippen. Erst **Speichern** übernimmt die Änderung ins Regal. Das gilt auch beim Ersetzen oder Entfernen. In der Demo bleibt das eigene Foto lokal. Nach dem Entfernen erscheint wieder das bisherige Produktbild oder der Platzhalter. Bei gesperrter Kamera lässt sich das Produkt weiterhin ohne Foto bewerten.
 
 Beim ersten Öffnen eines Kontos zwischen **Automatisch laden** und **Ohne Abruf nutzen** wählen. Beides funktioniert im Flugmodus. Die App merkt sich die Entscheidung und öffnet danach direkt das Regal. Das Zahnrad oben im Regal öffnet die **Persönlichen Einstellungen**. Dort lässt sich die Wahl jederzeit ändern. Eine im vorigen Build ausdrücklich gespeicherte Wahl bleibt erhalten.
 
@@ -55,7 +61,7 @@ Auf Android die lokal signierte Test-APK installieren oder im Browser die erzeug
 4. Über **Unbekannter Code** eine Packung ohne Stammdaten erfassen oder über **+** einen Namen ohne Code eintragen. Im Suchfeld findet auch „haferdrnk“ den Haferdrink. Oben rechts die Sprache wechseln.
 5. Filter „Lisa“ und „mindestens 4/5“ kombinieren. Der Mangosaft passt. Beim Haferdrink zählen in diesem Fall Lisas drei Sterne.
 
-Die Sammlung wird nur auf diesem Gerät gespeichert. Die Android-Testversion enthält Google ML Kit für die Barcode-Erkennung. Im Flugmodus hat das SDK Diagnoseereignisse für einen späteren Versand vorgemerkt. Welche Felder bei einer Verbindung übertragen werden, wurde nicht geprüft. Die [Testanleitung](../docs/GERAETETEST.md) beschreibt den Lauf ohne Netz.
+In der Demo wird die Sammlung nur auf diesem Gerät gespeichert. Die Android-Testversion enthält Google ML Kit für die Barcode-Erkennung. Im Flugmodus hat das SDK Diagnoseereignisse für einen späteren Versand vorgemerkt. Welche Felder bei einer Verbindung übertragen werden, wurde nicht geprüft. Die [Testanleitung](../docs/GERAETETEST.md) beschreibt den Lauf ohne Netz.
 
 Die Webversion verwendet je Konto eigene Schlüssel im Browser-Speicher. Mia behält `yummy-prototype-v1`. Browser können Kamera und Speicherung lokaler Dateien einschränken. Auf `localhost` oder über HTTPS lassen sich die Kamerarechte im Browser verwalten. Bei gesperrtem Speicher bleibt die Sammlung geschlossen und die Demo zeigt einen Hinweis.
 
@@ -77,7 +83,7 @@ npm run web
 | `npm run web` | Expo-Webserver auf Port 4388. Ohne Parameter startet das Regal mit der Scantaste unten. |
 | `npm start` | Expo-Entwicklungsserver auf Port 4388 für ein kompatibles Expo Go oder einen Development Build. Nur einen Server gleichzeitig starten. |
 | `npm run bundle` | Expo exportiert JavaScript und Assets für iOS, Android und Web. [standalone.mjs](standalone.mjs) erzeugt anschließend `dist/Yummy-Rater.html` einschließlich Schriften und Bildern. Das Verzeichnis `dist/` ist vom Versionsverlauf ausgenommen. |
-| `npm test` | 55 Tests für [Kontozugriff](test/accounts.test.mjs), Sammlung, Scanner, [Produktvorschläge](test/food.test.mjs), [SQLite](test/offline.test.mjs) und Abgleichmodell. |
+| `npm test` | 63 Tests für [Kontozugriff](test/accounts.test.mjs), Sammlung, Scanner, [Produktvorschläge](test/food.test.mjs), [SQLite](test/offline.test.mjs) und Abgleich einschließlich PostgreSQL. |
 | `npm run test:camera` | Packungen verbinden, Gerätewechsel mit verlorener Antwort, Konflikt und Löschung, Bewerten ohne Code in zwei Konten, Nachladen und Widerruf nach Offline-Speicherung, Kontowechsel mit Offline-Neustart, vier Scannerfälle, zwei Tests zur Fotoaufnahme, zwei Tests mit verspäteten Produktantworten und zwei Tests zur Speicherung der persönlichen Wahl in den [Browsertests](test/camera.mjs) mit dem letzten HTML-Export und dem gedruckten Inhalt des [Testblatts](../docs/Scantest.pdf). Vorher `npm run bundle` ausführen. |
 
 Die Kameratests brauchen die Entwicklungsabhängigkeiten (`npm ci --include=dev`), Chromium und `pdftoppm` aus Poppler. Bei einem anderen Browserpfad als `/usr/bin/chromium` die Variable `CHROMIUM` setzen. Der Test startet einen temporären Server auf dem eigenen Rechner und ein frisches Browserprofil mit simulierter Kamera. Die Tests sperren externe Anfragen oder beantworten sie mit lokalen Testdaten. Die Tests simulieren auch Verbindungsverlust und Wiederverbindung. Eine physische Kamera ist dafür nicht nötig.

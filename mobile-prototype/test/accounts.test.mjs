@@ -105,7 +105,10 @@ const identityId = '00000000-0000-4000-8000-000000000002';
 
 function simulated(provider, { url = redirect + '?code=single', identities, status = 200 } = {}) {
   const requests = [];
+  let saved;
+  const vault = { read: () => saved, write: (v) => (saved = v), clear: () => (saved = null) };
   const auth = supabaseAuth(project, key, {
+    vault,
     pkce: async () => ({ verifier: 'verifier', challenge: 'challenge' }),
     authorize: async (target, callback) => {
       assert.equal(callback, redirect);
@@ -140,29 +143,36 @@ function simulated(provider, { url = redirect + '?code=single', identities, stat
           identities: identities ?? [{ provider, identity_id: identityId, user_id: userId }],
         });
       }
-      return Response.json({ access_token: 'synthetic' }, { status });
+      return Response.json(
+        { access_token: 'synthetic', refresh_token: 'rotation', expires_in: 3600 },
+        { status },
+      );
     },
   });
-  return { auth, requests };
+  return { auth, requests, vault };
 }
 
 for (const provider of providers) {
   test(
     'native adapter with simulated ' +
       provider +
-      ' session checks the server identity and discards tokens',
+      ' session binds only the refresh token to the verified account',
     async () => {
-      const { auth, requests } = simulated(provider);
+      const { auth, requests, vault } = simulated(provider);
       if (provider === 'email') await auth.sendCode('same@example.invalid');
       const account = await auth.signIn(provider, 'same@example.invalid', '654321');
       assert.deepEqual(
         requests,
-        provider === 'email' ? ['otp', 'verify', 'user', 'logout'] : ['token', 'user', 'logout'],
+        provider === 'email' ? ['otp', 'verify', 'user'] : ['token', 'user'],
       );
       assert.deepEqual(account, {
         provider,
         id: 'pilot-' + project + '-' + provider + '-' + identityId,
       });
+      assert.deepEqual(vault.read(), { id: account.id, refresh: 'rotation' });
+      auth.signOut();
+      assert.equal(vault.read(), null);
+      assert.equal(requests.at(-1), 'logout');
       assert.deepEqual(auth.restore(account.id), account);
       assert.equal(auth.restore('demo-mia'), null);
       assert.equal(demoAuth.restore(account.id), undefined);
@@ -198,4 +208,106 @@ test('wrong callback, duplicate code, rejected OTP and partial configuration fai
   const auth = supabaseAuth(project, undefined, {});
   assert.equal(auth.demo, false);
   await assert.rejects(auth.signIn('apple'), /config/);
+});
+
+function restoredAuth(handler) {
+  const id = 'pilot-' + project + '-email-' + identityId;
+  let saved = { id, refresh: 'previous' };
+  const vault = { read: () => saved, write: (v) => (saved = v), clear: () => (saved = null) };
+  const calls = [];
+  let time = 0;
+  const auth = supabaseAuth(project, key, {
+    vault,
+    now: () => time,
+    request: async (url, options) => {
+      const path = new URL(url).pathname;
+      calls.push(path);
+      const response = await handler?.(path, options);
+      if (response) return response;
+      if (path.endsWith('/token'))
+        return Response.json({ access_token: 'access', refresh_token: 'rotated', expires_in: 60 });
+      assert.equal(options.headers.Authorization, 'Bearer access');
+      if (path.endsWith('/user'))
+        return Response.json({
+          id: userId,
+          identities: [{ provider: 'email', identity_id: identityId, user_id: userId }],
+        });
+      if (path.endsWith('/yummy_sync')) {
+        assert.equal(JSON.parse(options.body).p_identity, identityId);
+        return Response.json({ identity: identityId, version: 0 });
+      }
+      return Response.json({});
+    },
+  });
+  return { id, auth, calls, vault, remote: auth.remote(id), expire: () => (time += 60000) };
+}
+
+test('offline reopen defers refresh, concurrent RPCs rotate once and expiry uses the new token', async () => {
+  const tokens = [];
+  const { auth, id, remote, calls, vault, expire } = restoredAuth((path, options) => {
+    if (path.endsWith('/token')) tokens.push(JSON.parse(options.body).refresh_token);
+  });
+  assert.equal(auth.restore(id).id, id);
+  assert.deepEqual(calls, []);
+  await Promise.all([remote.exchange({}), remote.exchange({})]);
+  assert.deepEqual(tokens, ['previous']);
+  assert.deepEqual(vault.read(), { id, refresh: 'rotated' });
+  expire();
+  await remote.exchange({});
+  assert.deepEqual(tokens, ['previous', 'rotated']);
+  auth.signOut();
+  await assert.rejects(remote.exchange({}), /cancel/);
+  assert.equal(vault.read(), null);
+});
+
+test('a late refresh cannot reinstate a signed-out session', async () => {
+  const gate = Promise.withResolvers();
+  const { auth, remote, vault, calls } = restoredAuth(
+    (path) => path.endsWith('/token') && gate.promise,
+  );
+  const pending = remote.exchange({});
+  auth.signOut();
+  gate.resolve();
+  await assert.rejects(pending, /cancel/);
+  assert.equal(vault.read(), null);
+  assert.equal(calls.includes('/rest/v1/rpc/yummy_sync'), false);
+});
+
+test('expired refresh and changed identities pause sync, temporary outages keep the session', async () => {
+  for (const [route, result] of [
+    ['/token', new Response(null, { status: 400 })],
+    [
+      '/user',
+      Response.json({
+        id: userId,
+        identities: [{ provider: 'email', identity_id: userId, user_id: userId }],
+      }),
+    ],
+  ]) {
+    const { remote, vault, calls } = restoredAuth((path) => path.endsWith(route) && result);
+    await assert.rejects(remote.exchange({}), /reauth/);
+    assert.equal(vault.read(), null);
+    assert.equal(calls.includes('/rest/v1/rpc/yummy_sync'), false);
+  }
+  const offline = restoredAuth(() => new Response(null, { status: 503 }));
+  await assert.rejects(offline.remote.exchange({}), /unavailable/);
+  assert.equal(offline.vault.read().refresh, 'previous');
+  const wrong = restoredAuth(
+    (path) => path.endsWith('/yummy_sync') && Response.json({ identity: userId }),
+  );
+  await assert.rejects(wrong.remote.exchange({}), /identity/);
+});
+
+test('photo transport scopes paths and verifies the bytes on an interrupted upload', async () => {
+  const bytes = new Uint8Array([255, 216, 255, 217]);
+  const { remote } = restoredAuth((path, options) => {
+    if (!path.startsWith('/storage/')) return;
+    assert.ok(path.endsWith('/yummy-photos/' + identityId + '/pack-test.jpg'));
+    if (options.method === 'POST') return new Response(null, { status: 409 });
+    assert.ok(path.includes('/object/authenticated/'));
+    return new Response(bytes);
+  });
+  await remote.upload('pack-test.jpg', bytes);
+  await assert.rejects(remote.upload('pack-test.jpg', new Uint8Array([1, 2])), /photo/);
+  assert.throws(() => remote.download('../pack-test.jpg'), /photo/);
 });

@@ -69,6 +69,7 @@ export default function SignIn({ lang, onLanguage, onLogin, failed }) {
       try {
         onLogin(account);
       } catch {
+        auth.signOut?.();
         setProblem('storage');
       }
     } catch (error) {
@@ -143,8 +144,8 @@ export default function SignIn({ lang, onLanguage, onLogin, failed }) {
                       'Choose a test account. Sign-in is simulated. Your ratings stay on this device.',
                     )
                   : t(
-                      'Melde dich an, um deine Sammlung auch offline zu nutzen.',
-                      'Sign in to use your collection offline.',
+                      'Testprojekt: Einträge, Notizen und Fotos werden mit Supabase abgeglichen. Nur Testdaten verwenden.',
+                      'Test project: Entries, notes and photos sync to Supabase. Use test data only.',
                     )
                 : step === 'address'
                   ? t('Wir schicken dir einen Einmalcode.', 'We’ll send you a one-time code.')

@@ -1,4 +1,5 @@
 import { Directory, File, Paths } from 'expo-file-system';
+import { randomUUID } from 'expo-crypto';
 import { photoLibrary } from './photoLibrary.mjs';
 
 export function openPhotos(folder) {
@@ -27,9 +28,25 @@ export function openPhotos(folder) {
     const source = new File(uri);
     if (!source.size) throw Error('No photo');
     directory.create({ idempotent: true });
-    const name = 'pack-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.jpg';
+    const name = 'pack-' + randomUUID() + '.jpg';
     source.moveSync(file(name));
     return name;
   }
-  return { photoUri, keepCapture, discardPhoto, library };
+  function has(name) {
+    return valid(name) && file(name).size > 0;
+  }
+  async function read(name) {
+    if (!has(name)) throw Error('photo');
+    return file(name).bytes();
+  }
+  function install(name, bytes) {
+    if (!valid(name)) throw Error('photo');
+    if (has(name)) return;
+    directory.create({ idempotent: true });
+    const temp = file('pack-download-' + randomUUID() + '.jpg');
+    temp.create({ overwrite: true });
+    temp.write(bytes);
+    temp.moveSync(file(name), { overwrite: true });
+  }
+  return { photoUri, keepCapture, discardPhoto, library, has, read, install };
 }

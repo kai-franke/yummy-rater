@@ -58,8 +58,8 @@ export default function Preferences({
         </Label>
         <Label color={c.subtle} size={15}>
           {t(
-            'Bei einer Abfrage erhält Open Food Facts den Barcode und deine IP-Adresse. Bewertungen und Notizen bleiben auf deinem Gerät.',
-            'For each lookup, Open Food Facts receives the barcode and your IP address. Ratings and notes stay on your device.',
+            'Bei einer Abfrage erhält Open Food Facts den Barcode und deine IP-Adresse. Bewertungen und Notizen gehen nicht an Open Food Facts.',
+            'For each lookup, Open Food Facts receives the barcode and your IP address. Open Food Facts receives no ratings or notes.',
           )}
         </Label>
       </View>
@@ -116,8 +116,8 @@ export default function Preferences({
           <>
             <Label>
               {t(
-                'Deine Änderungen sind nur auf diesem Gerät gespeichert. Nach der Abmeldung brauchst du zum Öffnen wieder Internet.',
-                'Changes are saved only on this device. After signing out you’ll need internet to open your collection again.',
+                'Noch nicht übertragene Änderungen bleiben auf diesem Gerät. Nach der Abmeldung brauchst du zum Öffnen wieder Internet.',
+                'Pending changes stay on this device. After signing out you’ll need internet to open your collection again.',
               )}
             </Label>
             {failed && (
