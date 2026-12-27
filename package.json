@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "migration:rehearse": "node migration/rehearse.mjs",
+    "test:migration": "node --test --test-isolation=none migration/*.test.mjs"
   },
   "dependencies": {
     "@emotion/react": "^11.11.4",

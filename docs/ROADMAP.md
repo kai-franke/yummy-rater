@@ -8,6 +8,12 @@ Der Plan ordnet die Arbeit nach überprüfbaren Ergebnissen. Die Nummern A1–A1
 
 **Kosten früh prüfen.** Vor einem externen Pilotbetrieb die Originale zählen und messen, Mailversand prüfen und den [Kostenvergleich](KOSTEN.md) mit tatsächlichen Größen aktualisieren. Erst nach erfolgreichem lokalem Versuch Supabase Free mit synthetischen Konten erproben. Vor einer kostenpflichtigen Verteilung den Bedarf an TestFlight, Apple-Anmeldung und Google Play klären.
 
+## Schritt 2 · Umzugsprobe mit Testdaten
+
+**Die lokale Probe für A13 ist bestanden.** Der [Prüfbericht](MIGRATION.md#lokale-umzugsprobe-a13) belegt zwei Läufe mit drei erfundenen Konten und sieben Einträgen. Der zweite Lauf änderte keine Zuordnung. Nach dem Öffnen der Sicherung ergab derselbe Barcode je nach Testkonto fünf oder zwei Sterne. Das Konto ohne belegten Anbieter blieb gesperrt.
+
+**Nächster Entwicklungsschritt · Zugang (A1).** Für Schritt 3 zuerst den Kontowechsel mit getrenntem Gerätespeicher und den Offline-Neustart nachstellen. Dieselbe Anbieterkennung bei Google und GitHub sowie dieselbe E-Mail dürfen keine Sammlungen verbinden. Erst danach die Zuordnung mit echten Testanmeldungen prüfen. Die Geräteversuche aus Schritt 1 bleiben parallel offen.
+
 ## 0.3.0 · Eigene Produktfotos
 
 Build 4 erweitert Schritt 4 um den lokalen Teil von A4. Eine unbekannte Packung lässt sich offline fotografieren, beschriften, bewerten und im Regal wiederfinden. Die App nutzt die vorhandene Kamera und den privaten App-Speicher. Dafür fallen keine Dienstkosten an.
@@ -17,7 +23,7 @@ Build 4 erweitert Schritt 4 um den lokalen Teil von A4. Eine unbekannte Packung 
 | Umgesetzt | Eigene Aufnahme ansehen, wiederholen, übernehmen, ersetzen oder entfernen. Ohne Foto bleibt die Schnellbewertung unverändert. | A3, A4 und A4a, [Gerätetest](GERAETETEST.md) |
 | Umgesetzt | Eigene Fotos haben Vorrang. Abbrechen und Fehler beim Speichern schützen das bisherige Foto. Die App überträgt keine Aufnahmen an Open Food Facts. | [SQLite und Dateien](../mobile-prototype/test/offline.test.mjs), [verspätete Antworten](../mobile-prototype/test/food.test.mjs) |
 | Als Nächstes | Aufnahme, Ausrichtung, kleine Speicherreserven und Leistung bei vielen Bildern auf echten Telefonen prüfen. Live-Abruf, Bildrechte und ML-Kit-Diagnosedaten klären. | Android und iPhone, Deutsch und Englisch |
-| Offen | Ausstehende Produktdaten ohne erneutes Öffnen nachholen, Konten, Abgleich und Migration. | A4 vollständig, Schritte 2–8 |
+| Offen | Ausstehende Produktdaten ohne erneutes Öffnen nachholen, echte Konten, Abgleich und produktive Migration. | A4 vollständig, Schritte 2–8 |
 
 ## 0.2.0 · Produktvorschläge im Regal
 
@@ -34,14 +40,14 @@ Der zweite Android-Prototyp zieht die Produktanreicherung aus Schritt 5 vor. Daf
 
 **Am Regal.** In einem Expo-Entwicklungsbuild auf je einem iPhone und Android-Gerät dieselbe reale Packung in beiden Sprachen scannen, manuell eingeben und offline wiederfinden. Eine kontrollierte Testidentität und lokale Beispieldaten genügen für diesen Versuch. Produktcodes beider Geräte, Fehllesungen und Zeit bis zur sichtbaren eigenen Bewertung vergleichen.
 
-**Beim Umzug.** Unabhängig davon einen synthetischen Altbestand anlegen. Google und GitHub mit gleicher lokaler Kennung, unklare Herkunft, ungültige Codes, fehlende Fotos und doppelte Importe simulieren. Vor einer produktiven Umstellung die ungeklärten Fälle mit dem tatsächlichen Bestand abgleichen.
+**Beim Umzug.** Die synthetische Probe bei Änderungen wiederholen. Vor einer produktiven Umstellung die ungeklärten Fälle mit dem autorisierten Bestand abgleichen, Originalbilder prüfen und die Rückkehr nach neuen Schreibvorgängen erproben.
 
 ## Lieferbare Schritte
 
 | Schritt | Voraussetzung | Vorführbares Ergebnis | Prüfung |
 | --- | --- | --- | --- |
 | 1 · Wiedererkennen | Keine | Ein eigener und ein nur geteilter Testeintrag lassen sich auf beiden Geräten im Flugmodus unterscheiden. Die Kamera kann verweigert werden. | A2, A9 teilweise |
-| 2 · Umzug proben | Keine | Zweimaliger Probeimport mit Kontrollbericht, gesperrten unklaren Zuordnungen und getesteter Wiederherstellung. | A13 |
+| 2 · Umzug proben | Keine | Zweimaliger Probeimport mit Kontrollbericht, gesperrten unklaren Zuordnungen und getesteter Wiederherstellung. | [A13 lokal geprüft](MIGRATION.md#lokale-umzugsprobe-a13) |
 | 3 · Konto öffnen | Erkenntnisse aus 2 | Erstanmeldung über Google, Apple, GitHub und passwortlose E-Mail. Das richtige Konto öffnet sich nach Neustart offline. | A1 |
 | 4 · Zu Hause bewerten | 1, 3 | Ein Produkt mit oder ohne Code anlegen, bewerten und erneut scannen. Foto und Notiz überstehen einen Neustart. | A2–A5 |
 | 5 · Geräte abgleichen | 4 | Ausstehende Vorschläge beim Abgleich nachholen, Konflikte entscheiden, Packungen zusammenführen und Einträge offline löschen. | A4, A6, A10, A11 |

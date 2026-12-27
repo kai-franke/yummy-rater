@@ -15,6 +15,8 @@
 
 ## Aktueller Stand der Werkzeuge
 
+Für die [Umzugsprobe A13](docs/MIGRATION.md#lokale-umzugsprobe-a13) im Projektstamm mit Node.js 24.22 nach `npm ci` die Befehle `npm run test:migration` und `npm run --silent migration:rehearse` ausführen. Die Probe nutzt ausschließlich synthetische Daten und eine temporäre SQLite-Datenbank.
+
 `npm run dev`, `npm run lint` und `npm run build` im Projektverzeichnis betreffen die Web-App. Sie verwendet `MONGODB_URI` und beim Build Roboto über Next.js. In der vorbereiteten Cloud-Umgebung stehen Hinweise zum lokalen Start und zur Schriftkonfiguration im Start-Skill.
 
 Der [Bedienprototyp](mobile-prototype/README.md) ist ein getrenntes Expo-Projekt. In `mobile-prototype/` mit `npm ci` installieren. Dort prüfen `npm test` die Logik und `npm run bundle` den Export für iOS, Android und Web. Anschließend prüft `npm run test:camera` die Testbarcodes mit Chromium und Poppler im Webexport. `npm run web` startet die Webansicht und `npm start` die Expo-Entwicklung, jeweils auf Port 4388. Ein Bundle ersetzt keinen [Gerätetest](docs/GERAETETEST.md). Keine produktiven Daten in die Demo übernehmen. Vor einer Dienstwahl [Kosten und Grenzen](docs/KOSTEN.md) prüfen.

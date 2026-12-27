@@ -4,6 +4,40 @@
 
 **Alle bisherigen Nutzerinnen und Nutzer sollen ihre eigene Sammlung in der neuen App wiederfinden.** Die Datenübernahme umfasst auch unbewertete Einträge, Notizen, selbst hochgeladene Bilder, externe Bildverweise und vorhandene Profilangaben. GitHub bleibt dauerhaft verfügbar. Ein erfolgreicher Login allein beweist noch keine Zuordnung zu einem historischen Datensatz.
 
+## Lokale Umzugsprobe A13
+
+Der [Probelauf](../migration/rehearse.mjs) verwendet ausschließlich den [erfundenen Quellstand A13-v1](../migration/fixture.mjs). Im Projektstamm mit Node.js 24.22 und den Abhängigkeiten aus `npm ci` ausführen.
+
+```sh
+npm run test:migration
+npm run --silent migration:rehearse
+```
+
+Der zweite Befehl gibt einen JSON-Bericht aus. Unter `accounts` stehen die Zuordnungen von Quell- zu Zielkonto. Unter `entries` bezeichnet `owner` das Zielkonto und `source` die Produkt-ID innerhalb des Quellkontos. Nur die Testkennungen und Prüfergebnisse gelangen in den Bericht. Die temporären SQLite-Dateien werden nach dem Versuch entfernt.
+
+### Ergebnis für A13-v1
+
+| Prüfung | Beobachtung |
+| --- | --- |
+| Erstimport | 3 Konten, 7 Einträge, 3 gültige Bewertungen, 4 Notizen, 1 eigenes Testbild mit Vorschau und 1 externer Bildverweis mit Lizenz |
+| Wiederholung nach Schließen und Öffnen | 0 neue Zeilen. Alle IDs, Inhalte, Kontozuordnungen und Bildbytes blieben gleich. |
+| Zugriff und Barcode | Trotz gleicher E-Mail und gleicher Anbieterkennung erhält das Google-Testkonto fünf Sterne und ein Bild, das GitHub-Testkonto zwei Sterne ohne Bild. Die Suche verwendet die [GTIN-Prüfung des Prototyps](../mobile-prototype/catalog.mjs). |
+| Wiederherstellung | Die separat geöffnete SQLite-Sicherung bestand Integritätsprüfung, Fremdschlüsselprüfung, vollständigen Inhaltsvergleich und den erneuten Zugriffstest. |
+
+**Fünf Befunde bleiben absichtlich offen.** Sie müssen in jedem erfolgreichen Lauf mit diesen Testdaten sichtbar sein.
+
+| Testobjekt | Befund | Umgang damit |
+| --- | --- | --- |
+| Konto C | `unverified-account` | Kein belegter Anbieter. Eintrag und Notiz bleiben gespeichert und gesperrt. |
+| A · p2 | `possible-leading-zero` | Der numerische Wert könnte eine führende Null verloren haben. Keine automatische Ergänzung. Die Nullwertung wird zu „Unbewertet“, die Notiz bleibt. |
+| A · p4 | `missing-file` | Der Nachweis für das eigene Bild liegt vor, die Datei fehlt. Referenz für die Nachprüfung erhalten. |
+| B · p2 | `invalid-code` | Die Prüfziffer stimmt nicht. Kein Treffer beim Scan. |
+| B · p2 | `invalid-rating` | 3,5 Sterne bleiben im Quellwert erhalten. Keine gerundete Bewertung. |
+
+Der [Import](../migration/import.mjs) vergleicht jeden Datensatz innerhalb einer Transaktion. Fehlende oder doppelte Quell-IDs und Abweichungen beim Wiederholen brechen den Lauf ab. Zwei gleichwertige Barcodes im selben Konto bleiben bis zur Klärung beide ohne aktive Zuordnung. Bei konkurrierenden Nachweisen für denselben Zugang erhalten beide Konten keinen Zugriff. Die [Tests](../migration/import.test.mjs) prüfen auch vertauschte Inhalte, beschädigte Bilddaten sowie nachträglich hinzugefügte und gelöschte Einträge.
+
+**Grenzen der Probe.** Die Anbieternachweise und die Zuordnung von Original und Vorschau sind simuliert. SQLite dient hier als isoliertes Testziel. Das Skript hat keinen Anschluss an MongoDB, Cloudinary oder einen Anmeldedienst. Es verarbeitet einen festen Abzug und prüft die Sicherung des importierten Stands. Die Erhebung des echten Bestands, die Sicherung der Quelle, Änderungen während des Umzugs und die Rückkehr nach neuen Schreibvorgängen stehen aus. Eine erfolgreiche Probe erteilt keine Freigabe zur Umstellung.
+
 ## Was aus dem Quellcode hervorgeht
 
 Grundlage ist der Stand `3d37d2b`. Einblick in den produktiven Datenbestand war kein Teil der Planung.
