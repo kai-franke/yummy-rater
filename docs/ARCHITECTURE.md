@@ -6,7 +6,7 @@
 
 Festgelegt sind React Native mit Expo, iOS und Android, die vier Zugänge und das Verhalten gemäß [Anforderungskatalog](REQUIREMENTS.md). Der [Bedienprototyp](../mobile-prototype/README.md) startet mit lokalen Beispielen und kann auf Wunsch fehlende Produktdaten abrufen. Das folgende Serverkonzept ist ein Vorschlag. Für den Prototyp wurde kein Dienst gebucht und keine Verbindung zu Nutzerdaten hergestellt.
 
-Im [Geräteversuch](GERAETETEST.md) lesen `expo-camera` auf dem Telefon und ZXing im Browser dieselben Testcodes. Beide Wege und die manuelle Eingabe nutzen die gleiche Prüfung der GTIN. Seit 0.4.0 besitzt jedes Konto eine eigene SQLite-Datei. Eine eindeutige Spalte pro normalisierter GTIN verhindert doppelte Codes innerhalb eines Kontos. Die Warteschlange zum Abgleich steht noch aus.
+Im [Geräteversuch](GERAETETEST.md) lesen `expo-camera` auf dem Telefon und ZXing im Browser dieselben Testcodes. Beide Wege und die manuelle Eingabe nutzen die gleiche Prüfung der GTIN. Seit 0.4.0 besitzt jedes Konto eine eigene SQLite-Datei. Eine eindeutige Spalte pro normalisierter GTIN verhindert doppelte Codes innerhalb eines Kontos. Ab 0.6.0 speichert dieselbe Transaktion die Aufträge zum Abgleich und prüft auch alle verknüpften Codes auf Eindeutigkeit.
 
 ## Anmeldung ab 0.4.0
 
@@ -89,6 +89,15 @@ Eine Person bewertet den Haferdrink im Flugmodus. Währenddessen ändert sie zu 
 | C · Direkte Firestore-Anbindung | `ansicht = useProdukt(code)`, `ansicht.speichern(änderung)` | Die Oberfläche reagiert direkt auf lokale und entfernte Änderungen. Überschreiben nach Eingangsreihenfolge genügt Q40 nicht. Für den Widerruf müssen alle erlaubten Kopien und privaten Felder getrennt gepflegt werden. Wiederaufgebaute Abos können weitere Lesevorgänge verursachen. |
 
 **Empfehlung für den Start.** Die Oberfläche beobachtet wie in C den lokalen Treffer über `useProdukt(code)`. Dahinter liegt A. Die Oberfläche kennt weder Supabase noch Netzstatus als Voraussetzung für einen Treffer. Der [Kostenvergleich](KOSTEN.md) schätzt für A im Beispiel knapp 1 GB monatlich vor Bildern und Protokollaufwand. Wenn gemessene Vollübertragungen das Budget gefährden, kann B hinter derselben Oberfläche folgen. Dafür genügt zuerst ein Änderungsprotokoll in PostgreSQL. Ein weiterer Server ist eine eigene Entscheidung.
+
+## Lokaler Abgleich ab 0.6.0
+
+Der [Testablauf](GERAETETEST.md#version-060-prüfen) verwendet pro Testkonto zwei getrennte Kopien der Sammlung und eine simulierte Gegenstelle. Alle drei beginnen mit dem bisherigen Regal. Sprache, Sortierung, Zustimmung zu Open Food Facts und Fotoverzeichnis bleiben pro Konto gemeinsam. Der native Anbietertest merkt Änderungen lokal vor. Er verbindet sich mit keiner Gegenstelle für den Abgleich.
+
+- [Speichern](../mobile-prototype/offline.mjs) schreibt die Einträge und `sync_state` in einer SQLite-Transaktion. Im Browser bleibt es bei einem Schreibvorgang pro Konto. Der Zustand enthält die Nummer des Testgeräts, den bestätigten Stand, die Warteschlange und gegebenenfalls den offenen Vergleich. Die Dateiverwaltung behält Fotos, solange eine der Kopien, die Gegenstelle oder ein offener Vorgang darauf verweist.
+- [Abgleichen](../mobile-prototype/sync.mjs) verarbeitet die Aufträge eines Geräts der Reihe nach. Ein Auftrag enthält die Vorgangs-ID, die Ausgangsversion und den vorherigen und neuen eigenen Eintrag. Empfangene Urteile und Abrufvormerkungen bleiben getrennt. Bei simulierter verlorener Antwort speichert die Gegenstelle den genauen Auftrag mit der Quittung. Die Wiederholung prüft den Inhalt und liefert den aktuellen Stand. Nach Bestätigung genügt für den geordneten Ablauf die letzte laufende Nummer pro Gerät.
+- [Vergleichen](../mobile-prototype/packs.mjs) behandelt Zustand und Sterne gemeinsam. Bei einem Konflikt wartet der Auftrag samt Folgeaufträgen auf die Entscheidung. Hat sich der Stand inzwischen geändert, prüft die App erneut. Eine Verknüpfung schreibt beide Änderungen gemeinsam. Empfangene Urteile bleiben beim ursprünglichen Code. Löschmarkierungen sperren ältere Bearbeitungen auch nach einer erneuten Aufnahme.
+- Die Demo läuft synchron in einer App-Instanz. Die Testgeräte teilen sich den verfügbaren Speicher. Gerade im Browser beanspruchen Fotos und Zwischenschritte mehrfach Platz. Die Simulation prüft weder konkurrierende Netzwerkzugriffe noch externe Zugriffsrechte, Medienübertragung oder Widerruf auf einem anderen Telefon.
 
 ## Ein möglicher Abgleich für den Pilotbetrieb
 

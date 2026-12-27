@@ -1,4 +1,4 @@
-import { gtin } from './catalog.mjs';
+import { gtin, validateCodes } from './catalog.mjs';
 
 // A local, single-user database for the device trial. Both settings and entries
 // must reach durable storage before we confirm a save to the person at the shelf.
@@ -7,6 +7,9 @@ export function openCollection(db, readLegacy) {
     PRAGMA synchronous = FULL;
     CREATE TABLE IF NOT EXISTS settings (
       id INTEGER PRIMARY KEY CHECK(id=1), lang TEXT NOT NULL, sort TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS sync_state (
+      id INTEGER PRIMARY KEY CHECK(id=1), payload TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS entries (
       id TEXT PRIMARY KEY NOT NULL, gtin TEXT UNIQUE, payload TEXT NOT NULL
@@ -20,14 +23,24 @@ export function openCollection(db, readLegacy) {
       if (previous) persist(previous);
       return previous;
     }
-    const rows = db.getAllSync('SELECT payload FROM entries').map((item) => JSON.parse(item.payload));
-    return { ...settings, rows };
+    const rows = db
+      .getAllSync('SELECT payload FROM entries')
+      .map((item) => JSON.parse(item.payload));
+    const [state] = db.getAllSync('SELECT payload FROM sync_state WHERE id=1');
+    return { ...settings, rows, ...(state && JSON.parse(state.payload)) };
   }
 
-  function persist({ lang, sort, rows }) {
+  function persist({ lang, sort, rows, sync, trial }) {
     db.execSync('BEGIN IMMEDIATE');
     try {
       db.runSync('INSERT OR REPLACE INTO settings (id,lang,sort) VALUES (1,?,?)', lang, sort);
+      if (sync) {
+        db.runSync(
+          'INSERT OR REPLACE INTO sync_state VALUES (1,?)',
+          JSON.stringify({ sync, trial }),
+        );
+      }
+      validateCodes(rows);
       const current = new Map(
         db.getAllSync('SELECT id,payload FROM entries').map((item) => [item.id, item.payload]),
       );

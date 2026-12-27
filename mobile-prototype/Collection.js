@@ -26,7 +26,7 @@ import {
   Verdict,
   repeatLabel,
 } from './ui';
-import { results, title } from './catalog.mjs';
+import { opinions, results, title } from './catalog.mjs';
 
 function Summary({ p, t, grid = false }) {
   if (!p.saved)
@@ -155,13 +155,13 @@ function VariantC({ items, open, t, lang, width }) {
             <Label>{t('Noch nicht gespeichert', 'Not saved yet')}</Label>
           )}
           {!!p.note && <Label>{p.note}</Label>}
-          {p.shared && (
-            <View style={s.wrap}>
-              <Label strong>{p.shared.name}</Label>
-              <Stars value={p.shared.rating} />
-              <Verdict p={p.shared} t={t} />
+          {opinions(p).map(({ code, shared }) => (
+            <View key={code} style={s.wrap}>
+              <Label strong>{shared.name}</Label>
+              <Stars value={shared.rating} />
+              <Verdict p={shared} t={t} />
             </View>
-          )}
+          ))}
           <Action onPress={() => open(p)} icon={ChevronRight}>
             {t('Produkt öffnen', 'Open product')}
           </Action>
@@ -194,7 +194,7 @@ function FilterPanel({ filters, setFilters, t, rows }) {
     [
       'contact',
       t('Bewertung von', 'Rating by'),
-      [...new Set(rows.map((p) => p.shared?.name).filter(Boolean))].map((a) => [a, a]),
+      [...new Set(rows.flatMap(opinions).map((s) => s.shared.name))].map((a) => [a, a]),
     ],
     [
       'brand',

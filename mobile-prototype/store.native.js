@@ -25,7 +25,7 @@ export const sessions = accountSessions(auth, {
         photos,
         load() {
           const state = collection.load();
-          if (state) photos.library.restore(state.rows);
+          if (state) photos.library.restore(state);
           return state;
         },
         persist: (state) => photos.library.persist(state, collection.persist),

@@ -832,3 +832,124 @@ for (const revoke of [false, true]) {
     },
   );
 }
+
+test('A6: cancel a link, choose each difference, reopen both codes offline, delete only mine', async (t) => {
+  const { page, visible, press, rows, errors } = await offlineShelf(t, 360);
+  const [a, b] = await rows();
+  async function compare() {
+    await page.locator('::-p-text(Haferdrink Barista)').click();
+    await press('Packungen verbinden');
+    await press('Erdnussmus · ' + b.code);
+    await visible('Was möchtest du behalten?');
+  }
+  await compare();
+  await press('Abbrechen');
+  await visible('9 Produkte');
+  assert.equal((await rows()).length, 9);
+  await compare();
+  await press('Verbindung bestätigen');
+  await visible('Bitte wähle');
+  for (const choice of [
+    'Bewertung · Packung 1 · 5/5',
+    'Notiz · Packung 2 · Keine Angabe',
+    'Produktname · Packung 1 · Haferdrink Barista',
+    'Marke · Packung 2 · Nuto',
+    'Produktbild · Packung 1 · Produktbild',
+  ])
+    await press(choice);
+  await press('Verbindung bestätigen');
+  await visible('8 Produkte');
+  await page.reload();
+  for (const code of [a.code, b.code]) {
+    await press('Scannen');
+    await page.type('input[aria-label="Code eingeben"]', code);
+    await press('Öffnen');
+    await visible('Haferdrink Barista');
+    await visible('Nuto');
+    await visible('Lisa');
+    await visible('Ben');
+    await visible('5/5');
+    assert.equal(await page.$eval('textarea', (e) => e.value), '');
+    if (code === a.code) await press('Zur Sammlung');
+  }
+  await press('Eintrag löschen');
+  await press('Löschen');
+  await visible('9 Produkte');
+  assert.equal((await rows()).filter((p) => p.shared && !p.saved).length, 4);
+  assert.deepEqual(errors, []);
+});
+
+test('A4, A10, A11: retry a lost reply, choose stars and discard a stale edit on two demo devices', async (t) => {
+  const { page, visible, press, rows, errors } = await offlineShelf(t, 320);
+  const open = () => page.locator('::-p-text(Barista oat milk)').click();
+  async function settings() {
+    await press('Personal settings');
+  }
+  async function change(stars) {
+    await open();
+    await press(stars + ' out of 5 stars');
+    await press('Save');
+    await visible('Saved on this device');
+    await press('Back to collection');
+  }
+  await press('Switch to English');
+  await settings();
+  await press('Pause sync');
+  await press('Back to collection');
+  await change(4);
+  await page.setOfflineMode(false);
+  await settings();
+  await press('Simulate lost reply');
+  await page.reload();
+  await visible('Pending 1');
+  await settings();
+  await press('Switch to test device 2');
+  await open();
+  await visible('4/5');
+  await press('Back to collection');
+  await settings();
+  await press('Switch to test device 1');
+  await settings();
+  await press('Resume sync');
+  await press('Back to collection');
+  await visible('My collection');
+  assert.equal((await rows()).length, 9);
+  await settings();
+  await press('Pause sync');
+  await press('Back to collection');
+  await change(3);
+  await settings();
+  await press('Switch to test device 2');
+  await change(2);
+  await settings();
+  await press('Switch to test device 1');
+  await settings();
+  await press('Resume sync');
+  await press('Back to collection');
+  await press('Compare edits');
+  await press('Rating · This device · 3/5');
+  await press('Apply choices');
+  await settings();
+  await press('Switch to test device 2');
+  await open();
+  await visible('3/5');
+  await page.setOfflineMode(true);
+  await press('Delete entry');
+  await press('Delete');
+  await page.reload();
+  await visible('Pending 1');
+  await settings();
+  await press('Switch to test device 1');
+  await change(1);
+  await settings();
+  await press('Switch to test device 2');
+  await page.setOfflineMode(false);
+  await settings();
+  await visible('Synced');
+  await press('Switch to test device 1');
+  await visible('Older edits to it were discarded');
+  await open();
+  await visible('Not in your collection');
+  await visible('Lisa');
+  assert.deepEqual(errors, []);
+});

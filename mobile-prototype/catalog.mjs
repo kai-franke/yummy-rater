@@ -74,11 +74,24 @@ export function gtin(value) {
   return digits.padStart(14, '0');
 }
 
+export const codes = (p) => (p.code ? [p.code, ...(p.aliases ?? [])] : []);
+
+export function validateCodes(rows) {
+  const seen = new Set();
+  for (const p of rows) {
+    for (const code of codes(p)) {
+      const key = gtin(code);
+      if (!key || seen.has(key)) throw Error('Invalid or duplicate barcode');
+      seen.add(key);
+    }
+  }
+}
+
 export function lookup(rows, value) {
   const key = gtin(value);
   if (!key) return null;
   return (
-    rows.find((p) => p.code && gtin(p.code) === key) ?? {
+    rows.find((p) => codes(p).some((code) => gtin(code) === key)) ?? {
       id: key,
       code: value.replace(/[ -]/g, ''),
       brand: '',
@@ -92,11 +105,12 @@ export function lookup(rows, value) {
 export const title = (p, lang) => p.name || p[lang] || p.code;
 export const initial = { rows: seed, lang: 'de', sort: 'latest' };
 
-export function withoutBarcode(rows, now = Date.now()) {
+export function withoutBarcode(rows, now = Date.now(), device = 1) {
   // A repeated timestamp must never reopen a prior entry, even with the same name.
   const ids = new Set(rows.map((row) => row.id));
-  let id = 'local-' + now;
-  for (let n = 1; ids.has(id); n++) id = 'local-' + now + '-' + n;
+  const prefix = 'local-' + device + '-' + now;
+  let id = prefix;
+  for (let n = 1; ids.has(id); n++) id = prefix + '-' + n;
   return { id, code: '', name: '', brand: '', note: '', rating: null, wish: false, again: null };
 }
 
@@ -125,24 +139,41 @@ export function saveEntry(rows, draft) {
   return [entry, ...rows.filter((p) => p.id !== draft.id)];
 }
 
-export function removeEntry(rows, id) {
-  return rows.flatMap((p) => {
-    if (p.id !== id) return [p];
-    if (!p.shared) return [];
-    // Rebuild the contact's public product fields from its fixture, dropping my edits.
-    const source = seed.find((item) => item.id === id);
-    return [
-      {
-        ...source,
-        shared: p.shared,
-        saved: false,
-        note: '',
-        rating: null,
-        again: null,
-        wish: false,
-      },
-    ];
+// Keep each permission-filtered fixture with its original pack, even after linking codes.
+export function opinions(p) {
+  return [...(p.shared ? [{ code: p.code, shared: p.shared }] : []), ...(p.linkedShares ?? [])];
+}
+
+export function withShares(own, previous) {
+  const shares = previous.flatMap(opinions);
+  const rows = own.map((p) => {
+    const keys = codes(p).map(gtin);
+    const matches = shares.filter((s) => keys.includes(gtin(s.code)));
+    const shared = matches.find((s) => gtin(s.code) === keys[0])?.shared;
+    const linkedShares = matches.filter((s) => gtin(s.code) !== keys[0]);
+    return { ...p, shared, linkedShares: linkedShares.length ? linkedShares : undefined };
   });
+  for (const { code, shared } of shares) {
+    if (lookup(rows, code).saved) continue;
+    const source = lookup(seed, code);
+    rows.push({
+      ...source,
+      shared,
+      saved: false,
+      note: '',
+      rating: null,
+      again: null,
+      wish: false,
+    });
+  }
+  return rows;
+}
+
+export function removeEntry(rows, id) {
+  return withShares(
+    rows.filter((p) => p.saved && p.id !== id),
+    rows,
+  );
 }
 
 export function results({ rows, sort, lang }, query, filters) {
@@ -150,10 +181,10 @@ export function results({ rows, sort, lang }, query, filters) {
   let selected = rows;
   if (text) {
     selected = /^[\d -]+$/.test(text)
-      ? rows.filter(
-          (p) =>
-            p.code &&
-            (gtin(text) ? gtin(p.code) === gtin(text) : p.code.includes(text.replace(/[ -]/g, ''))),
+      ? rows.filter((p) =>
+          codes(p).some((code) =>
+            gtin(text) ? gtin(code) === gtin(text) : code.includes(text.replace(/[ -]/g, '')),
+          ),
         )
       : new Fuse(rows, {
           keys: ['name', 'brand', 'de', 'en', 'note', 'description'],
@@ -165,14 +196,21 @@ export function results({ rows, sort, lang }, query, filters) {
           .map((hit) => hit.item);
   }
   const { contact, stars, again, state, brand } = filters;
-  const opinion = (p) => (contact ? p.shared : p.saved ? p : p.shared);
+  const matches = (o) =>
+    (!contact || o.name === contact) &&
+    (!stars || o.rating >= stars) &&
+    (!again || o.again === again);
+  const opinion = (p) =>
+    !contact && p.saved
+      ? p
+      : opinions(p)
+          .map((s) => s.shared)
+          .find(matches);
   return selected
     .filter(
       (p) =>
-        (!contact || p.shared?.name === contact) &&
         (!brand || p.brand === brand) &&
-        (!stars || opinion(p)?.rating >= stars) &&
-        (!again || opinion(p)?.again === again) &&
+        (contact ? !!opinion(p) : matches(opinion(p) ?? {})) &&
         (!state || (state === 'missing' ? !p.rating : p.saved && entryState(p) === state)),
     )
     .sort((a, b) =>

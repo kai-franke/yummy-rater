@@ -17,7 +17,7 @@ import {
 import ProductPhoto from './ProductPhoto';
 import { enrich, queueLookup } from './food.mjs';
 import { FoodStatus, useFoodLookup } from './FoodLookup';
-import { title, entryState, ratingFields } from './catalog.mjs';
+import { codes, opinions, title, entryState, ratingFields } from './catalog.mjs';
 
 export default function Detail({
   lookupEnabled,
@@ -28,6 +28,7 @@ export default function Detail({
   lang,
   save,
   remove,
+  link,
   width,
 }) {
   const [p, set] = useState(item);
@@ -35,6 +36,7 @@ export default function Detail({
   const nameField = useRef(null);
   const [more, expand] = useState(!!(p.code || p.brand || p.description));
   const [confirm, ask] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [saved, mark] = useState(false);
   const [error, warn] = useState(false);
   const lookup = useFoodLookup(item, lang, lookupEnabled, online, (result) => {
@@ -45,6 +47,7 @@ export default function Detail({
   });
   const change = (fields) => {
     set((current) => ({ ...current, ...fields }));
+    setDirty(true);
     mark(false);
     if (fields.name?.trim()) warn(false);
     ask(false);
@@ -61,6 +64,7 @@ export default function Detail({
     const next = queueLookup({ ...p, name: p.name?.trim(), saved: true }, lookupEnabled, !online);
     if (save(next)) {
       set(next);
+      setDirty(false);
       mark(true);
       edit(false);
       ask(false);
@@ -81,9 +85,9 @@ export default function Detail({
           <Label strong size={compact ? 19 : 23} accessibilityRole="header">
             {title(p, lang) || t('Neues Produkt', 'New product')}
           </Label>
-          {!!p.code && title(p, lang) !== p.code && (
+          {!!p.code && (p.aliases || title(p, lang) !== p.code) && (
             <Label size={13} color={c.subtle}>
-              {p.code}
+              {codes(p).join(' · ')}
             </Label>
           )}
         </View>
@@ -252,19 +256,21 @@ export default function Detail({
           </Label>
         )}
       </View>
-      {p.shared && (
-        <View style={s.section}>
+      {opinions(p).map(({ code, shared }) => (
+        <View key={code} style={s.section}>
           <Label strong size={18}>
             {t('Mit mir geteilt', 'Shared with me')}
           </Label>
           <View style={s.wrap}>
-            <Label strong>{p.shared.name}</Label>
-            <Stars value={p.shared.rating} />
-            <Verdict p={p.shared} t={t} />
+            {!!p.aliases && <Label size={14}>{code}</Label>}
+            <Label strong>{shared.name}</Label>
+            <Stars value={shared.rating} />
+            <Verdict p={shared} t={t} />
           </View>
-          {!!p.shared.note && <Label>{p.shared.note}</Label>}
+          {!!shared.note && <Label>{shared.note}</Label>}
         </View>
-      )}
+      ))}
+      {link && !dirty && <Action onPress={link}>{t('Packungen verbinden', 'Link packs')}</Action>}
       {!editing && (
         <Action icon={PencilLine} onPress={() => edit(true)}>
           {t('Produkt bearbeiten', 'Edit product')}
@@ -274,7 +280,10 @@ export default function Detail({
         (confirm ? (
           <View style={s.section}>
             <Label>
-              {t('Eigenen Eintrag auf diesem Gerät löschen?', 'Delete your entry on this device?')}
+              {t(
+                'Eigenen Eintrag löschen? Das gilt auch für verbundene Packungen und beim nächsten Abgleich.',
+                'Delete your entry? This includes linked packs and takes effect on other devices at the next sync.',
+              )}
             </Label>
             <View style={s.wrap}>
               <Action onPress={() => ask(false)}>{t('Abbrechen', 'Cancel')}</Action>

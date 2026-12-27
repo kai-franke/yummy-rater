@@ -2,6 +2,21 @@
 
 [Produkt](../PRODUCT.md) · [Prototyp einrichten](../mobile-prototype/README.md) · [Testblatt](Scantest.pdf) · [Abnahmefälle](MVP.md)
 
+## Version 0.6.0 prüfen
+
+Die zwei Testgeräte und die Gegenstelle laufen lokal in der gleichen Installation. Für jeden Versuch den Ausgangsstand auf beiden Testgeräten abgleichen. Nur synthetische Daten verwenden. Über das Zahnrad lassen sich Abgleich und Gerätewechsel steuern. „Abgleich fortsetzen“ wird beim nächsten Besuch im Regal mit Verbindung wirksam.
+
+1. **Verlorene Bestätigung (A4).** Als Mia auf Testgerät 1 den Abgleich pausieren. Eine unbekannte Packung mit Foto und Notiz im Flugmodus speichern und die App neu starten. Mit Verbindung in den Einstellungen „Bestätigung ausfallen lassen“ wählen. Nach dem Neustart muss der Vorgang noch ausstehen. Auf Testgerät 2 die Packung öffnen. Auf Gerät 1 den Abgleich fortsetzen und auf beiden Geräten dieselbe Packung erneut öffnen. Jeweils genau ein Eintrag mit Foto und Notiz muss vorhanden sein.
+2. **Packungen (A6).** Zwei eigene Packungen mit verschiedenen Urteilen und Notizen öffnen. Bei der ersten „Packungen verbinden“ wählen, die zweite antippen und abbrechen. Beide Einträge müssen unverändert sein. Wiederholen und die Sterne der ersten, die Notiz der zweiten und die übrigen Angaben einzeln wählen. Bestätigen und beide Codes auch nach dem Neustart scannen oder eintippen. Dasselbe Urteil muss erscheinen. Als Alex die unveränderte eigene Zuordnung prüfen.
+3. **Parallele Änderungen (A10).** Auf Gerät 1 den Abgleich pausieren und die Notiz ändern. Auf Gerät 2 die Sterne ändern und zum Regal zurückkehren. Auf Gerät 1 den Abgleich fortsetzen. Beide Angaben müssen erhalten sein. Mit unterschiedlichen Sternen wiederholen. Die Auswahl abbrechen und neu starten. Erst nach „Auswahl übernehmen“ müssen beide Geräte nach dem Abgleich dieselben Sterne zeigen.
+4. **Löschung (A11).** Auf Gerät 2 den Abgleich pausieren und Mias Haferdrink ändern. Auf Gerät 1 den eigenen Eintrag offline löschen und neu starten. Im Regal die Verbindung herstellen. Auf Gerät 2 fortsetzen. Die App muss auf die verworfene Änderung hinweisen. Lisas Urteil bleibt erhalten, Mias eigene Notiz verschwindet. Noch einmal starten und kontrollieren.
+
+### Prüfstand 0.6.0
+
+- 55 Logik- und Speichertests mit Node.js 24 bestanden. Die SQLite-Probe deckt unter anderem eine verlorene Antwort mit Neustart, eine geänderte Konfliktgrundlage und das Zurückrollen einer doppelten Codezuordnung ab. Auch die 9 Migrationstests und die Umzugsprobe mit synthetischen Konten bestanden.
+- 16 Chromium-Tests im lokalen HTML-Export bestanden. Bei 360 Pixel Breite auf Deutsch wurden die Verknüpfung abgebrochen, anschließend bestätigt, beide Codes offline eingegeben und die eigenen Daten gelöscht. Bei 320 Pixel Breite auf Englisch wurden eine verlorene Bestätigung, die Entscheidung über Sterne und eine Offline-Löschung mit veralteter Bearbeitung auf zwei simulierten Geräten geprüft.
+- Expo-Exporte für Android, iOS und Web erstellt. Für diese Version stehen die Installation auf echten Telefonen, der Abgleich über einen externen Dienst und die Übertragung von Fotos aus.
+
 ## Version 0.5.0 prüfen
 
 1. **Update.** Build 6 über die bestehende Testversion 0.4.0 installieren. Bei abweichender Signatur abbrechen. Die Sammlung, Fotos, Sortierung und Abrufwahl vor und nach dem Update vergleichen. Bei einem frischen Start mit Verbindung ein [Testkonto](../mobile-prototype/README.md) einrichten.

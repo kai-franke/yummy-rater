@@ -6,7 +6,7 @@ const examples = new Set([...seed.map((p) => gtin(p.code)), gtin('2000000000091'
 const fields = ['name', 'brand', 'description', 'preview'];
 const allowedImage =
   /^https:\/\/images\.openfoodfacts\.org\/images\/products\/(?:\d+\/)+front_[a-z]{2}\.\d+\.(?:100|200|400)\.jpg$/;
-const headers = { 'User-Agent': 'YummyRater/0.5.0 (https://github.com/kai-franke/yummy-rater)' };
+const headers = { 'User-Agent': 'YummyRater/0.6.0 (https://github.com/kai-franke/yummy-rater)' };
 
 function missing(p, key) {
   if (p.manual?.[key]) return false;

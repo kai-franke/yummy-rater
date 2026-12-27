@@ -5,7 +5,16 @@ import { Image } from 'expo-image';
 import { Check, CloudDownload } from 'lucide-react-native';
 import { c, common as s, Hit, Action, Label, LanguageButton, row, grow } from './ui';
 
-export default function Preferences({ setting, firstUse, t, lang, onLanguage, account, onLogout }) {
+export default function Preferences({
+  setting,
+  firstUse,
+  t,
+  lang,
+  onLanguage,
+  account,
+  onLogout,
+  devices,
+}) {
   const [confirm, ask] = useState(false);
   const [failed, fail] = useState(false);
   return (
@@ -97,6 +106,7 @@ export default function Preferences({ setting, firstUse, t, lang, onLanguage, ac
               'Changes take effect immediately. Saved images and details are kept.',
             )}
       </Label>
+      {devices}
       <View style={s.panel}>
         <Label strong>
           {(account.name ? t('Testkonto ', 'Test account ') + account.name + ' · ' : '') +

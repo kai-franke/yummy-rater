@@ -2,7 +2,18 @@
 // A draft may still be open when product suggestions are saved in the background.
 export function photoLibrary(files) {
   let saved = new Set();
-  const names = (rows) => new Set(rows.map((p) => p.ownPhoto).filter(Boolean));
+  function names(state) {
+    const { rows, sync, trial } = Array.isArray(state) ? { rows: state } : state;
+    const refs = [...rows, ...(trial?.server.rows ?? []), ...(trial?.other.rows ?? [])];
+    for (const device of [sync, trial?.other.sync]) {
+      if (!device) continue;
+      for (const command of device.queue) {
+        for (const change of command.changes) refs.push(change.from, change.to);
+      }
+      if (device.conflict) refs.push(device.conflict.left, device.conflict.right);
+    }
+    return new Set(refs.map((p) => p?.ownPhoto).filter(Boolean));
+  }
   function discard(name) {
     if (!name || saved.has(name)) return;
     try {
@@ -11,8 +22,8 @@ export function photoLibrary(files) {
       // Retry orphan cleanup on the next successful load.
     }
   }
-  function restore(rows) {
-    saved = names(rows);
+  function restore(state) {
+    saved = names(state);
     try {
       files.list().forEach(discard);
     } catch {
@@ -20,7 +31,7 @@ export function photoLibrary(files) {
     }
   }
   function persist(state, write) {
-    const next = names(state.rows);
+    const next = names(state);
     for (const name of next) {
       if (!saved.has(name) && !files.exists(name)) throw Error('Photo unavailable');
     }

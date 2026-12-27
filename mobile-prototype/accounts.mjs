@@ -1,3 +1,4 @@
+import { setupSync } from './sync.mjs';
 import { initial, seed } from './catalog.mjs';
 
 export const providers = ['google', 'apple', 'github', 'email'];
@@ -56,9 +57,11 @@ export function accountSessions(auth, device) {
       if (!data) {
         if (resume) throw Error('missing');
         data = firstCollection(account, lang);
-        store.persist(data);
       }
       if (!Array.isArray(data.rows) || !['en', 'de'].includes(data.lang)) throw Error('storage');
+      const prepared = setupSync(data, account.id, !!auth.demo);
+      if (prepared !== data) store.persist(prepared);
+      data = prepared;
       if (!resume) device.select(account.id);
       return { account, store, data };
     } catch (error) {

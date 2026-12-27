@@ -2,6 +2,16 @@
 
 [Produkt](../PRODUCT.md) · [Gestaltung](../docs/DESIGN.md) · [Architektur](../docs/ARCHITECTURE.md) · [Kosten](../docs/KOSTEN.md)
 
+## 0.6.0 · Geräteabgleich ausprobieren
+
+Im Testkonto über das Zahnrad **Abgleich pausieren** wählen, im Regal ein Produkt ändern und speichern. In den Einstellungen bei Verbindung **Bestätigung ausfallen lassen** wählen. Über **Zu Testgerät 2** lässt sich die Änderung schon sehen. Zurück auf Testgerät 1 **Abgleich fortsetzen** und das Regal öffnen. Der erneute Versand erzeugt keinen zweiten Eintrag.
+
+Für einen Konflikt auf dem ersten Gerät pausieren und auf beiden Geräten unterschiedliche Sterne vergeben. Nach dem Fortsetzen im Regal **Änderungen vergleichen** wählen. Eine Änderung der Notiz und eine Änderung der Sterne übernimmt die App automatisch. [Prüfablauf für A4, A6, A10 und A11](../docs/GERAETETEST.md#version-060-prüfen).
+
+**Packungen verbinden.** Zwei eigene Produkte mit Barcode speichern. In der Produktansicht „Packungen verbinden“ wählen und die zweite Packung antippen. Für jeden Unterschied die gewünschte Angabe wählen und bestätigen. Beide Codes führen zum selben Eintrag. Löschen entfernt den eigenen Eintrag für alle verbundenen Codes. Geteilte Urteile bleiben bei der jeweiligen Packung.
+
+Beide Testgeräte und die Gegenstelle liegen im selben Browser oder auf demselben Telefon. Das bisherige Regal dient beim Update als gemeinsamer Ausgangsstand. In der [Simulation](../docs/ARCHITECTURE.md#lokaler-abgleich-ab-060) bleiben die Daten lokal. Ein anderes Telefon erhält keine Änderungen.
+
 ## 0.5.0 · Zu Hause bewerten
 
 **Ohne Barcode.** Im Regal **+** wählen und einen Namen eingeben. Marke und Beschreibung lassen sich bei Bedarf einblenden. „Möchte ich probieren“, „Unbewertet“ oder einen bis fünf Sterne wählen und speichern. Sterne lösen die Vormerkung ab. Über „Unbewertet“ lassen sie sich wieder entfernen. Notiz, Foto und Wiederkaufantwort bleiben beim Wechsel erhalten.
@@ -67,8 +77,8 @@ npm run web
 | `npm run web` | Expo-Webserver auf Port 4388. Ohne Parameter startet das Regal mit der Scantaste unten. |
 | `npm start` | Expo-Entwicklungsserver auf Port 4388 für ein kompatibles Expo Go oder einen Development Build. Nur einen Server gleichzeitig starten. |
 | `npm run bundle` | Expo exportiert JavaScript und Assets für iOS, Android und Web. [standalone.mjs](standalone.mjs) erzeugt anschließend `dist/Yummy-Rater.html` einschließlich Schriften und Bildern. Das Verzeichnis `dist/` ist vom Versionsverlauf ausgenommen. |
-| `npm test` | 44 Tests für [Kontozugriff](test/accounts.test.mjs), Sammlung, Scanner, [Produktvorschläge](test/food.test.mjs), [SQLite](test/offline.test.mjs) und Abgleichmodell. |
-| `npm run test:camera` | Bewerten ohne Code in zwei Konten, Nachladen und Widerruf nach Offline-Speicherung, Kontowechsel mit Offline-Neustart, vier Scannerfälle, zwei Tests zur Fotoaufnahme, zwei Tests mit verspäteten Produktantworten und zwei Tests zur Speicherung der persönlichen Wahl in den [Browsertests](test/camera.mjs) mit dem letzten HTML-Export und dem gedruckten Inhalt des [Testblatts](../docs/Scantest.pdf). Vorher `npm run bundle` ausführen. |
+| `npm test` | 55 Tests für [Kontozugriff](test/accounts.test.mjs), Sammlung, Scanner, [Produktvorschläge](test/food.test.mjs), [SQLite](test/offline.test.mjs) und Abgleichmodell. |
+| `npm run test:camera` | Packungen verbinden, Gerätewechsel mit verlorener Antwort, Konflikt und Löschung, Bewerten ohne Code in zwei Konten, Nachladen und Widerruf nach Offline-Speicherung, Kontowechsel mit Offline-Neustart, vier Scannerfälle, zwei Tests zur Fotoaufnahme, zwei Tests mit verspäteten Produktantworten und zwei Tests zur Speicherung der persönlichen Wahl in den [Browsertests](test/camera.mjs) mit dem letzten HTML-Export und dem gedruckten Inhalt des [Testblatts](../docs/Scantest.pdf). Vorher `npm run bundle` ausführen. |
 
 Die Kameratests brauchen die Entwicklungsabhängigkeiten (`npm ci --include=dev`), Chromium und `pdftoppm` aus Poppler. Bei einem anderen Browserpfad als `/usr/bin/chromium` die Variable `CHROMIUM` setzen. Der Test startet einen temporären Server auf dem eigenen Rechner und ein frisches Browserprofil mit simulierter Kamera. Die Tests sperren externe Anfragen oder beantworten sie mit lokalen Testdaten. Die Tests simulieren auch Verbindungsverlust und Wiederverbindung. Eine physische Kamera ist dafür nicht nötig.
 
@@ -77,8 +87,8 @@ Für den früheren Designvergleich öffnet `?variant=A`, `?variant=B` oder `?var
 ## Was der Versuch belegt
 
 - Im Webexport wurden Suche, Filter, Sprachen, Variantenwechsel, Beispielscans, Speichern bei abgeschaltetem Netz, erneutes Laden und Löschen geprüft. Die einzelne HTML-Datei lief über einen lokalen Webserver. Der Cloud-Browser sperrte den Direktaufruf über `file:`. Der eingebaute ZXing-Decoder las alle drei Barcodes aus simulierten Kamerastreams ohne Netz. Bei verweigerter Kameranutzung funktionierte die manuelle Eingabe.
-- Die Modellfälle bilden ein einzelnes Produkt im Arbeitsspeicher ab. Sie zeigen, wie zwei Bearbeitungen, ein verlorenes Ergebnis, eine eingeschränkte oder widerrufene Freigabe und eine doppelte Vorgangs-ID behandelt werden sollen. Die Bedienoberfläche ist davon getrennt.
+- Die Modellfälle bilden ein einzelnes Produkt im Arbeitsspeicher ab. Sie zeigen, wie zwei Bearbeitungen, ein verlorenes Ergebnis, eine eingeschränkte oder widerrufene Freigabe und eine doppelte Vorgangs-ID behandelt werden sollen. Der neue [Abgleich im Testkonto](sync.mjs) wird zusätzlich mit SQLite und in der Bedienoberfläche geprüft.
 - Der [Gerätetest](../docs/GERAETETEST.md) beschreibt die APK, den aktuellen Prüfstand und die offenen Versuche mit echten Packungen auf iPhone und Android.
-- Live-Prüfung aller Anmeldewege, echte Freigaben, Geräteabgleich, Uploads, Zusammenführen, Export und Datenumzug bleiben Arbeiten für die [nächsten Schritte](../docs/ROADMAP.md). Der Prototyp hat keinen Zugriff auf die bestehende Anwendung oder deren Daten.
+- Live-Prüfung aller Anmeldewege, echte Freigaben, Abgleich getrennter Telefone, Uploads, Export und Datenumzug bleiben Arbeiten für die [nächsten Schritte](../docs/ROADMAP.md). Der Prototyp hat keinen Zugriff auf die bestehende Anwendung oder deren Daten.
 
 Die Wortmarke und das Ersatzbild stammen aus dem bestehenden Projekt. Das [Bild mit neun fiktiven Verpackungen](assets/packshots.png) wurde für diesen Versuch generiert. Die sichtbaren Ausschnitte dienen nur der Wiedererkennung. Die Beispieldaten sind kein Produktkatalog.

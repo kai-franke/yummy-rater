@@ -4,17 +4,23 @@
 
 Der Plan ordnet die Arbeit nach überprüfbaren Ergebnissen. Die Nummern A1–A13 beziehen sich auf die [Abnahmefälle](MVP.md).
 
-**Aktueller Stand.** Der [Expo-Prototyp](../mobile-prototype/README.md) öffnet nach der Einrichtung das Regal in Design B. Die lokalen Prüfungen decken den Umzug mit Testdaten, die Kontoauswahl und das Bewerten mit und ohne Barcode ab. Im [Gerätetest](GERAETETEST.md) unter Android 11 führten virtuelle Kamera, manuelle Eingabe und Kachel zum selben Produkt. Auch nach dem Beenden und Neustarten der App im Flugmodus blieben eigene und simulierte fremde Bewertungen getrennt. Auf einem iPhone und einem Android-Telefon stehen noch Versuche mit echten Packungen und ein Neustart im Flugmodus aus. Für den Pilotbetrieb ist der Umgang mit den Diagnoseereignissen von ML Kit zu klären.
+**Aktueller Stand.** Der [Expo-Prototyp](../mobile-prototype/README.md) öffnet nach der Einrichtung das Regal in Design B. Die lokalen Prüfungen decken den Umzug mit Testdaten, die Kontoauswahl, das Bewerten mit und ohne Barcode und den Abgleich zweier simulierter Geräte ab. Im [Gerätetest](GERAETETEST.md) unter Android 11 führten virtuelle Kamera, manuelle Eingabe und Kachel zum selben Produkt. Auch nach dem Beenden und Neustarten der App im Flugmodus blieben eigene und simulierte fremde Bewertungen getrennt. Auf einem iPhone und einem Android-Telefon stehen noch Versuche mit echten Packungen und ein Neustart im Flugmodus aus. Für den Pilotbetrieb ist der Umgang mit den Diagnoseereignissen von ML Kit zu klären.
 
 **Kosten früh prüfen.** Vor einem externen Pilotbetrieb die Originale zählen und messen, Mailversand prüfen und den [Kostenvergleich](KOSTEN.md) mit tatsächlichen Größen aktualisieren. Erst nach erfolgreichem lokalem Versuch Supabase Free mit synthetischen Konten erproben. Vor einer kostenpflichtigen Verteilung den Bedarf an TestFlight, Apple-Anmeldung und Google Play klären.
+
+## 0.6.0 · Schritt 5 · Geräte abgleichen
+
+**A4 und A11 lokal geprüft.** Die App sichert eigene Änderungen und offene Aufträge zusammen. In der [SQLite-Probe](../mobile-prototype/test/offline.test.mjs) ging die Bestätigung verloren. Nach dem Neustart und der Wiederholung gab es weiterhin nur einen Eintrag. Ein älterer Stand konnte eine Offline-Löschung nicht rückgängig machen.
+
+**A6 und A10 lokal geprüft.** Im [Testkontenmodus](GERAETETEST.md#version-060-prüfen) lassen sich zwei Packungen nach einer Auswahl pro Feld verbinden. Beide Codes öffnen anschließend denselben Eintrag. Parallele Änderungen von Notiz und Sternen kommen zusammen an. Bei unterschiedlichen Sternen erscheint eine Auswahl.
+
+**Nächster Versuch in Schritt 5.** Der [lokale Abgleich](ARCHITECTURE.md#lokaler-abgleich-ab-060) simuliert zwei Geräte und die Gegenstelle auf einer Installation. Vor dem Versuch mit getrennten Telefonen die erneute Autorisierung und die serverseitige Kontozuordnung im isolierten Testprojekt prüfen. Dann A4, A6, A10 und A11 mit unterbrochener Übertragung einschließlich Foto wiederholen. Die Versuche mit echten Packungen, Live-Abruf und Anmeldeanbietern bleiben offen.
 
 ## 0.5.0 · Schritt 4 · Zu Hause bewerten
 
 **A5 lokal geprüft.** Ein Brötchen lässt sich allein mit seinem Namen vormerken. Mia und Alex können es unabhängig voneinander auf „Unbewertet“ setzen und später Sterne vergeben. Nach jedem Offline-Neustart bleibt pro Konto derselbe Eintrag erhalten. Eine fehlende Bewertung erscheint ohne Nullwert.
 
 **A4 lokal geprüft.** Bei eingeschaltetem Abruf merkt sich die App beim Offline-Speichern, welchen Barcodes Angaben fehlen. Sobald das Regal wieder online ist, ergänzt sie freie Felder. Im [Browsertest](../mobile-prototype/test/camera.mjs) lieferte eine simulierte Antwort die Marke. Eigener Name, Foto und Notiz blieben erhalten. Nach Widerruf vor dem Wiederverbinden erfolgte kein Abruf.
-
-**Als Nächstes in Schritt 5** die Änderungen eines Kontos dauerhaft für den Geräteabgleich vormerken. Zuerst eine verlorene Bestätigung simulieren und denselben Vorgang erneut senden. Auf dem zweiten Gerät darf nur ein Eintrag erscheinen. Parallel bleiben die [Prüfung auf echten Telefonen](GERAETETEST.md#version-050-prüfen), der Live-Abruf und die Anbietertests aus Schritt 3 offen.
 
 ## 0.4.0 · Schritt 3 · Konto öffnen
 
@@ -66,7 +72,7 @@ Der zweite Android-Prototyp zieht die Produktanreicherung aus Schritt 5 vor. Daf
 | 2 · Umzug proben | Keine | Zweimaliger Probeimport mit Kontrollbericht, gesperrten unklaren Zuordnungen und getesteter Wiederherstellung. | [A13 lokal geprüft](MIGRATION.md#lokale-umzugsprobe-a13) |
 | 3 · Konto öffnen | Erkenntnisse aus 2 | Erstanmeldung über Google, Apple, GitHub und passwortlose E-Mail. Das richtige Konto öffnet sich nach Neustart offline. | [A1 lokal geprüft, Anbietertests offen](GERAETETEST.md#version-040-prüfen) |
 | 4 · Zu Hause bewerten | 1, 3 | Ein Produkt mit oder ohne Code anlegen, bewerten und erneut scannen. Foto und Notiz überstehen einen Neustart. | [A2–A5 lokal, Geräteprüfung offen](GERAETETEST.md#version-050-prüfen) |
-| 5 · Geräte abgleichen | 4 | Ausstehende Vorschläge beim Abgleich nachholen, Konflikte entscheiden, Packungen zusammenführen und Einträge offline löschen. | A4, A6, A10, A11 |
+| 5 · Geräte abgleichen | 4 | Ausstehende Vorschläge beim Abgleich nachholen, Konflikte entscheiden, Packungen zusammenführen und Einträge offline löschen. | [A4, A6, A10, A11 lokal simuliert](GERAETETEST.md#version-060-prüfen) |
 | 6 · Mit anderen teilen | 5 | Zwei Kontakte per Link und QR-Code einladen, verschieden berechtigen, finden und wieder entfernen. | A7–A9 |
 | 7 · Eigene Daten kontrollieren | 6 | Export lesen und Testkonto löschen. Ein getrenntes Empfängergerät holt den Entzug nach. | A12 |
 | 8 · Pilotbetrieb freigeben | 2–7 | Vollständigen Umzug samt Rückkehrprobe belegen. Auf beiden Plattformen und in beiden Sprachen alle Fälle mit dem Release-Kandidaten prüfen. | A1–A13 |

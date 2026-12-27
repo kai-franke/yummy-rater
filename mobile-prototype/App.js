@@ -21,6 +21,10 @@ import { useNetworkState } from 'expo-network';
 import { clearLookup } from './food.mjs';
 import { useFoodSetting, useShelfLookups } from './FoodLookup';
 import Detail from './Detail';
+import { Compare, LinkPacks } from './Compare';
+import { DeviceSettings, SyncNotice, useDeviceSync } from './DeviceSync';
+import { enqueue, resolve } from './sync.mjs';
+import { linkPacks } from './packs.mjs';
 import Scanner from './Scanner';
 import { PrototypeSwitcher, useVariant } from './Switcher';
 
@@ -96,7 +100,12 @@ function Demo({ session, onLogout }) {
     return () => sub.remove();
   }, [screen, variant, firstUse]);
   function commit(next) {
+    return write(() => enqueue(data, next));
+  }
+  function write(prepare) {
     try {
+      const next = prepare();
+      if (next === data) return true;
       store.persist(next);
       setData(next);
       fail(false);
@@ -115,11 +124,23 @@ function Demo({ session, onLogout }) {
   const home = screen === 'collection';
   const network = useNetworkState();
   const online = network.isConnected === true && network.isInternetReachable !== false;
-  useShelfLookups(data, home && setting.enabled && online, commit);
+  useDeviceSync(data, home && online, write);
+  const current = item && (data.rows.find((row) => row.id === item.id) ?? item);
+  const cancel = () => navigate('collection');
+  const pulling =
+    data.trial && !data.sync.paused && data.trial.server.version !== data.sync.version;
+  useShelfLookups(data, home && setting.enabled && online && !pulling, commit);
   function toggle(enabled) {
     setting.toggle(enabled);
-    if (!enabled && data.rows.some((p) => p.pendingLookup))
-      commit({ ...data, rows: data.rows.map(clearLookup) });
+    if (!enabled) {
+      const trial = data.trial;
+      const other = trial?.other;
+      commit({
+        ...data,
+        rows: data.rows.map(clearLookup),
+        trial: trial && { ...trial, other: { ...other, rows: other.rows.map(clearLookup) } },
+      });
+    }
   }
   return (
     <KeyboardAvoidingView style={grow} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -181,8 +202,49 @@ function Demo({ session, onLogout }) {
                 account,
                 onLogout,
                 lang: data.lang,
+                devices: !firstUse && data.trial && (
+                  <DeviceSettings
+                    {...{ data, online, write, t }}
+                    home={() => {
+                      search('');
+                      setFilters({});
+                      select(null);
+                      cancel();
+                    }}
+                  />
+                ),
               }}
             />
+          )}
+          {screen === 'link' && (
+            <LinkPacks
+              left={current}
+              rows={data.rows}
+              {...{ t, cancel }}
+              lang={data.lang}
+              confirm={(right, choices) => {
+                if (commit({ ...data, rows: linkPacks(data.rows, current, right, choices) }))
+                  cancel();
+              }}
+            />
+          )}
+          {screen === 'conflict' &&
+            (online ? (
+              <Compare
+                {...data.sync.conflict}
+                {...{ t, cancel }}
+                lang={data.lang}
+                confirm={(choices) => {
+                  if (write(() => resolve(data, choices))) cancel();
+                }}
+              />
+            ) : (
+              <Label>
+                {t('Zum Vergleichen wieder verbinden.', 'Reconnect to compare changes.')}
+              </Label>
+            ))}
+          {home && (
+            <SyncNotice {...{ data, t, online, write }} review={() => navigate('conflict')} />
           )}
           {home && (
             <Collection
@@ -200,7 +262,7 @@ function Demo({ session, onLogout }) {
                 onLanguage,
               }}
               onSettings={() => navigate('preferences')}
-              add={() => open(withoutBarcode(data.rows))}
+              add={() => open(withoutBarcode(data.rows, Date.now(), data.sync.device))}
             />
           )}
           {screen === 'scan' && (
@@ -210,7 +272,14 @@ function Demo({ session, onLogout }) {
             <Detail
               key={item.id}
               {...{ lookupEnabled: setting.enabled, online, t, width, lang: data.lang }}
-              item={data.rows.find((row) => row.id === item.id) ?? item}
+              item={current}
+              link={
+                current.saved &&
+                current.code &&
+                data.rows.some((p) => p.saved && p.code && p.id !== current.id)
+                  ? () => navigate('link')
+                  : null
+              }
               updateProduct={(p) =>
                 commit({ ...data, rows: data.rows.map((row) => (row.id === p.id ? p : row)) })
               }

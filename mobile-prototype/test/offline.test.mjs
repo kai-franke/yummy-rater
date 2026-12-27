@@ -12,8 +12,12 @@ import {
   withoutBarcode,
   ratingFields,
   entryState,
+  opinions,
+  results,
 } from '../catalog.mjs';
 import { openCollection } from '../offline.mjs';
+import { setupSync, enqueue, switchDevice, synchronize, resolve, deliver } from '../sync.mjs';
+import { differences, linkPacks } from '../packs.mjs';
 import { photoLibrary } from '../photoLibrary.mjs';
 
 // A2, A3, A4: exercise the same SQL as the phone, across real file closes.
@@ -247,4 +251,232 @@ test('A4: offline lookup survives a SQLite restart and a failed attempt, then co
   assert.equal(entry.note, draft.note);
   assert.equal(entry.ownPhoto, draft.ownPhoto);
   assert.equal(entry.order, rows[0].order);
+});
+
+const mia = () => setupSync(initial, 'demo-mia', true);
+const edit = (data, p) => enqueue(data, { ...data, rows: saveEntry(data.rows, p) });
+const erase = (data, id) => enqueue(data, { ...data, rows: removeEntry(data.rows, id) });
+const oat = (data) => lookup(data.rows, initial.rows[0].code);
+
+test('A4: lose a receipt, restart SQLite, read the other replica and resend exactly once', (t) => {
+  const start = localDevice(t);
+  const draft = { ...lookup([], '036000291452'), name: 'Glas', note: 'Privat', ownPhoto: 'a.jpg' };
+  const saved = edit(mia(), draft);
+  start().persist(saved);
+  const reopened = start().load();
+  const [command] = reopened.sync.queue;
+  assert.equal(command.id, saved.sync.queue[0].id);
+  assert.doesNotMatch(JSON.stringify(command), /shared|Lisa|Ben/);
+  const lost = synchronize(reopened, true);
+  start().persist(lost);
+  const other = synchronize(switchDevice(start().load()));
+  const glass = lookup(other.rows, draft.code);
+  assert.equal(glass.ownPhoto, 'a.jpg');
+  assert.equal(glass.note, 'Privat');
+  const current = synchronize(edit(other, { ...glass, rating: 4 }));
+  const server = current.trial.server;
+  assert.throws(() => deliver(server, { ...command, changes: [] }), /Reused/);
+  assert.throws(() => deliver(server, { ...command, account: 'demo-alex' }), /scope/);
+  const retried = synchronize(switchDevice(current));
+  assert.equal(retried.sync.queue.length, 0);
+  assert.equal(retried.sync.version, 2);
+  assert.equal(lookup(retried.rows, draft.code).rating, 4);
+  assert.equal(synchronize(switchDevice(retried)).rows.filter((p) => p.name === 'Glas').length, 1);
+  assert.equal(synchronize(retried), retried);
+});
+
+test('A10: disjoint edits converge, a conflict survives restart and needs a fresh choice', (t) => {
+  const start = localDevice(t);
+  const a = edit(mia(), { ...initial.rows[0], note: 'Fein' });
+  const b = switchDevice(synchronize(a));
+  const both = synchronize(edit(b, { ...oat(b), rating: 2 }));
+  assert.equal(oat(both).note, 'Fein');
+  const first = synchronize(switchDevice(both));
+  assert.equal(oat(first).rating, 2);
+  const second = switchDevice(synchronize(edit(first, { ...oat(first), rating: 3 })));
+  const waiting = synchronize(edit(second, { ...oat(second), rating: 4, again: 'no' }));
+  start().persist(waiting);
+  const after = start().load();
+  assert.deepEqual(after.sync.conflict.keys, ['rating']);
+  assert.equal(oat({ rows: after.trial.server.rows }).again, 'yes');
+  assert.throws(() => resolve(after, {}), /choice/);
+  const changed = switchDevice(after);
+  const stale = switchDevice(synchronize(edit(changed, { ...oat(changed), rating: 1 })));
+  const again = resolve(stale, { rating: 0 });
+  assert.equal(again.sync.conflict.right.rating, 1);
+  for (const choice of [0, 1]) {
+    const chosen = resolve(again, { rating: choice });
+    assert.equal(oat(chosen).again, 'no');
+    assert.equal(oat(chosen).rating, choice ? 1 : 4);
+    assert.deepEqual(oat(synchronize(switchDevice(chosen))), oat(chosen));
+  }
+});
+
+test('A11: offline deletion, lost receipt and stale edits never restore a personal record', (t) => {
+  const start = localDevice(t);
+  const old = switchDevice(mia());
+  const dirty = edit(old, { ...oat(old), note: 'Alt', rating: 4 });
+  const removed = erase(switchDevice(dirty), 0);
+  start().persist(removed);
+  const lost = synchronize(start().load(), true);
+  start().persist(lost);
+  const deleted = synchronize(start().load());
+  const caughtUp = synchronize(switchDevice(deleted));
+  assert.equal(caughtUp.sync.skipped, true);
+  assert.equal(oat(caughtUp).saved, false);
+  assert.equal(oat(caughtUp).shared.name, 'Lisa');
+  assert.equal(oat(caughtUp).note, '');
+  assert.equal(caughtUp.trial.server.version, 1);
+  const fresh = synchronize(edit(caughtUp, { ...oat(caughtUp), rating: 1 }));
+  assert.equal(oat(synchronize(switchDevice(fresh))).rating, 1);
+});
+
+test('A6: both scans, search and permissions follow the selected combination after restart', (t) => {
+  const start = localDevice(t);
+  const data = mia();
+  const [a, b] = data.rows;
+  const keys = differences(a, b);
+  assert.throws(() => linkPacks(data.rows, a, b, {}), /choice/);
+  assert.equal(lookup(data.rows, b.code), b);
+  const picks = Object.fromEntries(keys.map((k) => [k, Number(k === 'note')]));
+  const rows = linkPacks(data.rows, a, b, picks);
+  const saved = enqueue(data, { ...data, rows });
+  assert.equal(saved.sync.queue[0].changes.length, 2);
+  assert.doesNotMatch(JSON.stringify(saved.sync.queue), /shared|Lisa|Ben/);
+  start().persist(saved);
+  const restored = start().load();
+  const other = synchronize(switchDevice(synchronize(restored)));
+  for (const shelf of [restored, other]) {
+    const p = lookup(shelf.rows, '0' + b.code);
+    assert.equal(p, oat(shelf));
+    assert.equal(p.rating, a.rating);
+    assert.equal(p.note, b.note);
+    assert.deepEqual(
+      opinions(p).map((s) => s.shared.name),
+      ['Lisa', 'Ben'],
+    );
+    assert.deepEqual(results(shelf, b.code, { contact: 'Ben', stars: 5 }), [p]);
+    assert.deepEqual(results(shelf, b.code, { contact: 'Lisa', stars: 5 }), []);
+    const removed = erase(shelf, p.id);
+    assert.equal(lookup(removed.rows, b.code).shared.name, 'Ben');
+    assert.equal(oat(removed).shared.name, 'Lisa');
+  }
+  const bad = edit(restored, b);
+  assert.throws(() => start().persist(bad), /duplicate/);
+  assert.deepEqual(start().load(), restored);
+});
+
+test('A6: changes to a merge source force a new comparison before either entry changes', () => {
+  const data = mia();
+  const [a, b] = data.rows;
+  const choices = Object.fromEntries(differences(a, b).map((k) => [k, 0]));
+  const rows = linkPacks(data.rows, a, b, choices);
+  const other = switchDevice(enqueue(data, { ...data, rows }));
+  const updated = synchronize(edit(other, { ...b, note: 'Neu' }));
+  const review = synchronize(switchDevice(updated));
+  assert.equal(review.sync.conflict.merge, true);
+  assert.equal(review.sync.conflict.right.note, 'Neu');
+  assert.equal(review.trial.server.rows.length, 7);
+  const merged = resolve(review, { ...choices, note: 1 });
+  assert.equal(merged.trial.server.rows.length, 6);
+  assert.equal(oat(merged).note, 'Neu');
+});
+
+test('A11: intentional offline re-add by the deleting device survives an older device', () => {
+  const deleted = erase(mia(), 0);
+  const added = edit(deleted, { ...oat(deleted), rating: 1 });
+  const newer = synchronize(added);
+  assert.equal(oat(newer).rating, 1);
+  const stale = switchDevice(newer);
+  const retried = synchronize(edit(stale, { ...oat(stale), note: 'Alt' }));
+  assert.equal(oat(retried).rating, 1);
+  assert.equal(oat(retried).note, '');
+  assert.equal(retried.sync.skipped, true);
+});
+
+test('A4: file cleanup waits for pending changes and the other replica to release a photo', () => {
+  const files = new Set(['a.jpg', 'b.jpg']);
+  const library = photoLibrary({
+    exists: (name) => files.has(name),
+    remove: (name) => files.delete(name),
+    list: () => [...files],
+  });
+  const first = synchronize(edit(mia(), { ...initial.rows[0], ownPhoto: 'a.jpg' }));
+  const second = synchronize(switchDevice(first));
+  const pending = edit(second, { ...oat(second), ownPhoto: 'b.jpg' });
+  library.restore(pending);
+  const confirmed = synchronize(pending);
+  library.persist(confirmed, () => {});
+  assert.deepEqual([...files], ['a.jpg', 'b.jpg']);
+  library.persist(synchronize(switchDevice(confirmed)), () => {});
+  assert.deepEqual([...files], ['b.jpg']);
+});
+
+test('A10: offline entries with identical timestamps and names remain distinct across devices', () => {
+  const add = (data) =>
+    edit(data, { ...withoutBarcode(data.rows, 30, data.sync.device), name: 'Brot' });
+  const a = add(mia());
+  const b = synchronize(add(switchDevice(a)));
+  const both = synchronize(switchDevice(b));
+  assert.equal(both.rows.filter((p) => p.name === 'Brot').length, 2);
+});
+
+test('A4: an automatic field cannot replace a manual blank, in either delivery order', () => {
+  const code = '036000291452';
+  const base = synchronize(edit(mia(), { ...lookup([], code), name: 'Mein Glas' }));
+  const device = synchronize(switchDevice(base));
+  const row = lookup(device.rows, code);
+  const auto = { ...row, brand: 'Vorschlag', off: { status: 'found' } };
+  const blank = { ...row, brand: '', manual: { brand: true } };
+  for (const [a, b] of [
+    [auto, blank],
+    [blank, auto],
+  ]) {
+    const second = switchDevice(synchronize(edit(device, a)));
+    const done = synchronize(edit(second, b));
+    assert.equal(done.sync.conflict, null);
+    assert.equal(lookup(done.rows, code).brand, '');
+    assert.equal(lookup(done.rows, code).manual.brand, true);
+  }
+});
+
+test('Upgrading an existing shelf isolates the outbox, hidden fields and a revoked contact', (t) => {
+  const start = localDevice(t);
+  start().persist(initial);
+  const data = setupSync(start().load(), 'demo-mia', true);
+  const pending = edit(data, { ...oat(data), note: 'Privat' });
+  start().persist(pending);
+  const restored = start().load();
+  assert.throws(() => setupSync(restored, 'demo-alex', true), /account/);
+  assert.throws(() => setupSync(restored, 'demo-mia', false), /account/);
+  const other = switchDevice(synchronize(restored, true));
+  const revoked = other.rows.map((p) => (p.id === 0 ? { ...p, shared: null } : p));
+  const current = synchronize({ ...other, rows: revoked });
+  assert.equal(oat(current).shared, undefined);
+  assert.equal(oat(current).note, 'Privat');
+  assert.equal(oat(synchronize(switchDevice(current))).shared.note, undefined);
+  assert.doesNotMatch(JSON.stringify(current.trial.server), /Lisa|Ben|Zum Frühstück/);
+  const separate = setupSync({ ...initial, rows: [] }, 'demo-alex', true);
+  assert.deepEqual(separate.sync.queue, []);
+  assert.deepEqual(switchDevice(separate).rows, []);
+});
+
+test('Two saved pack links compose without dropping codes or reapplying a lost merge', () => {
+  const data = mia();
+  const link = (shelf, a, b) => {
+    const choices = Object.fromEntries(differences(a, b).map((field) => [field, 0]));
+    return enqueue(shelf, { ...shelf, rows: linkPacks(shelf.rows, a, b, choices) });
+  };
+  const [a, b, c] = data.rows;
+  const first = link(data, a, b);
+  const second = link(first, lookup(first.rows, c.code), oat(first));
+  const retried = synchronize(synchronize(second, true));
+  const other = synchronize(switchDevice(retried));
+  assert.equal(other.sync.version, 2);
+  assert.equal(other.rows.length, initial.rows.length - 2);
+  for (const pack of [a, b, c]) assert.equal(lookup(other.rows, pack.code).id, c.id);
+  assert.deepEqual(
+    opinions(oat(other)).map((s) => s.shared.name),
+    ['Lisa', 'Ben'],
+  );
 });
