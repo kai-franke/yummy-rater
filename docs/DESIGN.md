@@ -6,7 +6,7 @@
 
 ## Erste Nutzung und Einstellungen
 
-Beim ersten Start erklärt die App, welche Daten Open Food Facts bei einer Abfrage erhält. „Automatisch laden“ und „Ohne Abruf nutzen“ sind gleichwertige Optionen ohne Vorauswahl. Beide führen direkt ins Regal. Das Zahnrad oben im Regal öffnet die persönlichen Einstellungen und zeigt die aktuelle Wahl mit einem Häkchen. Der Scanner und die Produktansicht enthalten keine Einstellung zum Datenabruf.
+Vor dem ersten Zugriff erscheint die Anmeldung. Bei späteren Starts öffnet sich die eingerichtete Sammlung auch offline. In den persönlichen Einstellungen kann man sich nach einem Hinweis zum lokalen Speicher abmelden und das Konto wechseln. Beim ersten Öffnen pro Konto erklärt die App, welche Daten Open Food Facts bei einer Abfrage erhält. „Automatisch laden“ und „Ohne Abruf nutzen“ sind gleichwertige Optionen ohne Vorauswahl. Beide führen direkt ins Regal. Das Zahnrad oben im Regal öffnet die persönlichen Einstellungen und zeigt die aktuelle Wahl mit einem Häkchen. Der Scanner und die Produktansicht enthalten keine Einstellung zum Datenabruf.
 
 ## Aufbau des Regals
 

@@ -9,7 +9,6 @@ import {
   Action,
   Label,
   Hit,
-  Pack,
   Stars,
   Field,
   repeatLabel,
@@ -29,7 +28,6 @@ export default function Detail({
   save,
   remove,
   width,
-  temporary,
 }) {
   const [p, set] = useState(item);
   const [editing, edit] = useState(!p.name && !p.de);
@@ -65,11 +63,7 @@ export default function Detail({
   return (
     <View style={{ gap: 18 }}>
       <View style={[row, { gap: 16 }]}>
-        {temporary ? (
-          <Pack item={p} size={compact ? 90 : 116} radius={18} />
-        ) : (
-          <ProductPhoto item={p} size={compact ? 90 : 116} t={t} onChange={change} />
-        )}
+        <ProductPhoto item={p} size={compact ? 90 : 116} t={t} onChange={change} />
         <View style={[grow, { gap: 4 }]}>
           {!!p.brand && <Label color={c.subtle}>{p.brand}</Label>}
           <Label strong size={compact ? 19 : 23} accessibilityRole="header">
@@ -188,9 +182,7 @@ export default function Detail({
         </Action>
         {saved && (
           <Label size={14} strong color={c.green} accessibilityLiveRegion="polite">
-            {temporary
-              ? t('Für diese Sitzung übernommen', 'Saved for this session')
-              : t('Auf diesem Gerät gespeichert', 'Saved on this device')}
+            {t('Auf diesem Gerät gespeichert', 'Saved on this device')}
           </Label>
         )}
       </View>

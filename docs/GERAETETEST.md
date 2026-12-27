@@ -2,6 +2,21 @@
 
 [Produkt](../PRODUCT.md) · [Prototyp einrichten](../mobile-prototype/README.md) · [Testblatt](Scantest.pdf) · [Abnahmefälle](MVP.md)
 
+## Version 0.4.0 prüfen
+
+1. **Ohne Netz beginnen.** Im Flugmodus frisch starten. Die Anmeldung muss die fehlende Verbindung auf Deutsch und Englisch erklären. Ohne eingerichtetes Konto darf kein Regal erscheinen.
+2. **Mia einrichten.** Verbindung einschalten, im Demomodus Google wählen und ohne Abruf fortfahren. Bei einer Aktualisierung von 0.3.0 unter Mia die bisherige Wahl, Fotos und Einträge prüfen. Ein eigenes Produkt anlegen, App beenden und offline neu öffnen.
+3. **Zu Alex wechseln.** In den persönlichen Einstellungen die Abmeldung zuerst abbrechen. Dann bestätigen und im Flugmodus neu starten. Ohne Anmeldung bleibt das Regal geschlossen. Mit Verbindung GitHub wählen. Dieser Nutzer hat beim ersten Öffnen nur den Haferdrink mit zwei Sternen. Mias Notiz, Foto und Kontakturteile dürfen weder im Regal noch bei der Suche oder nach Eingabe von `2000000000008` erscheinen.
+4. **Noah und Kim einrichten.** Mit Apple ein leeres Regal öffnen. Abmelden. Bei E-Mail zunächst einen falschen Code und anschließend den Testcode `246810` eingeben. Nur mit dem richtigen Code darf sich das Konto öffnen. Unter beiden Konten getrennt einen Eintrag speichern und offline neu starten.
+5. **Zurück zu Mia.** Prüfen, ob eigenes Produkt, Foto, Sprache, Sortierung und Abrufwahl unverändert sind. Für [native Anbietertests](ARCHITECTURE.md#anmeldung-ab-040) den Ablauf mit getrennten Testidentitäten und dem tatsächlich erhaltenen E-Mail-Code wiederholen.
+
+### Prüfstand 0.4.0, Build 5
+
+- 38 Logik- und SQLite-Tests des mobilen Prototyps sowie 9 Tests der Umzugsprobe bestanden. Die neue Anbindung wurde mit simulierten Antworten für Google, Apple, GitHub und E-Mail geprüft. Ungültige Rücksprungadressen, falsche Codes, ungeklärte Identitäten und die automatische Verknüpfung mehrerer Anbieter führen zu keinem neuen Kontozugriff.
+- 11 Chromium-Tests im lokalen HTML-Export bestanden. Bei A1 erfolgte der Start ohne Verbindung auf Deutsch und Englisch. Mia und Alex erhielten getrennte Sammlungen und Abrufeinstellungen. Alex sah beim Offline-Neustart zwei Sterne für den Haferdrink. Auch Abbruch der Abmeldung, Neustart nach Abmeldung, leere Regale für Noah und Kim, falscher und richtiger E-Mail-Testcode sowie die Rückkehr zu Mia wurden geprüft.
+- Expo-Exporte für Android, iOS und Web. Paket `app.yummyrater.prototype`, Versionscode 5, ARM64 und x86‑64. APK mit lokaler Testsignatur v2/v3, 16-KiB-Ausrichtung und SHA-256 `8e549f91d22458779ea362812a45eba5db021f08cef405ff1e9d8db4a62585bb`. Gegenüber der vorhandenen APK 0.1.0 sind Signaturzertifikat und Berechtigungen gleich.
+- Android 11 im x86‑64-Emulator, Update über die dort vorhandene Version 0.1.0 im Flugmodus. Die Erstinstallationszeit blieb gleich. Beim ersten Start erschienen die deutsche Anmeldung und der Offline-Hinweis. Nach Einschalten von WLAN und Mobilfunk meldete Android für beide Verbindungen keinen bestätigten Internetzugang. Die Anmeldung blieb gesperrt. Die Übernahme vorhandener Einträge, der Kontowechsel und der Offline-Neustart nach Einrichtung sind in diesem Build auf Android noch zu prüfen. Der direkte Updatepfad von 0.3.0, echte Anmeldungen, Mailzustellung und physische Telefone stehen aus.
+
 ## Version 0.3.0 prüfen
 
 1. **Update.** In 0.2.0 die Einstellung zum Produktabruf, Anzahl, Sprache, Sortierung, Sterne, Wiederkauf und eine Notiz festhalten. `Yummy-Rater-0.3.0.apk` über die bestehende Installation installieren. Bei einer abweichenden Signatur abbrechen. Die App weder deinstallieren noch ihre Daten löschen. Im Flugmodus starten und vergleichen. Bei vorhandener Wahl muss sich direkt das Regal öffnen.

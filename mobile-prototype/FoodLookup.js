@@ -3,11 +3,11 @@ import { AppState, Linking, View } from 'react-native';
 import { fetch } from 'expo/fetch';
 import { c, common as s, Action, Label, Hit } from './ui';
 import { foodClient, needsLookup, needsImage } from './food.mjs';
-import { lookupPreference, setLookupEnabled } from './store';
 
 const client = foodClient(fetch);
 
-export function useFoodSetting() {
+export function useFoodSetting({ lookupPreference, setLookupEnabled }) {
+  useEffect(() => () => client.disable(), []);
   const [enabled, set] = useState(() => {
     try {
       const value = lookupPreference();

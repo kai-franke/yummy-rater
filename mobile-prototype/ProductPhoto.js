@@ -2,11 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Modal, ScrollView, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, Check, RotateCcw, Trash2 } from 'lucide-react-native';
-import { c, Action, Label, Hit, Pack } from './ui';
-import { discardPhoto, keepCapture } from './photos';
+import { c, Action, Label, Hit, Pack, PhotoContext } from './ui';
 import PhotoCamera from './PhotoCamera';
 
 function PhotoDialog({ item, t, close, choose }) {
+  const { discardPhoto, keepCapture } = React.useContext(PhotoContext);
   const { width, height } = useWindowDimensions();
   const size = Math.max(120, Math.min(500, width - 40, height - 315));
   const [capture, shoot] = useState(!(item.ownPhoto || item.preview || item.photo != null));
@@ -98,6 +98,7 @@ function PhotoDialog({ item, t, close, choose }) {
 }
 
 export default function ProductPhoto({ item, size, t, onChange }) {
+  const { discardPhoto } = React.useContext(PhotoContext);
   const [open, show] = useState(false);
   useEffect(() => () => discardPhoto(item.ownPhoto), [item.ownPhoto]);
   return (

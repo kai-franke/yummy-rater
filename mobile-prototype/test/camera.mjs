@@ -109,7 +109,10 @@ for (const { index, code, product, denied } of [
           // Only the same local HTML file is available between sessions.
           await page.setOfflineMode(false);
           await page.goto(origin);
-          if (firstUse) await press('Ohne Abruf nutzen');
+          if (firstUse) {
+            await press('Mit Google anmelden');
+            await press('Ohne Abruf nutzen');
+          }
           await visible('Meine Sammlung');
           await page.setOfflineMode(true);
         }
@@ -236,6 +239,7 @@ test('Opt-in lookup during manual edits, quick save and offline restart', async 
       await visible('Deine Bewertung');
     };
     await page.goto(origin);
+    await press('Mit Google anmelden');
     await visible('Produktdaten automatisch laden?');
     assert.deepEqual(requests, []);
     await press('Automatisch laden');
@@ -321,6 +325,7 @@ test('Offline English entry can be enriched later without saving the next edit',
       await visible('Your rating');
     };
     await page.goto(origin);
+    await press('Mit Google anmelden');
     await press('Switch to English');
     await press('Download automatically');
     await open();
@@ -383,6 +388,7 @@ test('First-use choice and later changes persist without switches in the scanner
       assert.equal(await page.$('input[type="checkbox"]'), null);
     };
     await page.goto(origin);
+    await press('Mit Google anmelden');
     await visible('Produktdaten automatisch laden?');
     await page.setOfflineMode(true);
     await press('Ohne Abruf nutzen');
@@ -426,13 +432,15 @@ test('Existing explicit preferences skip first use, including a previous opt-out
       ['yes', 'Automatisch laden'],
       ['no', 'Ohne Abruf nutzen'],
     ]) {
-      const page = await browser.newPage();
+      const context = await browser.createBrowserContext();
+      const page = await context.newPage();
       page.setDefaultTimeout(15000);
       await page.evaluateOnNewDocument(
         (choice) => localStorage.setItem('yummy-off-enabled', choice),
         value,
       );
       await page.goto(origin);
+      await page.locator('::-p-aria([name="Mit Google anmelden"][role="button"])').click();
       await page.locator('::-p-aria([name="Persönliche Einstellungen"][role="button"])').click();
       await page.waitForFunction(
         (label) =>
@@ -443,7 +451,7 @@ test('Existing explicit preferences skip first use, including a previous opt-out
         {},
         expected,
       );
-      await page.close();
+      await context.close();
     }
   } finally {
     await browser.close();
@@ -488,7 +496,10 @@ for (const denied of [false, true]) {
         async function open(first = false) {
           await page.setOfflineMode(false);
           await page.goto(origin);
-          if (first) await press('Ohne Abruf nutzen');
+          if (first) {
+            await press('Mit Google anmelden');
+            await press('Ohne Abruf nutzen');
+          }
           await page.setOfflineMode(true);
           await press('Scannen');
           await page.type('input[aria-label="Code eingeben"]', code);
@@ -572,3 +583,93 @@ for (const denied of [false, true]) {
     },
   );
 }
+
+test('A1: sign in, switch, resume offline and sign out across all four test identities', async (t) => {
+  const browser = await puppeteer.launch({
+    executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+    headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(12000);
+  await page.setViewport({ width: 360, height: 800 });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const visible = (text) =>
+    page.waitForFunction((value) => document.body.innerText.includes(value), {}, text);
+  const press = (label) => page.locator('::-p-aria([name="' + label + '"][role="button"])').click();
+  async function signOut() {
+    await press('Persönliche Einstellungen');
+    await press('Konto wechseln oder abmelden');
+    await press('Jetzt abmelden');
+    await visible('Dein Regal wartet');
+  }
+  // Serve the same bytes via interception even when Chromium reports no network.
+  await page.setRequestInterception(true);
+  page.on('request', (req) => {
+    if (req.url() === origin + '/') return req.respond({ contentType: 'text/html', body: html });
+    if (/^https?:/.test(req.url())) errors.push(req.url());
+    return req.abort();
+  });
+  await page.setOfflineMode(true);
+  await page.goto(origin);
+  await visible('Du bist offline');
+  await press('Switch to English');
+  await visible('You’re offline');
+  await page.setOfflineMode(false);
+  await press('Sign in with Google');
+  await press('Zu Deutsch wechseln');
+  await press('Ohne Abruf nutzen');
+  await press('Scannen');
+  await page.type('input', '2000000000091');
+  await press('Öffnen');
+  await page.type('input[aria-label="Produktname"]', 'Nur bei Mia');
+  await press('Speichern');
+  await visible('Auf diesem Gerät gespeichert');
+  await press('Zur Sammlung');
+  await press('Persönliche Einstellungen');
+  await press('Konto wechseln oder abmelden');
+  await press('Abbrechen');
+  await press('Zur Sammlung');
+  await visible('Nur bei Mia');
+  await signOut();
+  await press('Mit GitHub anmelden');
+  await press('Automatisch laden');
+  await visible('1 Produkt');
+  await page.setOfflineMode(true);
+  await page.reload();
+  await visible('Haferdrink Barista');
+  assert.doesNotMatch(await page.evaluate(() => document.body.innerText), /Nur bei Mia|Lisa|Ben/);
+  await press('Scannen');
+  await page.type('input', '2000000000008');
+  await press('Öffnen');
+  await visible('2/5');
+  await press('Zur Sammlung');
+  await signOut();
+  await page.reload();
+  await visible('Du bist offline');
+  await page.setOfflineMode(false);
+  await press('Mit Apple anmelden');
+  await press('Ohne Abruf nutzen');
+  await visible('Dein Regal ist noch leer');
+  await signOut();
+  await press('Mit E-Mail anmelden');
+  await page.type('input', '000000');
+  await press('Anmelden');
+  await visible('Code falsch');
+  await press('Zurück');
+  await press('Mit E-Mail anmelden');
+  await page.type('input', '246810');
+  await press('Anmelden');
+  await press('Ohne Abruf nutzen');
+  await visible('Dein Regal ist noch leer');
+  await signOut();
+  await press('Mit Google anmelden');
+  await visible('Nur bei Mia');
+  await press('Persönliche Einstellungen');
+  assert.equal(
+    await page.$eval('[aria-label="Ohne Abruf nutzen"]', (e) => e.getAttribute('aria-pressed')),
+    'true',
+  );
+  assert.deepEqual(errors, []);
+});

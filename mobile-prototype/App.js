@@ -11,9 +11,10 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 import { ArrowLeft, ScanBarcode } from 'lucide-react-native';
-import { initial, lookup, saveEntry, removeEntry } from './catalog.mjs';
-import { load, persist } from './store';
-import { c, common as s, row, grow, Action, Label, Hit } from './ui';
+import { lookup, saveEntry, removeEntry } from './catalog.mjs';
+import { sessions, watchSession } from './store';
+import SignIn from './SignIn';
+import { c, common as s, row, grow, Action, Label, Hit, PhotoContext } from './ui';
 import Collection from './Collection';
 import Preferences from './Preferences';
 import { useFoodSetting } from './FoodLookup';
@@ -21,22 +22,51 @@ import Detail from './Detail';
 import Scanner from './Scanner';
 import { PrototypeSwitcher, useVariant } from './Switcher';
 
-function restore() {
+function resume() {
   try {
-    return { data: load() ?? initial };
+    return { session: sessions.restore() };
   } catch {
-    return { data: initial, unavailable: true };
+    return { failed: true };
   }
 }
 
-function Demo() {
+function Gateway() {
   const [loaded, fontError] = useFonts({
     Medium: require('@expo-google-fonts/manrope/500Medium/Manrope_500Medium.ttf'),
     Bold: require('@expo-google-fonts/manrope/800ExtraBold/Manrope_800ExtraBold.ttf'),
   });
-  const setting = useFoodSetting();
-  const [boot] = useState(restore);
-  const [data, setData] = useState(boot.data);
+  const [{ session, failed }, set] = useState(resume);
+  const [lang, language] = useState('de');
+  useEffect(watchSession, []);
+  if (!loaded && !fontError) return <View style={s.panel} />;
+  if (!session)
+    return (
+      <SignIn
+        {...{ lang, failed }}
+        onLanguage={() => language(lang === 'de' ? 'en' : 'de')}
+        onLogin={(account) => set({ session: sessions.activate(account, lang) })}
+      />
+    );
+  return (
+    <PhotoContext.Provider value={session.store.photos}>
+      <Demo
+        key={session.account.id}
+        session={session}
+        onLogout={(currentLang) => {
+          sessions.signOut();
+          language(currentLang);
+          set({ session: null });
+        }}
+      />
+    </PhotoContext.Provider>
+  );
+}
+
+function Demo({ session, onLogout }) {
+  const { store, account } = session;
+  const setting = useFoodSetting(store);
+  useEffect(() => () => store.close?.(), [store]);
+  const [data, setData] = useState(session.data);
   const [failed, fail] = useState(false);
   const [selectedScreen, navigate] = useState('collection');
   const firstUse = setting.enabled === null;
@@ -64,12 +94,8 @@ function Demo() {
     return () => sub.remove();
   }, [screen, variant, firstUse]);
   function commit(next) {
-    if (boot.unavailable) {
-      setData(next);
-      return true;
-    }
     try {
-      persist(next);
+      store.persist(next);
       setData(next);
       fail(false);
       return true;
@@ -84,7 +110,6 @@ function Demo() {
   }
   const onLanguage = () => commit({ ...data, lang: data.lang === 'de' ? 'en' : 'de' });
   const scan = () => navigate('scan');
-  if (!loaded && !fontError) return <View style={s.panel} />;
   const home = screen === 'collection';
   return (
     <KeyboardAvoidingView style={grow} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -120,14 +145,6 @@ function Demo() {
               )}
             </View>
           )}
-          {boot.unavailable && (
-            <Label accessibilityRole="alert" color={c.red}>
-              {t(
-                'Gerätespeicher gesperrt. Änderungen gelten nur bis zum Neuladen.',
-                'Storage unavailable. Changes last only until reload.',
-              )}
-            </Label>
-          )}
           {failed && (
             <Label accessibilityRole="alert" color={c.red}>
               {t(
@@ -145,7 +162,9 @@ function Demo() {
             </Label>
           )}
           {screen === 'preferences' && (
-            <Preferences {...{ setting, firstUse, t, onLanguage, lang: data.lang }} />
+            <Preferences
+              {...{ setting, firstUse, t, onLanguage, account, onLogout, lang: data.lang }}
+            />
           )}
           {home && (
             <Collection
@@ -177,7 +196,6 @@ function Demo() {
               updateProduct={(p) =>
                 commit({ ...data, rows: data.rows.map((row) => (row.id === p.id ? p : row)) })
               }
-              temporary={boot.unavailable}
               save={(p) => commit({ ...data, rows: saveEntry(data.rows, p) })}
               remove={(id) => {
                 if (commit({ ...data, rows: removeEntry(data.rows, id) })) navigate('collection');
@@ -232,7 +250,7 @@ export default function App() {
     <SafeAreaProvider>
       <SafeAreaView style={{ flex: 1, backgroundColor: c.paper }}>
         <StatusBar barStyle="dark-content" />
-        <Demo />
+        <Gateway />
       </SafeAreaView>
     </SafeAreaProvider>
   );

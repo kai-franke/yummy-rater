@@ -19,4 +19,6 @@ Für die [Umzugsprobe A13](docs/MIGRATION.md#lokale-umzugsprobe-a13) im Projekts
 
 `npm run dev`, `npm run lint` und `npm run build` im Projektverzeichnis betreffen die Web-App. Sie verwendet `MONGODB_URI` und beim Build Roboto über Next.js. In der vorbereiteten Cloud-Umgebung stehen Hinweise zum lokalen Start und zur Schriftkonfiguration im Start-Skill.
 
+Im [Testkontenmodus](mobile-prototype/README.md) öffnet „Mit Google anmelden“ die frühere Demo unter Mia. In der HTML-Datei sind alle Anmeldungen simuliert. Für den getrennten [nativen Anbietertest](docs/ARCHITECTURE.md#anmeldung-ab-040) nur ein isoliertes Testprojekt verwenden.
+
 Der [Bedienprototyp](mobile-prototype/README.md) ist ein getrenntes Expo-Projekt. In `mobile-prototype/` mit `npm ci` installieren. Dort prüfen `npm test` die Logik und `npm run bundle` den Export für iOS, Android und Web. Anschließend prüft `npm run test:camera` die Testbarcodes mit Chromium und Poppler im Webexport. `npm run web` startet die Webansicht und `npm start` die Expo-Entwicklung, jeweils auf Port 4388. Ein Bundle ersetzt keinen [Gerätetest](docs/GERAETETEST.md). Keine produktiven Daten in die Demo übernehmen. Vor einer Dienstwahl [Kosten und Grenzen](docs/KOSTEN.md) prüfen.

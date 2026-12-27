@@ -4,15 +4,25 @@
 
 Der Plan ordnet die Arbeit nach überprüfbaren Ergebnissen. Die Nummern A1–A13 beziehen sich auf die [Abnahmefälle](MVP.md).
 
-**Aktueller Stand.** Der [Expo-Prototyp](../mobile-prototype/README.md) startet mit Design B und deckt Teile der Schritte 1 und 4 mit Beispieldaten ab. Im [Gerätetest](GERAETETEST.md) unter Android 11 führten virtuelle Kamera, manuelle Eingabe und Kachel zum selben Produkt. Auch nach dem Beenden und Neustarten der App im Flugmodus blieben eigene und simulierte fremde Bewertungen getrennt. Auf einem iPhone und einem Android-Telefon stehen noch Versuche mit echten Packungen und ein Neustart im Flugmodus aus. Für den Pilotbetrieb ist der Umgang mit den Diagnoseereignissen von ML Kit zu klären.
+**Aktueller Stand.** Der [Expo-Prototyp](../mobile-prototype/README.md) öffnet nach der Einrichtung das Regal in Design B. Die Tests decken den lokalen Teil von Schritt 3 sowie Teile der Schritte 1 und 4 mit Beispieldaten ab. Im [Gerätetest](GERAETETEST.md) unter Android 11 führten virtuelle Kamera, manuelle Eingabe und Kachel zum selben Produkt. Auch nach dem Beenden und Neustarten der App im Flugmodus blieben eigene und simulierte fremde Bewertungen getrennt. Auf einem iPhone und einem Android-Telefon stehen noch Versuche mit echten Packungen und ein Neustart im Flugmodus aus. Für den Pilotbetrieb ist der Umgang mit den Diagnoseereignissen von ML Kit zu klären.
 
 **Kosten früh prüfen.** Vor einem externen Pilotbetrieb die Originale zählen und messen, Mailversand prüfen und den [Kostenvergleich](KOSTEN.md) mit tatsächlichen Größen aktualisieren. Erst nach erfolgreichem lokalem Versuch Supabase Free mit synthetischen Konten erproben. Vor einer kostenpflichtigen Verteilung den Bedarf an TestFlight, Apple-Anmeldung und Google Play klären.
+
+## 0.4.0 · Schritt 3 · Konto öffnen
+
+**A1 lokal geprüft.** Die [Demo](../mobile-prototype/README.md) bietet Testkonten für Google, Apple, GitHub und passwortlose E-Mail. Ohne Verbindung bleibt die Erstanmeldung geschlossen. Nach erfolgreicher Einrichtung öffnet sich beim Neustart das aktive Regal auch offline. Das Zahnrad führt zum Kontowechsel mit einem Hinweis auf Änderungen, die nur auf diesem Gerät liegen.
+
+| Stand | Ergebnis | Prüfung |
+| --- | --- | --- |
+| Lokal geprüft | Getrennte Datenbanken, Fotoverzeichnisse und persönliche Einstellungen. Nach Abmeldung bleibt das Regal beim Neustart gesperrt. | [SQLite und Sitzungen](../mobile-prototype/test/accounts.test.mjs), [Browserablauf A1](../mobile-prototype/test/camera.mjs) |
+| Mit simulierten Antworten geprüft | Der [native Zugang](ARCHITECTURE.md#anmeldung-ab-040) unterstützt OAuth über den Systembrowser und E-Mail-Einmalcodes. Mehrdeutige oder unerwartete Identitäten öffnen kein Regal. | Vier Anmeldewege, abgelehnte Codes, falsche Rücksprungadresse und automatische Kontoverknüpfung |
+| Für A1 noch offen | Isoliertes Supabase-Testprojekt und Anbieter einrichten. Mit kontrollierten Konten auf iOS und Android Anmeldung, Mailzustellung, Kontowechsel und Neustart im Flugmodus prüfen. | [Gerätetest](GERAETETEST.md#version-040-prüfen) in beiden Sprachen |
+
+**Nächster Schritt.** Vor dem Pilotbetrieb die Live-Prüfung mit getrennten und gleichlautenden Adressen abschließen. Für Schritt 4 die lokale Erfassung ohne Code und die Übergänge zwischen „Möchte ich probieren“, „Unbewertet“ und Sternen unter beiden Testkonten prüfen. Der Geräteabgleich aus Schritt 5 steht aus.
 
 ## Schritt 2 · Umzugsprobe mit Testdaten
 
 **Die lokale Probe für A13 ist bestanden.** Der [Prüfbericht](MIGRATION.md#lokale-umzugsprobe-a13) belegt zwei Läufe mit drei erfundenen Konten und sieben Einträgen. Der zweite Lauf änderte keine Zuordnung. Nach dem Öffnen der Sicherung ergab derselbe Barcode je nach Testkonto fünf oder zwei Sterne. Das Konto ohne belegten Anbieter blieb gesperrt.
-
-**Nächster Entwicklungsschritt · Zugang (A1).** Für Schritt 3 zuerst den Kontowechsel mit getrenntem Gerätespeicher und den Offline-Neustart nachstellen. Dieselbe Anbieterkennung bei Google und GitHub sowie dieselbe E-Mail dürfen keine Sammlungen verbinden. Erst danach die Zuordnung mit echten Testanmeldungen prüfen. Die Geräteversuche aus Schritt 1 bleiben parallel offen.
 
 ## 0.3.0 · Eigene Produktfotos
 
@@ -48,7 +58,7 @@ Der zweite Android-Prototyp zieht die Produktanreicherung aus Schritt 5 vor. Daf
 | --- | --- | --- | --- |
 | 1 · Wiedererkennen | Keine | Ein eigener und ein nur geteilter Testeintrag lassen sich auf beiden Geräten im Flugmodus unterscheiden. Die Kamera kann verweigert werden. | A2, A9 teilweise |
 | 2 · Umzug proben | Keine | Zweimaliger Probeimport mit Kontrollbericht, gesperrten unklaren Zuordnungen und getesteter Wiederherstellung. | [A13 lokal geprüft](MIGRATION.md#lokale-umzugsprobe-a13) |
-| 3 · Konto öffnen | Erkenntnisse aus 2 | Erstanmeldung über Google, Apple, GitHub und passwortlose E-Mail. Das richtige Konto öffnet sich nach Neustart offline. | A1 |
+| 3 · Konto öffnen | Erkenntnisse aus 2 | Erstanmeldung über Google, Apple, GitHub und passwortlose E-Mail. Das richtige Konto öffnet sich nach Neustart offline. | [A1 lokal geprüft, Anbietertests offen](GERAETETEST.md#version-040-prüfen) |
 | 4 · Zu Hause bewerten | 1, 3 | Ein Produkt mit oder ohne Code anlegen, bewerten und erneut scannen. Foto und Notiz überstehen einen Neustart. | A2–A5 |
 | 5 · Geräte abgleichen | 4 | Ausstehende Vorschläge beim Abgleich nachholen, Konflikte entscheiden, Packungen zusammenführen und Einträge offline löschen. | A4, A6, A10, A11 |
 | 6 · Mit anderen teilen | 5 | Zwei Kontakte per Link und QR-Code einladen, verschieden berechtigen, finden und wieder entfernen. | A7–A9 |

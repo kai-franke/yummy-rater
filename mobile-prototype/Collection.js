@@ -345,22 +345,37 @@ export default function Collection({
         </View>
       )}
       {panel === 'filter' && <FilterPanel {...{ filters, setFilters, t, rows: data.rows }} />}
-      {matches.length === 0 && (
+      {data.rows.length === 0 ? (
         <View style={s.panel}>
-          <Label strong>{t('Kein passendes Produkt', 'No matching products')}</Label>
-          <Action
-            onPress={() => {
-              search('');
-              setFilters({});
-              setPanel('');
-            }}
-          >
-            {t('Alle anzeigen', 'Show all')}
-          </Action>
+          <Label strong>{t('Dein Regal ist noch leer', 'Your shelf is empty')}</Label>
+          <Label>
+            {t(
+              'Scanne eine Packung oder füge ein Produkt ohne Barcode hinzu.',
+              'Scan a package or add a product without a barcode.',
+            )}
+          </Label>
           <Action icon={Plus} onPress={add}>
             {t('Produkt anlegen', 'Add product')}
           </Action>
         </View>
+      ) : (
+        matches.length === 0 && (
+          <View style={s.panel}>
+            <Label strong>{t('Kein passendes Produkt', 'No matching products')}</Label>
+            <Action
+              onPress={() => {
+                search('');
+                setFilters({});
+                setPanel('');
+              }}
+            >
+              {t('Alle anzeigen', 'Show all')}
+            </Action>
+            <Action icon={Plus} onPress={add}>
+              {t('Produkt anlegen', 'Add product')}
+            </Action>
+          </View>
+        )
       )}
       {[true, false].map((own) => {
         const items = matches.filter((p) => p.saved === own);

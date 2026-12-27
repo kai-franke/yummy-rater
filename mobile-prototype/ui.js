@@ -1,8 +1,9 @@
 import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { photoUri } from './photos';
 import { Image } from 'expo-image';
 import { Star, Check, X, Minus, Languages } from 'lucide-react-native';
+
+export const PhotoContext = React.createContext(null);
 
 if (Platform.OS === 'web') require('./tokens.css');
 
@@ -143,9 +144,10 @@ export function Field({ label, style, ...props }) {
 const x = [0, 418, 836, 1254],
   y = [0, 418, 820, 1254];
 export function Pack({ item: p, size, radius = 14 }) {
+  const photos = React.useContext(PhotoContext);
   const [broken, setBroken] = React.useState(null);
   const i = p.photo;
-  const own = p.ownPhoto && photoUri(p.ownPhoto);
+  const own = p.ownPhoto && photos.photoUri(p.ownPhoto);
   const uri = own || (i == null && p.preview);
   if (uri && broken !== uri)
     return (

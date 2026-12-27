@@ -1,10 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { providerName } from './SignIn';
 import { View } from 'react-native';
 import { Image } from 'expo-image';
 import { Check, CloudDownload } from 'lucide-react-native';
-import { c, common as s, Hit, Label, LanguageButton, row, grow } from './ui';
+import { c, common as s, Hit, Action, Label, LanguageButton, row, grow } from './ui';
 
-export default function Preferences({ setting, firstUse, t, lang, onLanguage }) {
+export default function Preferences({ setting, firstUse, t, lang, onLanguage, account, onLogout }) {
+  const [confirm, ask] = useState(false);
+  const [failed, fail] = useState(false);
   return (
     <View style={{ gap: 20 }}>
       {firstUse ? (
@@ -94,6 +97,55 @@ export default function Preferences({ setting, firstUse, t, lang, onLanguage }) 
               'Changes take effect immediately. Saved images and details are kept.',
             )}
       </Label>
+      <View style={s.panel}>
+        <Label strong>
+          {(account.name ? t('Testkonto ', 'Test account ') + account.name + ' · ' : '') +
+            providerName(account.provider, t)}
+        </Label>
+        {confirm ? (
+          <>
+            <Label>
+              {t(
+                'Deine Änderungen sind nur auf diesem Gerät gespeichert. Nach der Abmeldung brauchst du zum Öffnen wieder Internet.',
+                'Changes are saved only on this device. After signing out you’ll need internet to open your collection again.',
+              )}
+            </Label>
+            {failed && (
+              <Label accessibilityRole="alert" color={c.red}>
+                {t(
+                  'Abmelden fehlgeschlagen. Bitte erneut versuchen.',
+                  'Could not sign out. Please try again.',
+                )}
+              </Label>
+            )}
+            <Action
+              destructive
+              style={{ backgroundColor: c.rose }}
+              onPress={() => {
+                try {
+                  onLogout(lang);
+                } catch {
+                  fail(true);
+                }
+              }}
+            >
+              {t('Jetzt abmelden', 'Sign out now')}
+            </Action>
+            <Action
+              onPress={() => {
+                ask(false);
+                fail(false);
+              }}
+            >
+              {t('Abbrechen', 'Cancel')}
+            </Action>
+          </>
+        ) : (
+          <Action style={{ backgroundColor: c.white }} onPress={() => ask(true)}>
+            {t('Konto wechseln oder abmelden', 'Switch account or sign out')}
+          </Action>
+        )}
+      </View>
     </View>
   );
 }

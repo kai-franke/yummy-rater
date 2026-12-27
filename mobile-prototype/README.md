@@ -2,15 +2,26 @@
 
 [Produkt](../PRODUCT.md) · [Gestaltung](../docs/DESIGN.md) · [Architektur](../docs/ARCHITECTURE.md) · [Kosten](../docs/KOSTEN.md)
 
-**Der Prototyp startet in Design B · Regal.** Er zeigt die Situation nach der Anmeldung mit neun fiktiven Packungen und simulierten Freigaben von Lisa und Ben. Bitte ausschließlich Testdaten eingeben.
+## 0.4.0 · Ein eigenes Regal pro Konto
 
-## Update auf 0.3.0
+Die Testversion startet mit einer **simulierten Anmeldung**. Sie verschickt keine E-Mails und braucht keine Zugangsdaten. Zum Anmelden muss das Gerät eine Verbindung melden. Die eingerichtete Sammlung öffnet sich anschließend auch im Flugmodus. Bitte ausschließlich Testdaten eingeben.
 
-Die signierte Test-APK `Yummy-Rater-0.3.0.apk` (Build 4) direkt über die installierte Testversion 0.2.0 installieren. **Die alte App installiert lassen und ihre Daten behalten.** Bei einem Signaturfehler abbrechen und die Herkunft der APK prüfen. Ein neu erzeugter Debug-Build ist in der Regel anders signiert.
+| Anmeldung | Testkonto | Was beim ersten Öffnen zu sehen ist |
+| --- | --- | --- |
+| Google | Mia | Das bisherige Regal mit neun Beispielprodukten oder der vorhandene Stand der früheren Demo |
+| GitHub | Alex | Nur der Haferdrink mit zwei Sternen und „Nein“ |
+| Apple | Noah | Ein leeres Regal |
+| E-Mail | Kim | Ein leeres Regal nach Eingabe des angezeigten Testcodes `246810` |
+
+**Update von 0.3.0.** Die Test-APK 0.4.0 (Build 5) direkt über der bisherigen Testversion installieren und deren Daten behalten. Bei abweichender Signatur abbrechen. Beim ersten Start nach dem Update mit Verbindung „Mit Google anmelden“ für **Mia** wählen. Nur dieses Testkonto verwendet die bisherige lokale Datenbank, die Fotodateien und die Entscheidung zu Open Food Facts. Diese Zuordnung gilt ausschließlich für die fiktive Demo.
+
+**Konto wechseln.** Im Regal das Zahnrad öffnen und unten „Konto wechseln oder abmelden“ wählen. Bis „Jetzt abmelden“ lässt sich der Vorgang abbrechen. Nach der Abmeldung bleibt die Sammlung lokal erhalten. Erneut anmelden, um sie wieder zu öffnen. Ein anderes Gerät kennt die Änderungen noch nicht. Die Testkonten sind frei auswählbar und bieten keinen Schutz vor anderen Personen am selben Gerät.
+
+Der [Ablauf für A1](../docs/GERAETETEST.md#version-040-prüfen) beschreibt die Prüfung. Für echte Testanmeldungen braucht es einen [eigens konfigurierten nativen Build](../docs/ARCHITECTURE.md#anmeldung-ab-040). Die HTML-Datei bleibt immer im Demomodus.
 
 **Eigenes Foto aufnehmen.** Im Produkt auf das Bild mit dem Kamerasymbol tippen. Bei einem vorhandenen Bild „Foto aufnehmen“ wählen. Auslösen, Vorschau prüfen und „Foto verwenden“ antippen. Erst **Speichern** übernimmt die Änderung ins Regal. Das gilt auch beim Ersetzen oder Entfernen. Das eigene Foto bleibt lokal. Nach dem Entfernen erscheint wieder das bisherige Produktbild oder der Platzhalter. Bei gesperrter Kamera lässt sich das Produkt weiterhin ohne Foto bewerten.
 
-Beim ersten Start zwischen **Automatisch laden** und **Ohne Abruf nutzen** wählen. Beides funktioniert im Flugmodus. Die App merkt sich die Entscheidung und öffnet danach direkt das Regal. Das Zahnrad oben im Regal öffnet die **Persönlichen Einstellungen**. Dort lässt sich die Wahl jederzeit ändern. Eine im vorigen Build ausdrücklich gespeicherte Wahl bleibt erhalten.
+Beim ersten Öffnen eines Kontos zwischen **Automatisch laden** und **Ohne Abruf nutzen** wählen. Beides funktioniert im Flugmodus. Die App merkt sich die Entscheidung und öffnet danach direkt das Regal. Das Zahnrad oben im Regal öffnet die **Persönlichen Einstellungen**. Dort lässt sich die Wahl jederzeit ändern. Eine im vorigen Build ausdrücklich gespeicherte Wahl bleibt erhalten.
 
 Für automatische Angaben eine echte Lebensmittelpackung scannen oder ihren Code eingeben. Nur Testdaten verwenden. Die zehn Nummern der Demo bleiben lokal.
 
@@ -22,7 +33,7 @@ Für automatische Angaben eine echte Lebensmittelpackung scannen oder ihren Code
 
 Auf Android die lokal signierte Test-APK installieren oder im Browser die erzeugte Datei `Yummy-Rater.html` öffnen. Das [Testblatt](../docs/Scantest.pdf) auf einem zweiten Bildschirm anzeigen oder ausdrucken. Die Nummern sind fiktiv. Die Kamera lässt sich durch Eingabe der Nummer oder Antippen eines Beispielscans ersetzen.
 
-1. Im Regal die Kachel **Haferdrink Barista** öffnen. Eigene Sterne und Wiederkaufantwort mit Lisas Urteil vergleichen. Über „Sammlung“ zurückkehren.
+1. Mit dem Testkonto Mia anmelden. Im Regal die Kachel **Haferdrink Barista** öffnen. Eigene Sterne und Wiederkaufantwort mit Lisas Urteil vergleichen. Über „Sammlung“ zurückkehren.
 2. **Scannen** antippen, im Browser zusätzlich **Kamera starten**. Kamerazugriff erlauben und den ersten Barcode zeigen. Der Haferdrink hat fünf eigene Sterne und „Ja“. Lisa vergibt drei Sterne und antwortet „Vielleicht“.
 3. Den zweiten Code scannen oder `2000000000077` eingeben. Den Mangosaft hat anfangs nur Lisa bewertet. Fünf Sterne, „Nein“, „Speichern“ antippen. Die App schließen, neu starten und das Produkt wieder öffnen. Beide Urteile bleiben getrennt. Das Löschen des eigenen Eintrags lässt Lisa sichtbar.
 4. Über **Unbekannter Code** eine Packung ohne Stammdaten erfassen oder über **+** einen Namen ohne Code eintragen. Im Suchfeld findet auch „haferdrnk“ den Haferdrink. Oben rechts die Sprache wechseln.
@@ -30,9 +41,9 @@ Auf Android die lokal signierte Test-APK installieren oder im Browser die erzeug
 
 Die Sammlung wird nur auf diesem Gerät gespeichert. Die Android-Testversion enthält Google ML Kit für die Barcode-Erkennung. Im Flugmodus hat das SDK Diagnoseereignisse für einen späteren Versand vorgemerkt. Welche Felder bei einer Verbindung übertragen werden, wurde nicht geprüft. Die [Testanleitung](../docs/GERAETETEST.md) beschreibt den Lauf ohne Netz.
 
-Die Webversion verwendet den Browser-Speicher unter `yummy-prototype-v1`. Browser können Kamera und Speicherung lokaler Dateien einschränken. Auf `localhost` oder über HTTPS lassen sich die Kamerarechte im Browser verwalten. Bei gesperrtem Speicher zeigt die Demo einen Hinweis.
+Die Webversion verwendet je Konto eigene Schlüssel im Browser-Speicher. Mia behält `yummy-prototype-v1`. Browser können Kamera und Speicherung lokaler Dateien einschränken. Auf `localhost` oder über HTTPS lassen sich die Kamerarechte im Browser verwalten. Bei gesperrtem Speicher bleibt die Sammlung geschlossen und die Demo zeigt einen Hinweis.
 
-Auf dem Telefon speichert [Expo SQLite](store.native.js) Produktzeilen, Sprache und Sortierung in `yummy-prototype.sqlite`. Pro [Transaktion](offline.mjs) wird die gesamte Änderung übernommen oder zurückgerollt. Ein vorhandener Stand der früheren **Demo** unter `yummy-prototype-v1` wird einmalig aus dem nativen Schlüssel-Wert-Speicher übernommen. Die Wahl für Open Food Facts liegt getrennt von den Einträgen unter `off-enabled` im nativen SQLite-Schlüssel-Wert-Speicher bzw. unter `yummy-off-enabled` im Browser.
+Auf dem Telefon speichert [Expo SQLite](store.native.js) Produktzeilen, Sprache und Sortierung in einer eigenen Datei pro Konto. Mia behält `yummy-prototype.sqlite`. Pro [Transaktion](offline.mjs) wird die gesamte Änderung übernommen oder zurückgerollt. Ein vorhandener Stand der früheren **Demo** unter `yummy-prototype-v1` wird einmalig aus dem nativen Schlüssel-Wert-Speicher übernommen. Die Wahl für Open Food Facts liegt getrennt von den Einträgen. Für Mia bleibt sie unter `off-enabled` im nativen SQLite-Schlüssel-Wert-Speicher bzw. unter `yummy-off-enabled` im Browser gespeichert.
 
 ## Aus dem Repository starten
 
@@ -50,8 +61,8 @@ npm run web
 | `npm run web` | Expo-Webserver auf Port 4388. Ohne Parameter startet das Regal mit der Scantaste unten. |
 | `npm start` | Expo-Entwicklungsserver auf Port 4388 für ein kompatibles Expo Go oder einen Development Build. Nur einen Server gleichzeitig starten. |
 | `npm run bundle` | Expo exportiert JavaScript und Assets für iOS, Android und Web. [standalone.mjs](standalone.mjs) erzeugt anschließend `dist/Yummy-Rater.html` einschließlich Schriften und Bildern. Das Verzeichnis `dist/` ist vom Versionsverlauf ausgenommen. |
-| `npm test` | 29 Tests für Sammlung, Scanner, [Produktvorschläge](test/food.test.mjs), [SQLite](test/offline.test.mjs) und Abgleichmodell. |
-| `npm run test:camera` | Vier Scannerfälle, zwei Tests zur Fotoaufnahme, zwei Tests mit verspäteten Produktantworten und zwei Tests zur Speicherung der persönlichen Wahl in den [Browsertests](test/camera.mjs) mit dem letzten HTML-Export und dem gedruckten Inhalt des [Testblatts](../docs/Scantest.pdf). Vorher `npm run bundle` ausführen. |
+| `npm test` | 38 Tests für [Kontozugriff](test/accounts.test.mjs), Sammlung, Scanner, [Produktvorschläge](test/food.test.mjs), [SQLite](test/offline.test.mjs) und Abgleichmodell. |
+| `npm run test:camera` | Kontowechsel mit Offline-Neustart, vier Scannerfälle, zwei Tests zur Fotoaufnahme, zwei Tests mit verspäteten Produktantworten und zwei Tests zur Speicherung der persönlichen Wahl in den [Browsertests](test/camera.mjs) mit dem letzten HTML-Export und dem gedruckten Inhalt des [Testblatts](../docs/Scantest.pdf). Vorher `npm run bundle` ausführen. |
 
 Die Kameratests brauchen die Entwicklungsabhängigkeiten (`npm ci --include=dev`), Chromium und `pdftoppm` aus Poppler. Bei einem anderen Browserpfad als `/usr/bin/chromium` die Variable `CHROMIUM` setzen. Der Test startet einen temporären Server auf dem eigenen Rechner und ein frisches Browserprofil mit simulierter Kamera. Die Tests sperren externe Anfragen oder beantworten sie mit lokalen Testdaten. Nach dem Laden der HTML-Datei läuft die Prüfung offline. Eine physische Kamera ist dafür nicht nötig.
 
@@ -62,6 +73,6 @@ Für den früheren Designvergleich öffnet `?variant=A`, `?variant=B` oder `?var
 - Im Webexport wurden Suche, Filter, Sprachen, Variantenwechsel, Beispielscans, Speichern bei abgeschaltetem Netz, erneutes Laden und Löschen geprüft. Die einzelne HTML-Datei lief über einen lokalen Webserver. Der Cloud-Browser sperrte den Direktaufruf über `file:`. Der eingebaute ZXing-Decoder las alle drei Barcodes aus simulierten Kamerastreams ohne Netz. Bei verweigerter Kameranutzung funktionierte die manuelle Eingabe.
 - Die Modellfälle bilden ein einzelnes Produkt im Arbeitsspeicher ab. Sie zeigen, wie zwei Bearbeitungen, ein verlorenes Ergebnis, eine eingeschränkte oder widerrufene Freigabe und eine doppelte Vorgangs-ID behandelt werden sollen. Die Bedienoberfläche ist davon getrennt.
 - Der [Gerätetest](../docs/GERAETETEST.md) beschreibt die APK, den aktuellen Prüfstand und die offenen Versuche mit echten Packungen auf iPhone und Android.
-- Konten, echte Freigaben, Geräteabgleich, Uploads, Zusammenführen, Export und Datenumzug bleiben Arbeiten für die [nächsten Schritte](../docs/ROADMAP.md). Der Prototyp hat keinen Zugriff auf die bestehende Anwendung oder deren Daten.
+- Live-Prüfung aller Anmeldewege, echte Freigaben, Geräteabgleich, Uploads, Zusammenführen, Export und Datenumzug bleiben Arbeiten für die [nächsten Schritte](../docs/ROADMAP.md). Der Prototyp hat keinen Zugriff auf die bestehende Anwendung oder deren Daten.
 
 Die Wortmarke und das Ersatzbild stammen aus dem bestehenden Projekt. Das [Bild mit neun fiktiven Verpackungen](assets/packshots.png) wurde für diesen Versuch generiert. Die sichtbaren Ausschnitte dienen nur der Wiedererkennung. Die Beispieldaten sind kein Produktkatalog.
