@@ -728,6 +728,19 @@ test('A17: two independently bound synthetic shelves can preview conflicts and c
   assert.equal(result.grantsToApply,0);
   assert.equal(result.sides[0].allGrants,1);
   assert.deepEqual((await api(1)).contacts,local[1].sync.social.contacts);
+  const {rehearseShelfCopy}=await import('../scripts/shelf-preview.mjs');
+  const decision={evidence:result.evidence,target:'left',privateCopy:true,
+    choices:{[result.overlaps[0].key]:{rating:'left',ownPhoto:'right'}}};
+  await assert.rejects(rehearseShelfCopy(...sources,{...decision,choices:{}}),/choice/);
+  await assert.rejects(rehearseShelfCopy(...sources,{...decision,evidence:'stale'}),/stale/);
+  await assert.rejects(rehearseShelfCopy(...sources,decision,AbortSignal.abort()),/abort/i);
+  const draft=await rehearseShelfCopy(...sources,decision);
+  assert.equal(draft.rows.length,3);
+  assert.deepEqual(draft.contacts,[]);
+  const merged=draft.rows.find(p=>p.name==='Kakao');
+  assert.equal(merged.rating,4);
+  assert.deepEqual(draft.photos.get(merged.ownPhoto),local[2].files.read('pack-sample.jpg'));
+  assert.deepEqual(await rehearseShelfCopy(...sources,decision),draft);
   assert.deepEqual(local.map(s=>s && JSON.stringify(s.rows)),before);
   await assert.rejects(previewShelves(sources[0],sources[0]),/two different/);
   const off={...sources[1],capture:async()=>({...await sources[1].capture(),devices:[]})};
