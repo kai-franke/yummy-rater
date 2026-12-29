@@ -22,6 +22,7 @@ Ab 0.8.0 im Projektstamm nach Installation der drei Paketverzeichnisse `npm run 
 Für die [Umzugsprobe A13](docs/MIGRATION.md#lokale-umzugsprobe-a13) im Projektstamm mit Node.js 24.22 nach `npm ci` die Befehle `npm run test:migration` und `npm run --silent migration:rehearse` ausführen. Die Probe nutzt ausschließlich synthetische Daten und eine temporäre SQLite-Datenbank.
 
 `npm run dev`, `npm run lint` und `npm run build` im Projektverzeichnis betreffen die Web-App. Sie verwendet `MONGODB_URI` und beim Build Roboto über Next.js. In der vorbereiteten Cloud-Umgebung stehen Hinweise zum lokalen Start und zur Schriftkonfiguration im Start-Skill.
+Die TypeScript-Prüfung der Web-App schließt nur die separate Deno-Laufzeit unter `supabase/functions/` aus. Die Edge Function unabhängig im Projektstamm mit `deno check --no-config supabase/functions/shared-photo/index.ts` prüfen.
 
 Im [Testkontenmodus](mobile-prototype/README.md) öffnet „Mit Google anmelden“ die frühere Demo unter Mia. In der HTML-Datei sind alle Anmeldungen simuliert. Für den getrennten [nativen Anbietertest](supabase/README.md) nur ein isoliertes Testprojekt verwenden. Ab 0.6.1 überträgt der konfigurierte native Build eigene Einträge und Fotos dorthin. Die [lokalen PostgreSQL-Tests](mobile-prototype/test/postgres.test.mjs) führen alle Migrationen mit PGlite und simulierten Supabase-Schemas ohne Zugangsdaten aus.
 
