@@ -23,7 +23,7 @@ const migrations = readdirSync(new URL('../../supabase/migrations/', import.meta
 
 // PostgreSQL executes all unmodified migrations. Only Supabase's managed schemas,
 // JWT context and storage HTTP transport are fixtures.
-async function fixture(t, providers = ['email', 'email']) {
+async function fixture(t, providers = ['email', 'email'], migrationCount = migrations.length) {
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec(`
@@ -53,7 +53,7 @@ async function fixture(t, providers = ['email', 'email']) {
     ]);
     await db.query('insert into auth.sessions values ($1,$2,null)', [uid(i + 20), uid(i)]);
   }
-  for (const migration of migrations) await db.exec(migration);
+  for (const migration of migrations.slice(0, migrationCount)) await db.exec(migration);
   const select = (i) =>
     db.exec(
       `set role authenticated; set fixture.uid='${uid(i)}'; set fixture.sid='${uid(i + 20)}';`,
@@ -528,5 +528,59 @@ test('A13: verified import to the actual sync schema, replay, scan and independe
     assert.equal(lookup(first.rows, '02000000000008').rating, rating);
     assert.equal(!!first.rows[0].ownPhoto, i === 1);
     await assert.rejects(transfer({ ...batch, device: uid(170 + i) }, f.remote(i)), /occupied/);
+  }
+});
+
+test('0.8.0 upgrade: same pending receipt, photo, lifecycle ticket and contact after identity rotation', async (t) => {
+  const f = await fixture(t, ['email', 'github'], 4);
+  const api = social(f);
+  await api(1, 'profile', { name: 'A' });
+  await api(2, 'profile', { name: 'B' });
+  await api(2, 'accept', await api(1, 'invite'));
+  await f.select(1);
+  const files = photos();
+  files.install('pack-upgrade.jpg', new Uint8Array([255, 216, 255, 217]));
+  const pending = edit(start(104), { ...lookup([], '036000291452'),
+    name: 'Altbestand', rating: 5, ownPhoto: 'pack-upgrade.jpg' });
+  const first = await exchangeOne(pending, f.remote(), files);
+  const ticket = async () => (await f.db.query(
+    "select public.yummy_account($1,'inspect',null) as a", [identity(1)])).rows[0].a.receipt;
+  const before = await ticket();
+  await f.db.exec('reset role');
+  for (const migration of migrations.slice(4)) await f.db.exec(migration);
+  // Only the provider row rotates. The verified Supabase user does not change.
+  await f.db.query('delete from auth.identities where id=$1', [identity(1)]);
+  await f.db.query("insert into auth.identities values ($1,$2,'google')", [uid(80), uid(1)]);
+  await f.select(1);
+  const restored = await exchangeOne(pending, f.remote(), files);
+  assert.equal(restored.sync.version, first.sync.version);
+  assert.equal(restored.sync.device, pending.sync.device);
+  assert.deepEqual(restored.sync.queue, []);
+  assert.equal(restored.rows[0].name, 'Altbestand');
+  assert.equal(restored.rows[0].ownPhoto, 'pack-upgrade.jpg');
+  assert.deepEqual(await f.remote().download('pack-upgrade.jpg'), files.read('pack-upgrade.jpg'));
+  assert.equal(await ticket(), before);
+  assert.equal((await api(1)).contacts.length, 1);
+  await f.select(2);
+  await assert.rejects(exchangeOne(pending, f.remote(1), files), /invalid session/);
+});
+
+
+test('0.8.0 cutover refuses two existing shelves for one Supabase user without moving either', async (t) => {
+  const f = await fixture(t, ['email', 'github'], 4);
+  for (const i of [1, 2]) {
+    await f.select(i);
+    const local = edit(start(100+i, i), { ...lookup([], '036000291452'), rating: i });
+    await exchangeOne(local, f.remote(i), photos());
+  }
+  await f.db.exec('reset role');
+  await f.db.query('update auth.identities set user_id=$1 where id=$2', [uid(1),identity(2)]);
+  const preflight = readFileSync(new URL('../../supabase/checks/shelf_owner_preflight.sql', import.meta.url), 'utf8');
+  assert.deepEqual((await f.db.query(preflight)).rows.map(r=>r.shelf), [identity(1),identity(2)]);
+  await assert.rejects(f.db.exec(migrations[4]), /ambiguous shelf ownership/);
+  await f.db.query('update auth.identities set user_id=$1 where id=$2', [uid(2),identity(2)]);
+  for (const i of [1, 2]) {
+    await f.select(i);
+    assert.equal((await exchangeOne(start(120+i, i), f.remote(i), photos())).rows[0].rating,i);
   }
 });
