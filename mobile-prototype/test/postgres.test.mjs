@@ -29,19 +29,21 @@ async function fixture(t, providers = ['email', 'email']) {
     create role authenticated;
     create schema auth;
     create schema storage;
-    create table auth.identities(id uuid primary key, user_id uuid, provider text);
-    create table auth.sessions(id uuid primary key, user_id uuid, not_after timestamptz);
+    create table auth.users(id uuid primary key);
+    create table auth.identities(id uuid primary key, user_id uuid references auth.users on delete cascade, provider text);
+    create table auth.sessions(id uuid primary key, user_id uuid references auth.users on delete cascade, not_after timestamptz);
     create function auth.uid() returns uuid language sql as
       $$select current_setting('fixture.uid')::uuid$$;
     create function auth.jwt() returns jsonb language sql as
       $$select jsonb_build_object('session_id', current_setting('fixture.sid'))$$;
     create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
-    create table storage.objects(bucket_id text,name text,owner_id text,primary key(bucket_id,name));
+    create table storage.objects(bucket_id text,name text,owner_id text,created_at timestamptz default now(),primary key(bucket_id,name));
     alter table storage.objects enable row level security;
     grant usage on schema storage to authenticated;
     grant select,insert,update,delete on storage.objects to authenticated;
   `);
   for (const i of [1, 2, 3]) {
+    await db.query('insert into auth.users values ($1)',[uid(i)]);
     await db.query('insert into auth.identities values ($1,$2,$3)', [
       identity(i),
       uid(i),
@@ -416,4 +418,40 @@ test('A7–A8: one-time invites, directional grants, field revocation and no dir
   const expired=await api(1,'invite');
   await f.db.exec("reset role; update yummy_private.invites set expires=now()-interval '1 hour'");
   await assert.rejects(api(2,'accept',expired),/invalid invite/);
+});
+
+test('A12: deletion requires a bound ticket, removes both directions and waits for private storage',async t=>{
+  const f=await fixture(t);
+  const api=social(f);
+  const {db,select,remote}=f;
+  const account=async (op,receipt=null,i=1)=>(await db.query('select public.yummy_account($1,$2,$3) as data',[identity(i),op,receipt])).rows[0].data;
+  await api(1,'profile',{name:'A'});
+  await api(2,'profile',{name:'B'});
+  await api(2,'accept',await api(1,'invite'));
+  await exchangeOne(edit(start(102,2),{...lookup([],'036000291452'),rating:2}),remote(2),photos());
+  await select(1);
+  const files=photos();
+  files.install('pack-1.jpg',new Uint8Array([255,216,255,217]));
+  await exchangeOne(edit(start(101),{...lookup([],'036000291452'),rating:3,ownPhoto:'pack-1.jpg'}),remote(),files);
+  await remote().upload('pack-old.jpg',new Uint8Array());
+  await db.exec("reset role; update storage.objects set created_at=now()-interval '3 days'");
+  await select(1);
+  const {receipt,objects}=await account('inspect');
+  assert.deepEqual(objects,[identity(1)+'/pack-old.jpg']);
+  assert.equal((await db.query('delete from storage.objects returning name')).rows.length,1);
+  await assert.rejects(account('close',uid(1)),/confirmation/);
+  await assert.rejects(account('close',receipt,2),/invalid session/);
+  assert.equal((await account('close',receipt)).objects.length,1);
+  await assert.rejects(account('finish',receipt),/storage pending/);
+  await assert.rejects(api(1,'profile',{name:'A'}),/closed/);
+  assert.deepEqual((await api(2)).contacts,[]);
+  await select(1);
+  await assert.rejects(remote().upload('pack-new.jpg',new Uint8Array()),/security/);
+  assert.equal((await db.query('delete from storage.objects returning name')).rows.length,1);
+  assert.ok((await account('finish',receipt)).erased);
+  await assert.rejects(account('inspect'),/invalid session/);
+  await db.exec('set role anon');
+  assert.ok((await db.query('select public.yummy_erased($1) as done',[receipt])).rows[0].done);
+  await select(2);
+  assert.equal((await exchangeOne(start(103,2),remote(2),photos())).rows[0].rating,2);
 });

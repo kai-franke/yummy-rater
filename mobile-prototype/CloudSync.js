@@ -1,10 +1,11 @@
+import { inspect } from './ownership.mjs';
 import { refreshSharing } from './social.mjs';
 import React, { useEffect, useRef, useState, useEffectEvent } from 'react';
 import { AppState, View } from 'react-native';
 import { Action, Label, c, common as s } from './ui';
 import { exchangeOne } from './remote.mjs';
 
-export function useCloudSync(session, data, active, write) {
+export function useCloudSync(session, data, active, write, destroy) {
   const [status, set] = useState('');
   const [attempt, retry] = useState(0);
   const { remote, store } = session;
@@ -29,7 +30,12 @@ export function useCloudSync(session, data, active, write) {
       if (!current) return;
       set('busy');
       try {
-        let next = data;
+        let next = await inspect(data, remote, () => current);
+        if (!current) return;
+        if (next !== data) {
+          if (!accept(data, next)) set('error');
+          return;
+        }
         let unavailable = false;
         // A conflict or failed upload must never delay revocation.
         try {
@@ -47,6 +53,15 @@ export function useCloudSync(session, data, active, write) {
         failures.current = 0;
         set('done');
       } catch (error) {
+        if (current && error.message === 'erased') {
+          try {
+            destroy();
+          } catch {
+            set('error');
+          }
+          return;
+        }
+        if (current && error.message === 'closing') return set('closing');
         if (current && error.message !== 'reauth' && failures.current < 3)
           timer = setTimeout(again, [3000, 15000, 60000][failures.current++]);
         if (current) set(error.message === 'reauth' ? 'reauth' : 'error');
@@ -66,18 +81,20 @@ export function CloudStatus({ cloud, data, online, t, signOut }) {
   const failed = cloud.status === 'error';
   const message = !online
     ? t('Offline', 'Offline')
-    : expired
-      ? t('Zum Abgleichen erneut anmelden.', 'Sign in again to sync.')
-      : failed
-        ? t(
-            'Abgleich fehlgeschlagen. Lokale Daten bleiben erhalten.',
-            'Sync failed. Local data is safe.',
-          )
-        : data.sync.conflict
-          ? t('Auswahl erforderlich', 'Choice needed')
-          : cloud.status === 'done' && !count
-            ? t('Synchronisiert', 'Synced')
-            : t('Abgleich läuft …', 'Syncing…');
+    : cloud.status === 'closing'
+      ? t('Löschung über Einstellungen fortsetzen.', 'Resume deletion in settings.')
+      : expired
+        ? t('Zum Abgleichen erneut anmelden.', 'Sign in again to sync.')
+        : failed
+          ? t(
+              'Abgleich fehlgeschlagen. Lokale Daten bleiben erhalten.',
+              'Sync failed. Local data is safe.',
+            )
+          : data.sync.conflict
+            ? t('Auswahl erforderlich', 'Choice needed')
+            : cloud.status === 'done' && !count
+              ? t('Synchronisiert', 'Synced')
+              : t('Abgleich läuft …', 'Syncing…');
   return (
     <View style={s.section}>
       <Label

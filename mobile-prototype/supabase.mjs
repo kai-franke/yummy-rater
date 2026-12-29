@@ -31,7 +31,7 @@ export function supabaseAuth(
     const timeout = setTimeout(() => controller.abort(), binary ? 60000 : 15000);
     try {
       const response = await request(base + path, {
-        method: body ? 'POST' : 'GET',
+        method: path === '/storage/v1/object/yummy-photos' ? 'DELETE' : body ? 'POST' : 'GET',
         headers: {
           apikey: key,
           'Content-Type': binary ? 'image/jpeg' : 'application/json',
@@ -119,8 +119,7 @@ export function supabaseAuth(
       access = { id, token, until: now() + session.expires_in * 1000 };
       return restore(id);
     } catch (error) {
-      if (!expected || ['identity', 'cancel', 'reauth'].includes(error.message))
-        void revoke(token);
+      if (!expected || ['identity', 'cancel', 'reauth'].includes(error.message)) void revoke(token);
       throw error;
     }
   }
@@ -192,10 +191,26 @@ export function supabaseAuth(
         if (reply?.identity !== identity) throw Error('identity');
         return reply;
       },
-      social: (op, args = {}) => authorized('/rest/v1/rpc/yummy_social',{ who:identity, op, args }),
+      account: (op, confirmation = null) =>
+        authorized('/rest/v1/rpc/yummy_account', { who: identity, op, confirmation }),
+      erased: (ticket) => send('/rest/v1/rpc/yummy_erased', { ticket }),
+      removeFiles(prefixes) {
+        if (
+          !prefixes.length ||
+          prefixes.some((p) => !p.startsWith(identity + '/') || !photoName.test(p.slice(37)))
+        )
+          throw Error('photo');
+        return authorized('/storage/v1/object/yummy-photos', { prefixes });
+      },
+      social: (op, args = {}) =>
+        authorized('/rest/v1/rpc/yummy_social', { who: identity, op, args }),
       sharedPhoto(owner, photo) {
         if (!uuid.test(owner) || !photoName.test(photo)) throw Error('photo');
-        return authorized('/functions/v1/shared-photo?who='+identity+'&owner='+owner+'&photo='+photo, undefined, true);
+        return authorized(
+          '/functions/v1/shared-photo?who=' + identity + '&owner=' + owner + '&photo=' + photo,
+          undefined,
+          true,
+        );
       },
       download: (name) => photo(name),
       async upload(name, bytes) {

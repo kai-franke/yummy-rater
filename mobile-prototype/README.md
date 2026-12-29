@@ -2,6 +2,10 @@
 
 [Produkt](../PRODUCT.md) · [Gestaltung](../docs/DESIGN.md) · [Architektur](../docs/ARCHITECTURE.md) · [Kosten](../docs/KOSTEN.md)
 
+## 0.8.0 · Daten kontrollieren
+
+Alle Geräte abgleichen, Zahnrad öffnen und „Export und Kontolöschung“ wählen. Das ZIP enthält den aktuellen lokalen Stand in backup.json, die Einträge in entries.csv und eigene Aufnahmen unter photos. Empfangenes und Sitzungsschlüssel fehlen absichtlich. Textfelder mit Formelpräfix oder führender Null erhalten in der CSV ein schützendes Apostroph. Die Originalwerte stehen in JSON. Unverschlüsselte Kopien sicher verwahren. Für Löschtests ausschließlich ein synthetisches Konto verwenden. [Löschablauf und Grenzen](../supabase/README.md#medien-und-kontolöschung).
+
 ## 0.8.0 · Kontakte im nativen Test
 
 Über das Zahnrad „Kontakte und Freigaben“ öffnen. Einen Anzeigenamen speichern, Link direkt teilen oder QR am zweiten Gerät in Kontakte scannen. Alternativ den Link einfügen. Neue Kontakte erhalten zunächst keine Bewertungen. Kontakt antippen, Auswahl oder alle künftigen Bewertungen wählen, Notiz und Foto einzeln einschalten, Vorschau prüfen und speichern. Vor Änderungen offene Vorgänge im Regal abschließen. Für einen sofortigen beidseitigen Entzug den Kontakt entfernen. Offline bleibt der letzte Stand bis zum Abgleich lesbar. Die HTML-Demo verwendet weiterhin feste Beispielurteile.

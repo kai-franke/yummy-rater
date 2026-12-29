@@ -15,7 +15,7 @@ const licenses = [
   ...Object.keys(dependencies).map((name) => name + '/LICENSE'),
   '@expo-google-fonts/manrope/LICENSE_FONT',
 ]
-  .map((file) => file + '\n' + readFileSync('node_modules/' + file, 'utf8'))
+  .map((file) => file + '\n' + readFileSync(file === 'qrcode-generator/LICENSE' ? 'assets/qrcode-generator-LICENSE' : 'node_modules/' + file, 'utf8'))
   .join('\n\n');
 const icon = readFileSync('assets/icon.svg').toString('base64');
 const html = read('/index.html')

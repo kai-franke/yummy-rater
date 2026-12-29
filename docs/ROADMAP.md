@@ -2,6 +2,8 @@
 
 [Produkt](../PRODUCT.md) · [Umfang](MVP.md) · [Migration](MIGRATION.md)
 
+**Schritt 7 · A12.** Über Einstellungen stehen CSV, strukturierte Sicherung und eigene JPEG-Dateien als ZIP bereit. Die lokale Probe prüft Archivinhalt, abgebrochenes Aufräumen, veraltete Sitzungen und die Trennung der Konten. Die [Löschprobe](../supabase/checks/lifecycle_smoke.sql) auf Staging mit zwei synthetischen Konten und Rollback ist bestanden. Physische Speicher- und Gerätetests bleiben offen.
+
 **Schritt 6 · App.** Die native Ansicht [Kontakte](../mobile-prototype/Contacts.js) erreicht man über das Zahnrad. A7–A9 sind in PostgreSQL und im lokalen Such- und Cachemodell geprüft. Linköffnung, QR, Fototransport und Widerruf auf getrennten Telefonen bleiben manuell zu prüfen.
 
 **Schritt 6 · Server.** Einmalige Einladungen und gerichtete Freigaben samt Feldentzug sind mit drei nachgestellten Identitäten lokal geprüft. Auf Staging lief die [SQL-Probe](../supabase/checks/contacts_smoke.sql) mit zwei synthetischen Konten und Rollback. Die Bildübertragung zwischen Telefonen ist offen.

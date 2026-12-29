@@ -49,5 +49,8 @@ export function openPhotos(folder) {
     temp.write(bytes);
     temp.moveSync(file(name), { overwrite: true });
   }
-  return { photoUri, keepCapture, discardPhoto, library, has, read, install };
+  function destroy() {
+    if(directory.exists)directory.delete();
+  }
+  return { destroy, photoUri, keepCapture, discardPhoto, library, has, read, install };
 }

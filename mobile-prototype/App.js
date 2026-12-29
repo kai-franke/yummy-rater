@@ -17,6 +17,7 @@ import { sessions, watchSession } from './store';
 import SignIn from './SignIn';
 import { c, common as s, row, grow, Action, Label, Hit, PhotoContext } from './ui';
 import Collection from './Collection';
+import Ownership from './Ownership';
 import Contacts from './Contacts';
 import { inviteToken, personalDraft, shelfRows, stripIncoming } from './social.mjs';
 import Preferences from './Preferences';
@@ -92,6 +93,7 @@ function Demo({ session, onLogout, invitation, clearInvite }) {
   useEffect(() => () => store.close?.(), [store]);
   const [data, setData] = useState(session.data);
   const [failed, fail] = useState(false);
+  const [busy, lock] = useState(false);
   const [selectedScreen, navigate] = useState('collection');
   const firstUse = setting.enabled === null;
   const screen = firstUse ? 'preferences' : selectedScreen;
@@ -121,11 +123,11 @@ function Demo({ session, onLogout, invitation, clearInvite }) {
     scroll.current?.scrollTo({ y: 0, animated: false });
     if (firstUse || screen === 'collection') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      navigate('collection');
+      if (!busy) navigate('collection');
       return true;
     });
     return () => sub.remove();
-  }, [screen, variant, firstUse]);
+  }, [screen, variant, firstUse, busy]);
   function commit(next) {
     return write(() => enqueue(data, next));
   }
@@ -152,7 +154,11 @@ function Demo({ session, onLogout, invitation, clearInvite }) {
   const network = useNetworkState();
   const online = network.isConnected === true && network.isInternetReachable !== false;
   useDeviceSync(data, home && online, write);
-  const cloud = useCloudSync(session, data, home && online, write);
+  function destroy() {
+    store.destroy();
+    onLogout(data.lang);
+  }
+  const cloud = useCloudSync(session, data, home && online, write, destroy);
   const current = item && (rows.find((row) => row.id === item.id && row.saved) ?? item);
   const own = (p) => (session.remote ? stripIncoming(p) : p);
   useEffect(() => {
@@ -188,7 +194,7 @@ function Demo({ session, onLogout, invitation, clearInvite }) {
         }}
       >
         <View style={{ maxWidth: max, width: '100%', gap: 12 }}>
-          {!home && !firstUse && (
+          {!home && !firstUse && !busy && (
             <View style={s.spread}>
               <Hit
                 label={t('Zur Sammlung', 'Back to collection')}
@@ -223,6 +229,17 @@ function Demo({ session, onLogout, invitation, clearInvite }) {
                 'Your Open Food Facts choice only applies to this session. Check device storage.',
               )}
             </Label>
+          )}
+          {screen === 'ownership' && session.remote && (
+            <Ownership
+              {...{ data, session, t, online, destroy, busy, lock }}
+              consent={setting.enabled}
+            />
+          )}
+          {screen === 'preferences' && !firstUse && session.remote && (
+            <Action onPress={() => navigate('ownership')}>
+              {t('Export und Kontolöschung', 'Export and account deletion')}
+            </Action>
           )}
           {screen === 'contacts' && session.remote && (
             <Contacts {...{ data, session, online, t, write }} initial={linkInput} />

@@ -1,4 +1,5 @@
-import { openDatabaseSync } from 'expo-sqlite';
+import { exportFile } from './export';
+import { deleteDatabaseSync, openDatabaseSync } from 'expo-sqlite';
 import Storage from 'expo-sqlite/kv-store';
 import * as SecureStore from 'expo-secure-store';
 import { randomUUID } from 'expo-crypto';
@@ -23,6 +24,13 @@ export const sessions = accountSessions(auth, {
         legacy ? () => JSON.parse(Storage.getItemSync('yummy-prototype-v1')) : undefined,
       );
       const photos = openPhotos(directory);
+      let closed = false;
+      function close() {
+        if (!closed) db.closeSync();
+        closed = true;
+      }
+      const archive = exportFile(directory.slice('photos-'.length));
+      if (!auth.demo && archive.exists) archive.delete();
       return {
         photos,
         load() {
@@ -33,7 +41,15 @@ export const sessions = accountSessions(auth, {
         persist: (state) => photos.library.persist(state, collection.persist),
         lookupPreference: () => Storage.getItemSync(choice),
         setLookupEnabled: (value) => Storage.setItemSync(choice, value ? 'yes' : 'no'),
-        close: () => db.closeSync(),
+        close,
+        destroy() {
+          if (auth.demo) throw Error('demo');
+          photos.destroy();
+          if (archive.exists) archive.delete();
+          Storage.removeItemSync(choice);
+          close();
+          deleteDatabaseSync(database);
+        },
       };
     } catch (error) {
       db.closeSync();
