@@ -12,7 +12,7 @@ Alle Geräte abgleichen, Zahnrad öffnen und „Export und Kontolöschung“ wä
 
 ## 0.6.1 · Native Anmeldung und Supabase
 
-Ohne Konfiguration bleibt der Prototyp in der lokalen Demo. Für den [nativen Test mit Supabase](../supabase/README.md) den Stand beider Migrationen im isolierten Projekt prüfen, die gewünschten Anbieter einrichten und den Build mit Projektkennung und öffentlichem Schlüssel erstellen. Nach Anmeldung werden eigene Einträge, Notizen und Fotos an dieses Testprojekt übertragen. Nur synthetische Daten verwenden. Der Browser bleibt immer im Demomodus.
+Ohne Konfiguration bleibt der Prototyp in der lokalen Demo. Für den [nativen Test mit Supabase](../supabase/README.md) den Stand aller Migrationen im isolierten Projekt prüfen, die gewünschten Anbieter einrichten und den Build mit Projektkennung und öffentlichem Schlüssel erstellen. Nach Anmeldung werden eigene Einträge, Notizen und Fotos an dieses Testprojekt übertragen. Nur synthetische Daten verwenden. Der Browser bleibt immer im Demomodus.
 
 Im Regal zeigt die App den Stand des Abgleichs. Änderungen ohne Netz bleiben in der lokalen Warteschlange. Bei abgelaufener Sitzung „Erneut anmelden“ wählen und denselben Zugang verwenden. Die [lokalen PostgreSQL-Tests](test/postgres.test.mjs) laufen ohne Projekt, Mailversand und externe Konten.
 
@@ -105,6 +105,6 @@ Für den früheren Designvergleich öffnet `?variant=A`, `?variant=B` oder `?var
 - Im Webexport wurden Suche, Filter, Sprachen, Variantenwechsel, Beispielscans, Speichern bei abgeschaltetem Netz, erneutes Laden und Löschen geprüft. Die einzelne HTML-Datei lief über einen lokalen Webserver. Der Cloud-Browser sperrte den Direktaufruf über `file:`. Der eingebaute ZXing-Decoder las alle drei Barcodes aus simulierten Kamerastreams ohne Netz. Bei verweigerter Kameranutzung funktionierte die manuelle Eingabe.
 - Die Modellfälle bilden ein einzelnes Produkt im Arbeitsspeicher ab. Sie zeigen, wie zwei Bearbeitungen, ein verlorenes Ergebnis, eine eingeschränkte oder widerrufene Freigabe und eine doppelte Vorgangs-ID behandelt werden sollen. Der neue [Abgleich im Testkonto](sync.mjs) wird zusätzlich mit SQLite und in der Bedienoberfläche geprüft.
 - Der [Gerätetest](../docs/GERAETETEST.md) beschreibt die APK, den aktuellen Prüfstand und die offenen Versuche mit echten Packungen auf iPhone und Android.
-- Live-Prüfung aller Anmeldewege, echte Freigaben, Abgleich getrennter Telefone, Uploads, Export und Datenumzug bleiben Arbeiten für die [nächsten Schritte](../docs/ROADMAP.md). Der Prototyp hat keinen Zugriff auf die bestehende Anwendung oder deren Daten.
+- Die [Pilot-Checkliste](../docs/PILOT.md) trennt lokale Tests, Staging-Proben und offene Prüfungen auf Telefonen. Der Prototyp hat keinen Zugriff auf die bestehende Anwendung oder deren Daten.
 
 Die Wortmarke und das Ersatzbild stammen aus dem bestehenden Projekt. Das [Bild mit neun fiktiven Verpackungen](assets/packshots.png) wurde für diesen Versuch generiert. Die sichtbaren Ausschnitte dienen nur der Wiedererkennung. Die Beispieldaten sind kein Produktkatalog.

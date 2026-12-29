@@ -2,11 +2,19 @@
 
 [Produkt](../PRODUCT.md) · [Kosten und vier Backends im Vergleich](KOSTEN.md) · [Datenmodell](DATA-MODEL.md) · [Umsetzung](ROADMAP.md)
 
-**Für den Pilotbetrieb mit der Familie empfehle ich SQLite auf dem Gerät und Supabase Free in einer EU-Region.** Die App liest bei jedem Scan lokal. PostgreSQL, Auth und privater Bildspeicher sind zunächst die einzigen geplanten Cloud-Bausteine neben dem E-Mail-Versand. So lässt sich ein Pilotbetrieb ohne laufende Plattformgebühr erproben. Bilder, Mailversand, Verfügbarkeit und Altzugänge können diese Wahl ändern.
+**Für den Pilotbetrieb mit der Familie empfehle ich SQLite auf dem Gerät und Supabase Free in einer EU-Region.** Die App liest bei jedem Scan lokal. Staging verwendet PostgreSQL, Auth, privaten Bildspeicher und eine Edge Function für freigegebene Bilder. Der E-Mail-Versand für weitere Empfänger ist offen. So lässt sich ein Pilotbetrieb ohne laufende Plattformgebühr erproben. Bilder, Mailversand, Verfügbarkeit und Altzugänge können diese Wahl ändern.
 
-Festgelegt sind React Native mit Expo, iOS und Android, die vier Zugänge und das Verhalten gemäß [Anforderungskatalog](REQUIREMENTS.md). Der [Bedienprototyp](../mobile-prototype/README.md) startet mit lokalen Beispielen und kann auf Wunsch fehlende Produktdaten abrufen. Das folgende Serverkonzept ist ein Vorschlag. Das isolierte Supabase-Projekt für den nativen Versuch ist von den Bestandskonten getrennt.
+Festgelegt sind React Native mit Expo, iOS und Android, die vier Zugänge und das Verhalten gemäß [Anforderungskatalog](REQUIREMENTS.md). Der [Bedienprototyp](../mobile-prototype/README.md) startet im Demomodus mit lokalen Beispielen und kann auf Wunsch fehlende Produktdaten abrufen. Im konfigurierten nativen Build beginnt jedes neue Konto mit einem leeren Regal. Das isolierte Supabase-Projekt für den nativen Versuch ist von den Bestandskonten getrennt.
 
 Im [Geräteversuch](GERAETETEST.md) lesen `expo-camera` auf dem Telefon und ZXing im Browser dieselben Testcodes. Beide Wege und die manuelle Eingabe nutzen die gleiche Prüfung der GTIN. Seit 0.4.0 besitzt jedes Konto eine eigene SQLite-Datei. Eine eindeutige Spalte pro normalisierter GTIN verhindert doppelte Codes innerhalb eines Kontos. Ab 0.6.0 speichert dieselbe Transaktion die Aufträge zum Abgleich und prüft auch alle verknüpften Codes auf Eindeutigkeit.
+
+## 0.8.0 · Abgleich und Rechte
+
+Vor dem eigenen Abgleich prüft die App den Kontostand einschließlich einer zufälligen Löschquittung. Die Freigabesicht wird auch bei offenem Feldkonflikt erneuert. Sie liegt als eigener Abschnitt in der kontogetrennten SQLite-Datei. Der [Client](../mobile-prototype/social.mjs) baut das sichtbare Regal aus beiden Beständen auf. Gleiche GTINs führen zusammen, der Name allein erzeugt keine Verbindung. Beim Bearbeiten einer geteilten Packung entsteht ein eigener Entwurf ohne fremde Notizen oder Bilder. Die Warteschlange und der Export erhalten nur eigene Angaben. Der Suchindex ist an die aktuelle Zeilenliste gebunden. Nach Entzug werden die Sicht und die Verweise auf Fotos ersetzt. Überzählige Kopien entfernt die Dateiverwaltung nach erfolgreichem Schreiben und bei Bedarf beim nächsten Öffnen.
+
+Die [Datenbank](../supabase/README.md) prüft Empfänger, Richtung, Bewertungszustand und Feldrechte bei jeder Abfrage. Ein unveränderter Fingerabdruck spart die erneute Übertragung. Die Bildfunktion liefert Bytes nach erneuter Rechteprüfung. Eine entfallene Freigabe benötigt keinen eigenen Schreibauftrag der empfangenden Person. Bei unterbrochener Löschung kann die betroffene Person den Vorgang fortsetzen. Die App hat keinen direkten Zugriff auf fremde Speicherordner.
+
+[Grenzen und Stand der Abnahme](PILOT.md). Die nachfolgenden Abschnitte halten die Entwicklungsschritte und frühere Entwürfe fest.
 
 ## Anmeldung ab 0.4.0
 

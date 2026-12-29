@@ -2,23 +2,23 @@
 
 [Produkt](../PRODUCT.md) · [Umfang](MVP.md) · [Migration](MIGRATION.md)
 
-**A13 erweitert.** [Dateiübernahme](MIGRATION.md#dateibasierte-übernahme-und-rückkehrprobe-ab-080), Rücksicherung und kontrollierte Rückkehr nach neuen Schreibvorgängen lokal mit synthetischen Daten geprüft. Der Import ins Abgleichschema umfasst Wiederholung und geschützte Originale. Der produktive Bestand und die tatsächlichen Identitätsnachweise bleiben unberührt.
+## 0.8.0 · Android Build 10
 
-**Schritt 8 · Vorprüfung.** [HTTP-Test auf Staging](../supabase/README.md#http-prüfung-mit-zwei-temporären-konten-am-29122026) mit zwei kurzlebigen synthetischen Konten, echtem Storage, Edge Function, Widerruf und Löschung bestanden. [Suchmessung](../mobile-prototype/scripts/benchmark.mjs) unter Node 24 mit 450 Produkten ergab 29,54 ms für den ersten Lauf und 5,90 ms für das 95. Perzentil der 100 weiteren Suchläufe. Keine Messung der Darstellung auf Telefonen.
+**[APK und Gerätetest](GERAETETEST.md) · [Checkliste für die Pilotfreigabe](PILOT.md)**
 
-**Schritt 7 · A12.** Über Einstellungen stehen CSV, strukturierte Sicherung und eigene JPEG-Dateien als ZIP bereit. Die lokale Probe prüft Archivinhalt, abgebrochenes Aufräumen, veraltete Sitzungen und die Trennung der Konten. Die [Löschprobe](../supabase/checks/lifecycle_smoke.sql) auf Staging mit zwei synthetischen Konten und Rollback ist bestanden. Physische Speicher- und Gerätetests bleiben offen.
+Die Funktionen von Schritt 5 bis 7 sind in der nativen Staging-App integriert. Die technische Probe umfasst getrennte SQL-Tests, echte HTTP-Aufrufe und lokale Bedienabläufe. Die physische Abnahme bleibt offen. Der [automatisierte Prüflauf](../scripts/pilot.mjs) bündelt A1–A13. Die nachfolgenden älteren Versionsabschnitte dokumentieren den jeweiligen historischen Stand.
 
-**Schritt 6 · App.** Die native Ansicht [Kontakte](../mobile-prototype/Contacts.js) erreicht man über das Zahnrad. A7–A9 sind in PostgreSQL und im lokalen Such- und Cachemodell geprüft. Linköffnung, QR, Fototransport und Widerruf auf getrennten Telefonen bleiben manuell zu prüfen.
+**Schritt 5 · Nachprüfung.** Bei einer Löschung gegen eine neuere Bearbeitung fragt die App nach. Sie lädt fehlende lokale Fotos auch bei unveränderter Revision nach und wiederholt vorübergehend fehlgeschlagene Übertragungen bis zu dreimal. Neue Aufnahmen über 10 MiB gelangen nicht in die Warteschlange. Die Bereinigung läuft seit Schritt 7 über die Storage-API. Geräteprüfung offen.
 
 **Schritt 6 · Server.** Einmalige Einladungen und gerichtete Freigaben samt Feldentzug sind mit drei nachgestellten Identitäten lokal geprüft. Auf Staging lief die [SQL-Probe](../supabase/checks/contacts_smoke.sql) mit zwei synthetischen Konten und Rollback. Die Bildübertragung zwischen Telefonen ist offen.
 
-**Schritt 5 · Nachprüfung.** Bei einer Löschung gegen eine neuere Bearbeitung fragt die App nach. Sie lädt fehlende lokale Fotos auch bei unveränderter Revision nach und wiederholt vorübergehend fehlgeschlagene Übertragungen bis zu dreimal. Neue Aufnahmen über 10 MiB gelangen nicht in die Warteschlange. Geräteprüfung und Bereinigung im Bucket bleiben offen.
+**Schritt 6 · App.** Die native Ansicht [Kontakte](../mobile-prototype/Contacts.js) erreicht man über das Zahnrad. A7–A9 sind in PostgreSQL und im lokalen Such- und Cachemodell geprüft. Linköffnung, QR, Fototransport und Widerruf auf getrennten Telefonen bleiben manuell zu prüfen.
 
-Der Plan ordnet die Arbeit nach überprüfbaren Ergebnissen. Die Nummern A1–A13 beziehen sich auf die [Abnahmefälle](MVP.md).
+**Schritt 7 · A12.** Über Einstellungen stehen CSV, strukturierte Sicherung und eigene JPEG-Dateien als ZIP bereit. Die lokale Probe prüft Archivinhalt, abgebrochenes Aufräumen, veraltete Sitzungen und die Trennung der Konten. Die [Löschprobe](../supabase/checks/lifecycle_smoke.sql) auf Staging mit zwei synthetischen Konten und Rollback ist bestanden. Physische Speicher- und Gerätetests bleiben offen.
 
-**Aktueller Stand.** Der [Expo-Prototyp](../mobile-prototype/README.md) öffnet nach der Einrichtung das Regal in Design B. Die lokalen Prüfungen decken den Umzug mit Testdaten, die Kontoauswahl, das Bewerten mit und ohne Barcode und den Abgleich zweier simulierter Geräte ab. Im [Gerätetest](GERAETETEST.md) unter Android 11 führten virtuelle Kamera, manuelle Eingabe und Kachel zum selben Produkt. Auch nach dem Beenden und Neustarten der App im Flugmodus blieben eigene und simulierte fremde Bewertungen getrennt. Auf einem iPhone und einem Android-Telefon stehen noch Versuche mit echten Packungen und ein Neustart im Flugmodus aus. Für den Pilotbetrieb ist der Umgang mit den Diagnoseereignissen von ML Kit zu klären.
+**Schritt 8 · Vorprüfung.** [HTTP-Test auf Staging](../supabase/README.md#http-prüfung-mit-zwei-temporären-konten-am-29122026) mit zwei kurzlebigen synthetischen Konten, echtem Storage, Edge Function, Widerruf und Löschung bestanden. [Suchmessung](../mobile-prototype/scripts/benchmark.mjs) unter Node 24 mit 450 Produkten ergab 29,54 ms für den ersten Lauf und 5,90 ms für das 95. Perzentil der 100 weiteren Suchläufe. Keine Messung der Darstellung auf Telefonen.
 
-**Kosten früh prüfen.** Vor einem externen Pilotbetrieb die Originale zählen und messen, Mailversand prüfen und den [Kostenvergleich](KOSTEN.md) mit tatsächlichen Größen aktualisieren. Erst nach erfolgreichem lokalem Versuch Supabase Free mit synthetischen Konten erproben. Vor einer kostenpflichtigen Verteilung den Bedarf an TestFlight, Apple-Anmeldung und Google Play klären.
+**A13 erweitert.** [Dateiübernahme](MIGRATION.md#dateibasierte-übernahme-und-rückkehrprobe-ab-080), Rücksicherung und kontrollierte Rückkehr nach neuen Schreibvorgängen lokal mit synthetischen Daten geprüft. Der Import ins Abgleichschema umfasst Wiederholung und geschützte Originale. Der produktive Bestand und die tatsächlichen Identitätsnachweise bleiben unberührt.
 
 ## 0.6.2 · Schritt 5 · Passwortlose E-Mail
 
@@ -95,9 +95,9 @@ Der zweite Android-Prototyp zieht die Produktanreicherung aus Schritt 5 vor. Daf
 | 3 · Konto öffnen | Erkenntnisse aus 2 | Erstanmeldung über Google, Apple, GitHub und passwortlose E-Mail. Das richtige Konto öffnet sich nach Neustart offline. | [A1 lokal geprüft, Anbietertests offen](GERAETETEST.md#version-040-prüfen) |
 | 4 · Zu Hause bewerten | 1, 3 | Ein Produkt mit oder ohne Code anlegen, bewerten und erneut scannen. Foto und Notiz überstehen einen Neustart. | [A2–A5 lokal, Geräteprüfung offen](GERAETETEST.md#version-050-prüfen) |
 | 5 · Geräte abgleichen | 4 | Ausstehende Vorschläge beim Abgleich nachholen, Konflikte entscheiden, Packungen zusammenführen und Einträge offline löschen. | [A4, A6, A10, A11 lokal mit PostgreSQL geprüft](GERAETETEST.md#version-061-prüfen) |
-| 6 · Mit anderen teilen | 5 | Zwei Kontakte per Link und QR-Code einladen, verschieden berechtigen, finden und wieder entfernen. | A7–A9 |
-| 7 · Eigene Daten kontrollieren | 6 | Export lesen und Testkonto löschen. Ein getrenntes Empfängergerät holt den Entzug nach. | A12 |
-| 8 · Pilotbetrieb freigeben | 2–7 | Vollständigen Umzug samt Rückkehrprobe belegen. Auf beiden Plattformen und in beiden Sprachen alle Fälle mit dem Release-Kandidaten prüfen. | A1–A13 |
+| 6 · Mit anderen teilen | 5 | Zwei Kontakte per Link und QR-Code einladen, verschieden berechtigen, finden und wieder entfernen. | [A7–A9 lokal und HTTP, Geräte offen](PILOT.md) |
+| 7 · Eigene Daten kontrollieren | 6 | Export lesen und Testkonto löschen. Ein getrenntes Empfängergerät holt den Entzug nach. | [A12 lokal und HTTP, Geräte offen](PILOT.md) |
+| 8 · Pilotbetrieb freigeben | 2–7 | Vollständigen Umzug samt Rückkehrprobe belegen. Auf beiden Plattformen und in beiden Sprachen alle Fälle mit dem Release-Kandidaten prüfen. | [A1–A13 vorbereitet, keine Freigabe](PILOT.md) |
 
 Deutsch, Englisch, Barrierefreiheit und Verhalten bei fehlendem Netz gehören in jeden Schritt. Ein späterer öffentlicher Start braucht eine eigene Entscheidung.
 

@@ -13,6 +13,8 @@ npm ci --prefix sync-pilot --include=dev
 npm run test:pilot
 ```
 
+**Letzter Gesamtlauf am 29.12.2026** · 126 von 126 Prüfungen bestanden. 86 App-Tests unter Node, 10 getrennte PostgreSQL-Proben mit PGlite, 12 Migrationstests und 18 Chromium-Fälle. Expo exportierte Android, iOS und Web. Beide nativen Bundles waren für Staging konfiguriert. Nach der Erweiterung der unabhängigen Dateirücksicherung wurden die 12 Migrationstests separat erneut ausgeführt und bestanden. Die APK enthält den App-Code aus [8a50f86](https://github.com/kai-franke/yummy-rater/commit/8a50f86). Danach folgten Werkzeuge, eine Aktualisierung im Expo-Buildwerkzeug, Prüfungen und Dokumentation.
+
 Der [Prüflauf](../scripts/pilot.mjs) verwendet nur synthetische Daten und meldet jeden Einzelfehler. Die native Konfiguration wird beim Export berücksichtigt. Der Test sendet keine privaten Daten an einen Dienst. Die Chromium-Probe der neuen Masken erzeugt einen getrennten Wegwerf-Build unter `.expo`. Browseranmeldung, QR-Eingabe per Link, Freigaben, Dateiauswahl und Kontolöschung darin sind simuliert. Die normale HTML-Demo behält ihre festen Testidentitäten. Erweiterte Live-Prüfungen getrennt nach der [Staging-Anleitung](../supabase/README.md) durchführen.
 
 | Abnahme | Automatisch überprüft | Zusätzlich manuell |
@@ -26,6 +28,8 @@ Der [Prüflauf](../scripts/pilot.mjs) verwendet nur synthetische Daten und melde
 | A10, A11 | Zwei Replikate, Parallelzugriff, Konflikte, Löschmarkierungen und erneute Entscheidung | Zwei aktive Telefone, erneute Änderung während der Entscheidung |
 | A12 | ZIP öffnen, CSV und JSON vergleichen, JPEG-Bytes, Löschquittung und negative Zugriffe | Systemdialog zum Sichern, vorher getrenntes eigenes Gerät, abgemeldete Installation |
 | A13 | Zwei Importe, Dateiprüfung, Rücksicherung, PostgreSQL, Rückkehr mit neuen Änderungen | Autorisierter Abzug, Anbieternachweise, echte Bilder, Umstellungsfenster |
+
+**A4 im Flugmodus nachprüfen.** In zwei früheren Chromium-Gesamtläufen wurde vor dem beabsichtigten Wiederverbinden ein simulierter Produktabruf registriert. Die Anfragen wurden lokal abgefangen. Einzelläufe und der protokollierte Wiederholungslauf blieben unauffällig. Der Test prüft nun den Browserstatus vor dem Erfassen und beim Start sowie die Liste der Abrufe vor und nach dem Neustart. Die Ursache ist offen. Auf dem Telefon den Neustart im Flugmodus mit Foto und Notiz prüfen und vor dem Wiederverbinden die Einwilligung einmal widerrufen. Auch nach Rückkehr ins Netz darf dann kein Abruf für diesen Eintrag erfolgen.
 
 Auf Supabase wurden die [SQL- und HTTP-Proben](../supabase/README.md) separat geprüft. Der HTTP-Test verwendete zwei temporäre Sitzungen, den privaten Bucket und die Edge Function. Der OAuth-Abbruchtest für Google und GitHub bestätigt die Weiterleitungen. Die vollständige Google-Anmeldung wurde vom Nutzer auf dem Telefon als offenbar erfolgreich gemeldet. Keine bestätigte physische Abnahme dieses Builds.
 

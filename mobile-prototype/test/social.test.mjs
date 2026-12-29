@@ -96,3 +96,31 @@ test('A8: partial revoke clears only the note and photo from a previously indexe
   assert.equal(results({ rows }, 'Apfel', {}).length, 1);
   assert.equal(sharedFile(rows[0].shared), null);
 });
+
+test('A7: offline QR round trip with the bundled ZXing decoder', async () => {
+  const { default: qr } = await import('qrcode-generator');
+  const { prepareZXingModule, readBarcodes } = await import('zxing-wasm/reader');
+  const { readFileSync } = await import('node:fs');
+  prepareZXingModule({
+    overrides: {
+      wasmBinary: readFileSync(new URL(import.meta.resolve('zxing-wasm/reader/zxing_reader.wasm'))),
+    },
+  });
+  const code = qr(0, 'M');
+  code.addData(invitePrefix + identity + owner);
+  code.make();
+  const n = code.getModuleCount();
+  const width = 4 * (n + 8);
+  const data = new Uint8ClampedArray(width * width * 4).fill(255);
+  for (let y = 0; y < width; y++)
+    for (let x = 0; x < width; x++) {
+      const i = Math.floor(y / 4) - 4,
+        j = Math.floor(x / 4) - 4;
+      if (i >= 0 && j >= 0 && i < n && j < n && code.isDark(i, j)) {
+        const at = (y * width + x) * 4;
+        data.fill(0, at, at + 3);
+      }
+    }
+  const [result] = await readBarcodes({ width, height: width, data }, { formats: ['QRCode'] });
+  assert.equal(inviteToken(result.text), identity + owner);
+});

@@ -712,6 +712,7 @@ async function offlineShelf(t, width, product) {
   await press('Mit Google anmelden');
   await press('Automatisch laden');
   await page.setOfflineMode(true);
+  await page.waitForFunction(() => navigator.onLine === false);
   return { page, visible, press, rows, errors, requests };
 }
 
@@ -802,8 +803,15 @@ for (const revoke of [false, true]) {
       await press('Foto verwenden');
       await press('Speichern');
       await visible('Auf diesem Gerät gespeichert');
+      assert.deepEqual(requests, []);
+      // Record the browser's own connectivity before Expo starts. A navigation
+      // served by interception must not count as a successful reconnect.
+      await page.evaluateOnNewDocument(() => {
+        window.offlineAtLaunch = !navigator.onLine;
+      });
       await page.reload();
       await visible('Mein Glas');
+      assert.ok(await page.evaluate(() => window.offlineAtLaunch && !navigator.onLine));
       const before = await product();
       assert.equal(before.pendingLookup, true);
       assert.match(before.ownPhoto, /^data:image\/jpeg;base64,/);
@@ -952,4 +960,56 @@ test('A4, A10, A11: retry a lost reply, choose stars and discard a stale edit on
   await visible('Not in your collection');
   await visible('Lisa');
   assert.deepEqual(errors, []);
+});
+
+test('A9: combine brand, contact and stars offline, keep sort and reach the last tile above Scan', async (t) => {
+  const browser = await puppeteer.launch({
+    executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+    headless: true,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(10000);
+  const press = (label) => page.locator('::-p-aria([name="' + label + '"][role="button"])').click();
+  const visible = (text) =>
+    page.waitForFunction((value) => document.body.innerText.includes(value), {}, text);
+  await page.setViewport({ width: 320, height: 680 });
+  await page.goto(origin);
+  await press('Mit Google anmelden');
+  await press('Ohne Abruf nutzen');
+  await visible('9 Produkte');
+  await page.setOfflineMode(true);
+  await page.type('input[aria-label="Produkte suchen"]', 'haferdrnk');
+  await visible('Haferdrink Barista');
+  await press('Leeren');
+  await press('Filter');
+  await press('Lisa');
+  await press('4/5');
+  await press('Sol');
+  await visible('Mangosaft');
+  assert.doesNotMatch(await page.evaluate(() => document.body.innerText), /Haferdrink Barista/);
+  await press('Filter zurücksetzen');
+  await press('Sortierung');
+  await press('Name');
+  await page.setOfflineMode(false);
+  await page.reload();
+  await visible('9 Produkte');
+  assert.equal(await page.$eval('[aria-label="Sortierung"]', (el) => el.innerText.trim()), 'Name');
+  for (const width of [320, 390, 768]) {
+    await page.setViewport({ width, height: 730 });
+    await page.waitForFunction(() => document.documentElement.scrollWidth <= window.innerWidth);
+    const geometry = await page.evaluate(async () => {
+      const buttons = [...document.querySelectorAll('[role=button]')];
+      const last = buttons.filter((b) => b.innerText.includes('Mangosaft')).at(-1);
+      const scan = buttons.find((b) => b.getAttribute('aria-label') === 'Scannen');
+      last.scrollIntoView({ block: 'end' });
+      await new Promise(requestAnimationFrame);
+      return [
+        last.getBoundingClientRect().bottom,
+        scan.getBoundingClientRect().top,
+        scan.getBoundingClientRect().height,
+      ];
+    });
+    assert.ok(geometry[0] <= geometry[1] && geometry[2] >= 48, JSON.stringify(geometry));
+  }
 });
