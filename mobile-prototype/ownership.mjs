@@ -93,6 +93,7 @@ export async function inspect(data, remote, active) {
   if (info.closing) throw Error('closing');
   if (!ticket) return { ...data, sync: { ...data.sync, ticket: info.receipt } };
   if (active() && info.objects.length && !data.sync.queue.length)
-    await remote.removeFiles(info.objects);
+    // A temporary housekeeping failure must not block removal of revoked shares.
+    await remote.removeFiles(info.objects).catch(() => {});
   return data;
 }

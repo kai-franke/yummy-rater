@@ -4,13 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  accountSessions,
-  demoAuth,
-  demoIdentity,
-  storageNames,
-  providers,
-} from '../accounts.mjs';
+import { accountSessions, demoAuth, demoIdentity, storageNames, providers } from '../accounts.mjs';
 import { openCollection } from '../offline.mjs';
 import { redirect, supabaseAuth } from '../supabase.mjs';
 
@@ -378,4 +372,25 @@ test('Email rate limit never creates a pending link', async () => {
   const { auth } = simulated('email', { status: 429 });
   await assert.rejects(auth.sendCode('same@example.invalid'), /limit/);
   assert.equal(await auth.openEmail(redirect + '?code=single'), null);
+});
+
+test('A7–A12: REST binds grants to the current identity and a revoked image never refreshes the session', async () => {
+  const { remote, calls } = restoredAuth((path, options) => {
+    if (path.endsWith('/yummy_social')) {
+      assert.equal(JSON.parse(options.body).who, identityId);
+      return Response.json({ contacts: [] });
+    }
+    if (path.endsWith('shared-photo')) return new Response(null, { status: 403 });
+    if (path.endsWith('yummy-photos')) {
+      assert.equal(options.method, 'DELETE');
+      assert.deepEqual(JSON.parse(options.body).prefixes, [identityId + '/pack-test.jpg']);
+      return Response.json([]);
+    }
+  });
+  await remote.social('read');
+  await assert.rejects(remote.sharedPhoto(userId, 'pack-test.jpg'), /revoked/);
+  assert.throws(() => remote.removeFiles([userId + '/pack-test.jpg']));
+  assert.throws(() => remote.removeFiles([identityId + '/../pack-test.jpg']));
+  await remote.removeFiles([identityId + '/pack-test.jpg']);
+  assert.equal(calls.filter((p) => p.endsWith('/token')).length, 1);
 });

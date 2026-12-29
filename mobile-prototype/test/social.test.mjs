@@ -84,3 +84,15 @@ test('A8: offline copy survives failure and is evicted with the full view before
   assert.equal(shelfRows(next)[0].rating, 1);
   assert.doesNotMatch(JSON.stringify(next), /Zimt|pack-a/);
 });
+
+test('A8: partial revoke clears only the note and photo from a previously indexed shelf', () => {
+  const data = installSocial(start, reply);
+  const old = shelfRows(data);
+  assert.equal(results({ rows: old }, 'Zimt', {}).length, 1);
+  const { note, photo, ...publicOpinion } = review;
+  const next = installSocial(data, { ...reply, etag: 'changed', incoming: [publicOpinion] });
+  const rows = shelfRows(next);
+  assert.equal(results({ rows }, 'Zimt', {}).length, 0);
+  assert.equal(results({ rows }, 'Apfel', {}).length, 1);
+  assert.equal(sharedFile(rows[0].shared), null);
+});

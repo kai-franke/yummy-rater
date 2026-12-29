@@ -43,6 +43,8 @@ export function supabaseAuth(
         body: binary ? body : JSON.stringify(body),
       });
       if (!response.ok) {
+        if (response.status === 403 && path.startsWith('/functions/v1/shared-photo'))
+          throw Error('revoked');
         if (response.status === 429 && path.startsWith('/auth/v1/otp?')) throw Error('limit');
         if (path === '/auth/v1/verify') throw Error('code');
         if (

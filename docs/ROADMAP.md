@@ -2,6 +2,8 @@
 
 [Produkt](../PRODUCT.md) · [Umfang](MVP.md) · [Migration](MIGRATION.md)
 
+**Schritt 8 · Vorprüfung.** [HTTP-Test auf Staging](../supabase/README.md#http-prüfung-mit-zwei-temporären-konten-am-29122026) mit zwei kurzlebigen synthetischen Konten, echtem Storage, Edge Function, Widerruf und Löschung bestanden. [Suchmessung](../mobile-prototype/scripts/benchmark.mjs) unter Node 24 mit 450 Produkten ergab 29,54 ms für den ersten Lauf und 5,90 ms für das 95. Perzentil der 100 weiteren Suchläufe. Keine Messung der Darstellung auf Telefonen.
+
 **Schritt 7 · A12.** Über Einstellungen stehen CSV, strukturierte Sicherung und eigene JPEG-Dateien als ZIP bereit. Die lokale Probe prüft Archivinhalt, abgebrochenes Aufräumen, veraltete Sitzungen und die Trennung der Konten. Die [Löschprobe](../supabase/checks/lifecycle_smoke.sql) auf Staging mit zwei synthetischen Konten und Rollback ist bestanden. Physische Speicher- und Gerätetests bleiben offen.
 
 **Schritt 6 · App.** Die native Ansicht [Kontakte](../mobile-prototype/Contacts.js) erreicht man über das Zahnrad. A7–A9 sind in PostgreSQL und im lokalen Such- und Cachemodell geprüft. Linköffnung, QR, Fototransport und Widerruf auf getrennten Telefonen bleiben manuell zu prüfen.

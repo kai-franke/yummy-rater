@@ -15,6 +15,7 @@ export function useCloudSync(session, data, active, write, destroy) {
   const again = () => retry((n) => n + 1);
   useEffect(() => {
     if (!remote || !active) return;
+    failures.current = 0;
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') again();
     });

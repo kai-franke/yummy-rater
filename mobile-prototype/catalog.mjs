@@ -176,6 +176,35 @@ export function removeEntry(rows, id) {
   );
 }
 
+// Immutable row arrays are replaced on edit or revocation. A weak cache avoids
+// indexing the same 450 products for every keystroke.
+const searches = new WeakMap();
+function searchIndex(rows) {
+  if (!searches.has(rows))
+    searches.set(
+      rows,
+      new Fuse(rows, {
+        keys: [
+          'name',
+          'brand',
+          'de',
+          'en',
+          'note',
+          'description',
+          'shared.product',
+          'shared.brand',
+          'shared.note',
+          'linkedShares.shared.product',
+          'linkedShares.shared.brand',
+          'linkedShares.shared.note',
+        ],
+        threshold: 0.33,
+        ignoreLocation: true,
+        ignoreDiacritics: true,
+      }),
+    );
+  return searches.get(rows);
+}
 export function results({ rows, sort, lang }, query, filters) {
   const text = query.trim();
   let selected = rows;
@@ -186,13 +215,7 @@ export function results({ rows, sort, lang }, query, filters) {
             gtin(text) ? gtin(code) === gtin(text) : code.includes(text.replace(/[ -]/g, '')),
           ),
         )
-      : new Fuse(rows, {
-          keys: ['name', 'brand', 'de', 'en', 'note', 'description', 'shared.product', 'shared.brand', 'shared.note',
-            'linkedShares.shared.product','linkedShares.shared.brand','linkedShares.shared.note'],
-          threshold: 0.33,
-          ignoreLocation: true,
-          ignoreDiacritics: true,
-        })
+      : searchIndex(rows)
           .search(text)
           .map((hit) => hit.item);
   }

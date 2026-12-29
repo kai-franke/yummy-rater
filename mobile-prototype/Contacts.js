@@ -64,7 +64,7 @@ function Permissions({ contact, data, t, online, busy, run, close }) {
         {t('Alle Kontakte', 'All contacts')}
       </Action>
       <Label strong size={23} accessibilityRole="header">
-        {contact.name}
+        {contact.name} · {contact.peer.slice(-6)}
       </Label>
       <Label>
         {t(
@@ -120,6 +120,12 @@ function Permissions({ contact, data, t, online, busy, run, close }) {
                 <>
                   <Label>{item?.note ? p.note : ''}</Label>
                   {item?.photo && p.ownPhoto && <Pack item={p} size={100} />}
+                  {item?.note && !p.note && (
+                    <Label>{t('Auch künftige Notizen sichtbar', 'Future notes visible')}</Label>
+                  )}
+                  {item?.photo && !p.ownPhoto && (
+                    <Label>{t('Auch künftige Fotos sichtbar', 'Future photos visible')}</Label>
+                  )}
                 </>
               ) : (
                 <View style={s.wrap}>
@@ -300,7 +306,11 @@ export default function Contacts({ data, session, online, t, write, initial }) {
               </Label>
               {social.contacts.map((contact) => (
                 <Action key={contact.peer} disabled={busy} onPress={() => select(contact)}>
-                  {contact.name + ' · ' + (contact.all ? t('Alle', 'All') : contact.items.length)}
+                  {contact.name +
+                    ' · ' +
+                    contact.peer.slice(-6) +
+                    ' · ' +
+                    (contact.all ? t('Alle', 'All') : contact.items.length)}
                 </Action>
               ))}
               <Action disabled={disabled} onPress={() => run('read')}>

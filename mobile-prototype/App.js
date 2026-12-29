@@ -109,6 +109,14 @@ function Demo({ session, onLogout, invitation, clearInvite }) {
   const [item, select] = useState(null);
   const [query, search] = useState('');
   const [filters, setFilters] = useState({});
+  useEffect(() => {
+    if (
+      filters.contact &&
+      session.remote &&
+      !data.sync.social?.contacts.some((c) => c.peer === filters.contact)
+    )
+      setFilters({});
+  }, [filters.contact, data.sync.social]);
   const { variant, cycle, comparing } = useVariant();
   const max = screen === 'collection' ? 936 : 550;
   const { width: windowWidth } = useWindowDimensions();
