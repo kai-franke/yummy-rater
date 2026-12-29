@@ -23,6 +23,6 @@ grep -F 'certificate SHA-256 digest: 8605183325a45940933cbce4dc9ea10369fd80ddc17
 manifest=$("$tools/aapt" dump badging "$apk")
 grep -F "package: name='app.yummyrater.prototype' versionCode='$code' versionName='$version'" <<< "$manifest"
 grep -Fx "native-code: 'arm64-v8a'" <<< "$manifest"
-if grep -E 'android.permission.(RECORD_AUDIO|WRITE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|SYSTEM_ALERT_WINDOW)' <<< "$manifest"; then exit 1; fi
+node "$(dirname "$0")/media-permissions.mjs" <<< "$manifest"
 cd "$out"
 sha256sum "$base" | tee "$base.sha256"

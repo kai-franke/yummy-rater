@@ -36,7 +36,7 @@ Die Abnahme auf physischen Geräten steht aus. Der [Gerätetest](GERAETETEST.md)
 
 ## Neue Abnahmefälle nach 0.8.0
 
-Geplant, noch nicht ausgeführt. Die bisherigen Ergebnisse für A1–A13 beziehen sich auf den bisherigen Funktionsumfang.
+Die physische Abnahme bleibt offen. A14 wurde im [lokalen Galerie- und Transferablauf](GALERIE-UND-ZUGAENGE.md) mit synthetischen Testbildern ausgeführt. Stand der Anbieterprüfungen: siehe [Roadmap](ROADMAP.md). Die Ergebnisse für A1–A13 beziehen sich auf den jeweils geprüften Funktionsumfang.
 
 | Fall | Ablauf | Erwartetes Ergebnis |
 | --- | --- | --- |

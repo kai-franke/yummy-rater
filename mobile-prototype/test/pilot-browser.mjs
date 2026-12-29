@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import puppeteer from 'puppeteer-core';
 
-test('A7–A8, A12, A15: synthetic native account screens in a separate web build', async (t) => {
+test('A7–A8, A12, A14–A15: synthetic account access and stale online photo grants in a separate web build', async (t) => {
   mkdirSync('.expo', { recursive: true });
   const dir = mkdtempSync(resolve('.expo', 'private-ui-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -34,12 +34,14 @@ test('A7–A8, A12, A15: synthetic native account screens in a separate web buil
     join(dir, 'store.web.js'),
     `
   import {lookup,saveEntry} from './catalog.mjs';
+  import * as photos from './photos';
   const identity='00000000-0000-4000-8000-000000000001';
   const peer='00000000-0000-4000-8000-000000000002';
   const account={id:'pilot-example-email-'+identity,provider:'email',methods:['email','google']};
   const rows=saveEntry([],{...lookup([],'036000291452'),rating:5,note:'Mild',name:'Kakao'});
   let social={identity,etag:'1',name:null,contacts:[],incoming:[]};
-  const store={load(){},lookupPreference:()=>'no',persist(){},photos:{has:()=>false,discardPhoto(){}},destroy(){window.destroyed=true}};
+  const store={load(){},lookupPreference:()=>'no',persist(data){window.lastPersisted=data;},photos:{...photos,has:()=>false},destroy(){window.destroyed=true}};
+  window.sharePhotoElsewhere=()=>{social={...social,etag:social.etag+'x',contacts:social.contacts.map(c=>({...c,items:c.items.map(i=>({...i,photo:true}))}))};};
   const remote={
     accessStatus:async()=>['email','google'],
     account:async op=>op==='finish'?{erased:true}:{receipt:'x',objects:[],closing:op==='close'},
@@ -88,7 +90,7 @@ test('A7–A8, A12, A15: synthetic native account screens in a separate web buil
   const origin = 'http://127.0.0.1:' + server.address().port + '/';
   await page.setRequestInterception(true);
   page.on('request', (req) =>
-    req.url() === origin || req.url().startsWith('data:') ? req.continue() : req.abort(),
+    req.url() === origin || /^(data:|blob:)/.test(req.url()) ? req.continue() : req.abort(),
   );
   page.on('pageerror', (e) => console.error(e.message));
   page.setDefaultTimeout(7500);
@@ -128,6 +130,36 @@ test('A7–A8, A12, A15: synthetic native account screens in a separate web buil
     const grant = await page.evaluate(() => window.granted);
     assert.equal(grant.items[0].note, true);
     assert.equal(grant.items[0].photo, false);
+    await press('Zur Sammlung');
+    await page.locator('::-p-text(Kakao)').click();
+    // The device is online, but grant changes elsewhere have not reached this
+    // open detail screen. The edit must not promise its cached list is current.
+    await page.evaluate(() => window.sharePhotoElsewhere());
+    await press('Produktfoto');
+    const [chooser]=await Promise.all([page.waitForFileChooser(),press('Aus Galerie wählen')]);
+    await chooser.accept([resolve('test/fixtures/gallery-gps.jpg')]);
+    await visible('Foto verwenden');
+    await visible('Zuletzt bekannte Fotoempfänger: Keine auf diesem Gerät bekannt.');
+    await visible('Auch online können beim Abgleich andere Kontakte das Foto sehen.');
+    await press('Fotofreigaben prüfen oder ändern');
+    await press('Lisa · 000002 · Alle');
+    await visible('✓ Foto teilen');
+    await press('✓ Foto teilen');
+    await press('Freigabe prüfen');
+    await press('Freigabe speichern');
+    await visible('Lisa · 000002 · Alle');
+    assert.equal(await page.evaluate(() => window.granted.items[0].photo),false);
+    await press('Zurück zum Fotoentwurf');
+    await visible('Foto verwenden');
+    assert.ok(!await page.evaluate(() => window.lastPersisted.rows[0].ownPhoto));
+    await press('Foto verwenden');
+    await visible('Auch online können beim Abgleich andere Kontakte das Foto sehen.');
+    // Leave without saving the product. Only the deliberately confirmed
+    // permission change was persisted; the draft pixels never entered sync.
+    await press('Zur Sammlung');
+    assert.ok(!await page.evaluate(() => window.lastPersisted.rows[0].ownPhoto));
+    await press('Persönliche Einstellungen');
+    await press('Kontakte und Freigaben');
     await press('Lisa · 000002 · Alle');
     await press('Kontakt entfernen');
     await press('Kontakt und beide Freigaben entfernen');

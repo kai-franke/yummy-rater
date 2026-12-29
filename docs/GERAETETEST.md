@@ -2,6 +2,15 @@
 
 [Produkt](../PRODUCT.md) · [Prototyp einrichten](../mobile-prototype/README.md) · [Testblatt](Scantest.pdf) · [Abnahmefälle](MVP.md)
 
+## Vorabstand 0.8.1 · Build 11
+
+**Quellstand, keine zum Download freigegebene APK.** Paketkennung bleibt `app.yummyrater.prototype`. Version und Buildnummer sind für ein direktes Testupdate von 0.8.0 vorbereitet. Die unten verlinkte APK für **0.8.0** ist keine 0.8.1. Die lokalen Galerieprüfungen stehen im [Arbeitsplan](GALERIE-UND-ZUGAENGE.md); der [Pilotprüflauf](PILOT.md) ist davon getrennt.
+
+1. In der bisherigen privaten Build-Umgebung den tatsächlich geprüften Staging-Commit auschecken, die Paketverzeichnisse aus ihren Lockdateien installieren und `npm run test:pilot` ausführen. Für einen Anbietertest nur das isolierte Testprojekt verwenden. Abweichungen notieren.
+2. Wie im Abschnitt zum **ARM64-Testpaket** bauen und ausschließlich mit dem bisherigen Testschlüssel über `mobile-prototype/scripts/sign-android.sh` signieren. Keinen Ersatzschlüssel erzeugen oder veröffentlichen. Das Skript prüft Paketname, Version, ARM64, bekanntes Zertifikat, v2/v3, 16-KiB-Ausrichtung und verbotene Berechtigungen im tatsächlich gebauten Manifest: insbesondere breite Medien-/Dateirechte, Audio sowie Zugriff auf Standort-Metadaten. Eine lokale Probe mit synthetischen Manifesten ist kein Nachweis für eine gebaute APK.
+3. Erst nach bestandener Prüfung die signierte Datei und Prüfsumme getrennt vom Quellcode auf dem dedizierten Android-Branch bereitstellen. Erneut herunterladen; Bytezahl, SHA-256, Zertifikat, tatsächlichen Commit und Ergebnis festhalten. Keine Secrets, Rohfotos oder Keystores hochladen.
+4. Über 0.8.0 installieren (nicht deinstallieren). Bestehendes Regal, ausstehende Aufträge und Fotos kontrollieren. A14 mit Kamera, Einzelbildauswahl, EXIF-Drehung/HEIC, Abbruch, knappem Speicher und ausgeschaltetem Netz durchführen. Am zweiten Telefon Sync, Export und gezielten Widerruf prüfen; keine echten Konten löschen.
+
 ## Version 0.8.0 prüfen
 
 [ARM64-Testpaket](https://github.com/kai-franke/yummy-rater/raw/refs/heads/android-0.8.0/Yummy-Rater-0.8.0-ARM64.apk) · [Prüfprotokoll und Freigabecheckliste](PILOT.md)

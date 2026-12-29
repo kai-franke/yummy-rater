@@ -43,7 +43,7 @@ function Invitation({ link, t }) {
   );
 }
 
-function Permissions({ contact, data, t, online, busy, run, close }) {
+function Permissions({ contact, data, t, online, busy, run, close, allowRemove = true }) {
   const [all, setAll] = useState(contact.all);
   const [items, set] = useState(contact.items);
   const [removing, remove] = useState(false);
@@ -188,6 +188,7 @@ function Permissions({ contact, data, t, online, busy, run, close }) {
           {p.product || p.code} · {p.rating}/5
         </Label>
       ))}
+      {allowRemove && <>
       {removing && <Action onPress={() => remove(false)}>{t('Abbrechen', 'Cancel')}</Action>}
       <Action
         destructive
@@ -198,11 +199,12 @@ function Permissions({ contact, data, t, online, busy, run, close }) {
           ? t('Kontakt und beide Freigaben entfernen', 'Remove contact and both grants')
           : t('Kontakt entfernen', 'Remove contact')}
       </Action>
+      </>}
     </View>
   );
 }
 
-export default function Contacts({ data, session, online, t, write, initial }) {
+export default function Contacts({ data, session, online, t, write, initial, reviewOnly = false, onBusy }) {
   const social = data.sync.social;
   const [name, rename] = useState(social?.name ?? '');
   const [link, set] = useState('');
@@ -211,6 +213,7 @@ export default function Contacts({ data, session, online, t, write, initial }) {
   const [error, warn] = useState('');
   const [selected, select] = useState(null);
   const [busy, wait] = useState(false);
+  const [reviewRead, markRead] = useState(false);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -224,17 +227,19 @@ export default function Contacts({ data, session, online, t, write, initial }) {
   async function run(op, args = {}, done) {
     if (busy || !online) return;
     warn('');
-    wait(true);
+    wait(true); onBusy?.(true);
     try {
       const reply = await session.remote.social(op, args);
       if (!alive.current) return;
       if (!write(() => installSocial(data, reply))) throw Error();
+      markRead(true);
       if (op === 'invite') set(invitePrefix + reply.token);
       if (op === 'cancel') set('');
       if (op === 'accept') enter('');
       rename(reply.name ?? '');
       done?.();
     } catch {
+      markRead(false);
       warn(
         op === 'accept'
           ? t(
@@ -248,9 +253,24 @@ export default function Contacts({ data, session, online, t, write, initial }) {
       );
     } finally {
       wait(false);
+      if (alive.current) onBusy?.(false);
     }
   }
+  // A product can remain open while another installation changes grants.
+  // Refresh only on explicit entry into the review panel, never on photo save.
+  useEffect(() => {
+    if (reviewOnly && online) run('read');
+  }, [reviewOnly, online]);
   const disabled = busy || !online;
+  const contactButtons = (social?.contacts ?? []).map((contact) => (
+                <Action key={contact.peer} disabled={busy || (reviewOnly && online && !reviewRead)} onPress={() => select(contact)}>
+                  {contact.name +
+                    ' · ' +
+                    contact.peer.slice(-6) +
+                    ' · ' +
+                    (contact.all ? t('Alle', 'All') : contact.items.length)}
+                </Action>
+              ));
   return (
     <View style={s.section}>
       <Label strong accessibilityRole="header" size={26}>
@@ -271,10 +291,18 @@ export default function Contacts({ data, session, online, t, write, initial }) {
       )}
       {selected ? (
         <Permissions
+          allowRemove={!reviewOnly}
           contact={selected}
           {...{ data, t, online, busy, run }}
           close={() => select(null)}
         />
+      ) : reviewOnly ? (
+        <>
+          <Action disabled={disabled} onPress={() => run('read')}>{t('Freigaben aktualisieren','Refresh sharing')}</Action>
+          <Label>{t('Öffne einen Kontakt, um seine Freigaben zu prüfen.','Open a contact to review their sharing settings.')}</Label>
+          {contactButtons}
+          {!contactButtons.length && <Label>{t('Keine Kontakte im letzten bekannten Stand.','No contacts in the last known snapshot.')}</Label>}
+        </>
       ) : (
         <>
           <Field
@@ -304,15 +332,7 @@ export default function Contacts({ data, session, online, t, write, initial }) {
                   'An invitation shares only your display name. Each person chooses what to share.',
                 )}
               </Label>
-              {social.contacts.map((contact) => (
-                <Action key={contact.peer} disabled={busy} onPress={() => select(contact)}>
-                  {contact.name +
-                    ' · ' +
-                    contact.peer.slice(-6) +
-                    ' · ' +
-                    (contact.all ? t('Alle', 'All') : contact.items.length)}
-                </Action>
-              ))}
+              {contactButtons}
               <Action disabled={disabled} onPress={() => run('read')}>
                 {t('Aktualisieren', 'Refresh')}
               </Action>
