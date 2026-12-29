@@ -30,7 +30,7 @@ function PhotoDialog({ item, t, close, choose, recipients, online }) {
   const locked = async (fn) => {
     if (lock.current || !mounted.current) return;
     lock.current = true; setBusy(true); fail(null);
-    try { await fn(); } catch (e) { if (mounted.current) fail(e.message === 'large' ? 'large' : 'image'); }
+    try { await fn(); } catch (e) { if (mounted.current) fail(e?.message === 'large' ? 'large' : 'image'); }
     finally { lock.current = false; if (mounted.current) setBusy(false); }
   };
   async function render(uri, next) {

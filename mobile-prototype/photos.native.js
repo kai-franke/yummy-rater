@@ -1,5 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { randomUUID } from 'expo-crypto';
+import { thumbnailForDownload } from './editPhoto';
 import { photoLibrary } from './photoLibrary.mjs';
 
 export function openPhotos(folder) {
@@ -13,7 +14,7 @@ export function openPhotos(folder) {
         ? directory
             .list()
             .filter((entry) => entry instanceof File)
-            .map((entry) => entry.name.replace(/^thumb-(?=pack-)/, ''))
+            .map((entry) => entry.name.replace(/^thumb-(?=(?:shared-|pack-))/, ''))
         : [],
     exists: (name) => valid(name) && file(name).size > 0,
     remove(name) {
@@ -25,7 +26,7 @@ export function openPhotos(folder) {
   const photoUri = (name, small = false) => {
     if (!valid(name)) return null;
     const thumb = file('thumb-' + name);
-    return small && thumb.exists ? thumb.uri : file(name).uri;
+    return small && thumb.exists && has(name) ? thumb.uri : file(name).uri;
   };
   const discardPhoto = library.discard;
 
@@ -51,14 +52,38 @@ export function openPhotos(folder) {
     if (!has(name)) throw Error('photo');
     return file(name).bytes();
   }
-  function install(name, bytes) {
-    if (!valid(name)) throw Error('photo');
+  async function install(name, bytes, active = () => true) {
+    if (!valid(name) || !bytes?.length || bytes.length > 10 * 1024 * 1024) throw Error('photo');
+    if (!active()) throw Error('cancel');
     if (has(name)) return;
     directory.create({ idempotent: true });
-    const temp = file('pack-download-' + randomUUID() + '.jpg');
-    temp.create({ overwrite: true });
-    temp.write(bytes);
-    temp.moveSync(file(name), { overwrite: true });
+    const suffix = randomUUID() + '.jpg';
+    const temp = file('pack-download-' + suffix);
+    const small = file('pack-download-thumb-' + suffix);
+    let placedPreview = false;
+    try {
+      temp.create(); temp.write(bytes);
+      if (temp.size !== bytes.length) throw Error('photo');
+      const thumbnail = await thumbnailForDownload(temp.uri);
+      if (!active()) throw Error('cancel');
+      if (has(name)) return;
+      small.create(); small.write(thumbnail);
+      if (small.size !== thumbnail.length) throw Error('photo');
+      small.moveSync(file('thumb-' + name), { overwrite:true });
+      placedPreview = true;
+      temp.moveSync(file(name), { overwrite:true });
+    } finally {
+      if (placedPreview && !has(name)) {
+        const orphan = file('thumb-' + name);
+        if (orphan.exists) orphan.delete();
+      }
+      // File.moveSync changes this object's URI: clean only the original
+      // staging paths, never the installed private file.
+      for (const prefix of ['pack-download-', 'pack-download-thumb-']) {
+        const leftover = file(prefix + suffix);
+        if (leftover.exists) leftover.delete();
+      }
+    }
   }
   function destroy() {
     if(directory.exists)directory.delete();

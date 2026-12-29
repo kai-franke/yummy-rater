@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, before, after } from 'node:test';
 import puppeteer from 'puppeteer-core';
+import { assertGalleryRoundTrip } from './gallery-roundtrip.mjs';
 
 // Serve the standalone export alone. No asset endpoint, dev server or remote decoder.
 const html = readFileSync('dist/Yummy-Rater.html');
@@ -1060,11 +1061,21 @@ test('A14: choose one offline gallery image, preview edits, cancel replacement, 
   await page.reload(); await visible('Galerieglas');
   await page.locator('::-p-text(Galerieglas)').click();
   await press('Produktfoto');
+  // A file can be listed by a provider while offline but fail to decode.
+  const badDir = mkdtempSync(join(tmpdir(), 'yummy-gallery-unavailable-'));
+  t.after(() => rmSync(badDir, { recursive:true, force:true }));
+  const unavailable = join(badDir, 'not-downloaded.jpg');
+  writeFileSync(unavailable, 'no local pixels');
+  const [unreadable] = await Promise.all([page.waitForFileChooser(), press('Aus Galerie wählen')]);
+  await unreadable.accept([unavailable]);
+  await visible('Bild nicht verfügbar.');
+  assert.equal((await rows()).find(p => p.name === 'Galerieglas').ownPhoto, stored);
   await pick();
   await press('Abbrechen');
   await press('Speichern');
   await visible('Auf diesem Gerät gespeichert');
   assert.equal((await rows()).find(p => p.name === 'Galerieglas').ownPhoto, stored);
+  await assertGalleryRoundTrip(encoded, previewBytes);
   assert.deepEqual(readFileSync(fixture),original);
   assert.deepEqual(requests, []);
   assert.deepEqual(errors, []);

@@ -42,7 +42,8 @@ async function obtainPhotos(rows, remote, files, active) {
     if (!ownPhoto || files.has(ownPhoto)) continue;
     const bytes = await remote.download(ownPhoto);
     if (!active()) throw Error('cancel');
-    files.install(ownPhoto, bytes);
+    await files.install(ownPhoto, bytes, active);
+    if (!active()) throw Error('cancel');
   }
 }
 
@@ -83,7 +84,10 @@ export async function exchangeOne(data, remote, files, active = () => true) {
       for (const { id } of command.changes) {
         const p = server.rows.find((row) => row.id === id);
         if (p?.ownPhoto && !reply.rows.some((row) => row.ownPhoto === p.ownPhoto)) {
-          await remote.upload(p.ownPhoto, await files.read(p.ownPhoto));
+          const bytes = await files.read(p.ownPhoto);
+          if (!active()) throw Error('cancel');
+          await remote.upload(p.ownPhoto, bytes);
+          if (!active()) throw Error('cancel');
         }
         updates[id] = p ?? null;
       }

@@ -38,6 +38,17 @@ async function encode(source, plan, size) {
     return privateJpeg(await encodedBytes(file.uri));
   } finally { releaseTemp(file?.uri); releaseImage(image); ctx.release(); }
 }
+// Keep remote full-size bytes immutable, including legacy files. Only the local
+// display derivative is decoded and re-encoded after an authorized download.
+export async function thumbnailForDownload(uri) {
+  const source=ImageManipulator.manipulate(uri);
+  let decoded;
+  try {
+    decoded=await source.renderAsync();
+    const plan=editPlan(decoded.width,decoded.height);
+    return await encode(decoded,plan,plan.thumb);
+  } finally { releaseImage(decoded); source.release(); }
+}
 export async function preparePhoto(uri, edit = {}) {
   if (typeof uri !== 'string' || !/^(?:file:|content:|ph:|assets-library:|blob:|data:image\/)/i.test(uri)) throw Error('image');
   // Expo decodes orientation before sizing; picker-reported width/height can
