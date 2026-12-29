@@ -8,6 +8,10 @@ Der Plan ordnet die Arbeit nach überprüfbaren Ergebnissen. Die Nummern A1–A1
 
 **Kosten früh prüfen.** Vor einem externen Pilotbetrieb die Originale zählen und messen, Mailversand prüfen und den [Kostenvergleich](KOSTEN.md) mit tatsächlichen Größen aktualisieren. Erst nach erfolgreichem lokalem Versuch Supabase Free mit synthetischen Konten erproben. Vor einer kostenpflichtigen Verteilung den Bedarf an TestFlight, Apple-Anmeldung und Google Play klären.
 
+## 0.6.2 · Schritt 5 · Passwortlose E-Mail
+
+Der native Client unterstützt [Links und Zahlencodes](../supabase/README.md#e-mail-auf-staging-testen). Die lokale Prüfung simuliert unter anderem Kaltstart, Einmalverwendung, Abbruch und Versandlimit. Auf dem Telefon den vollständigen Ablauf vom Mailversand bis zum Abgleich für ein neues und ein bestätigtes Konto prüfen.
+
 ## 0.6.1 · Schritt 5 · Anmeldung und Abgleich mit Supabase
 
 **Lokal geprüft.** Die native App kann Sitzungen erneuern und eigene Einträge über eine PostgreSQL-Funktion abgleichen. [Die Datenbanktests](../mobile-prototype/test/postgres.test.mjs) verwenden beide SQL-Migrationen und simulieren die verwalteten Auth- und Storage-Schemas. Sie prüfen getrennte Konten, eine verlorene Antwort, konkurrierende Änderungen, Packungsverknüpfung, Offline-Löschung und eine unterbrochene Fotoübertragung.

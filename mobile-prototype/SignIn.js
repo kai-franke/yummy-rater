@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useEffectEvent } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { Image } from 'expo-image';
 import { getNetworkStateAsync, useNetworkState } from 'expo-network';
 import { ArrowRight, WifiOff } from 'lucide-react-native';
-import { auth } from './auth';
+import { auth, watchEmailLink } from './auth';
 import { demoAccounts, providers } from './accounts.mjs';
 import { Action, c, common as s, Field, grow, Hit, Label, LanguageButton, Pack, row } from './ui';
 
@@ -28,7 +28,19 @@ export default function SignIn({ lang, onLanguage, onLogin, failed }) {
   useEffect(() => {
     if (Platform.OS === 'web') document.documentElement.lang = lang;
   }, [lang]);
+  const receive = useEffectEvent((url) => {
+    if (!pending.current) void submit('email', url);
+  });
+  useEffect(() => watchEmailLink(receive), []);
   const notice = {
+    limit: t(
+      'Versandlimit erreicht. Bitte versuche es später erneut.',
+      'Email limit reached. Try again later.',
+    ),
+    link: t(
+      'Link ungültig oder abgelaufen. Fordere eine neue E-Mail an.',
+      'Invalid or expired link. Request a new email.',
+    ),
     identity: t(
       'Zugang nicht eindeutig. Die Sammlung bleibt gesperrt.',
       'Ambiguous identity. The collection stays locked.',
@@ -50,22 +62,25 @@ export default function SignIn({ lang, onLanguage, onLogin, failed }) {
   }[auth.configured === false ? 'config' : problem];
   const disabled = busy || disconnected || auth.configured === false;
 
-  async function submit(provider) {
-    if (pending.current || disabled) return;
+  async function submit(provider, link) {
+    if (pending.current || (!link && disabled)) return;
     pending.current = true;
     setBusy(true);
     setProblem('');
     try {
-      if (offline(await getNetworkStateAsync())) return;
-      if (provider === 'email' && step !== 'code') {
+      if (!link && offline(await getNetworkStateAsync())) return;
+      if (!link && provider === 'email' && step !== 'code') {
         if (step === 'choose' && !auth.demo) return setStep('address');
         if (!auth.demo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
           return setProblem('address');
         await auth.sendCode(email.trim());
         return setStep('code');
       }
-      if (provider === 'email' && !/^\d{6,10}$/.test(code)) return setProblem('code');
-      const account = await auth.signIn(provider, email.trim(), code);
+      if (!link && provider === 'email' && !/^\d{6,10}$/.test(code)) return setProblem('code');
+      const account = link
+        ? await auth.openEmail(link)
+        : await auth.signIn(provider, email.trim(), code);
+      if (!account) return;
       try {
         onLogin(account);
       } catch {
@@ -74,7 +89,11 @@ export default function SignIn({ lang, onLanguage, onLogin, failed }) {
       }
     } catch (error) {
       if (error.message !== 'cancel')
-        setProblem(['identity', 'code', 'config'].includes(error.message) ? error.message : 'auth');
+        setProblem(
+          ['identity', 'code', 'config', 'link', 'limit'].includes(error.message)
+            ? error.message
+            : 'auth',
+        );
     } finally {
       pending.current = false;
       setBusy(false);
@@ -134,7 +153,9 @@ export default function SignIn({ lang, onLanguage, onLogin, failed }) {
                 ? t('Dein Regal wartet', 'Your shelf awaits')
                 : step === 'address'
                   ? t('Mit E-Mail anmelden', 'Sign in with email')
-                  : t('Code eingeben', 'Enter code')}
+                  : auth.demo
+                    ? t('Code eingeben', 'Enter code')
+                    : t('E-Mail öffnen', 'Check your email')}
             </Label>
             <Label color={c.subtle}>
               {step === 'choose'
@@ -148,13 +169,19 @@ export default function SignIn({ lang, onLanguage, onLogin, failed }) {
                       'Test project: Entries, notes and photos sync to Supabase. Use test data only.',
                     )
                 : step === 'address'
-                  ? t('Wir schicken dir einen Einmalcode.', 'We’ll send you a one-time code.')
+                  ? t(
+                      'Wir schicken dir eine E-Mail zur Anmeldung.',
+                      'We’ll email you a sign-in link or code.',
+                    )
                   : auth.demo
                     ? t(
                         'Dein Testcode ist 246810. Es wird keine E-Mail verschickt.',
                         'Your test code is 246810. No email will be sent.',
                       )
-                    : t('Gib den Code aus deiner E-Mail ein.', 'Enter the code from your email.')}
+                    : t(
+                        'Öffne den neuesten Link auf diesem Gerät. Enthält die E-Mail stattdessen einen Zahlencode, gib ihn hier ein.',
+                        'Open the latest link on this device. If the email contains a numeric code instead, enter it here.',
+                      )}
             </Label>
           </View>
           {disconnected && (
@@ -232,7 +259,11 @@ export default function SignIn({ lang, onLanguage, onLogin, failed }) {
                 />
               ) : (
                 <Field
-                  label={t('Einmalcode', 'One-time code')}
+                  label={
+                    auth.demo
+                      ? t('Einmalcode', 'One-time code')
+                      : t('Einmalcode (falls vorhanden)', 'One-time code (if provided)')
+                  }
                   value={code}
                   onChangeText={setCode}
                   keyboardType="number-pad"
@@ -241,12 +272,19 @@ export default function SignIn({ lang, onLanguage, onLogin, failed }) {
                   editable={!busy}
                 />
               )}
-              <Action primary disabled={disabled} onPress={() => submit('email')}>
-                {step === 'address' ? t('Code anfordern', 'Send code') : t('Anmelden', 'Sign in')}
+              <Action
+                primary
+                disabled={disabled || (step === 'code' && !code)}
+                onPress={() => submit('email')}
+              >
+                {step === 'address'
+                  ? t('E-Mail anfordern', 'Send email')
+                  : t('Anmelden', 'Sign in')}
               </Action>
               <Action
                 disabled={busy}
                 onPress={() => {
+                  auth.cancelEmail?.();
                   setStep('choose');
                   setCode('');
                   setEmail('');

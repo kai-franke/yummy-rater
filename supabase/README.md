@@ -17,10 +17,16 @@ Ziel ist ein kontrollierter Versuch mit zwei Telefonen für dasselbe Konto und e
 1. Ein leeres Supabase-Free-Projekt in einer EU-Region anlegen. Projektkennung und **Publishable key** in den Projekteinstellungen ermitteln. Die Daten-API für das Schema `public` aktivieren. `yummy_private` bleibt außerhalb der exponierten Schemas.
 2. Für ein neues Projekt zuerst [Geräteabgleich](migrations/20261227202134_yummy_sync.sql) und anschließend [Fotozuordnung](migrations/20261227202229_qualify_photo_owner.sql) anwenden. Beide Migrationen setzen die Supabase-Schemas `auth` und `storage` voraus. Keine bestehenden Tabellen oder Buckets löschen. Prüfen, dass der Bucket `yummy-photos` privat ist und keine anderen Richtlinien Fremdzugriff auf Storage erlauben.
 3. Unter Authentication die App-Rücksprungadresse `app.yummyrater.prototype://auth/callback` exakt in die Redirect-Liste aufnehmen. Für OAuth die von Supabase angezeigte HTTPS-Callback-URL in der jeweiligen Anbieteranwendung registrieren. Die App-Rücksprungadresse und der HTTPS-Callback haben unterschiedliche Aufgaben.
-4. Für den E-Mail-Test prüfen, ob die Vorlage einen Link oder einen Zahlencode versendet. Die App akzeptiert nur den Zahlencode. Falls die Vorlage bearbeitet werden kann, `{{ .Token }}` eintragen. 6 bis 10 Ziffern konfigurieren. Der Supabase-Standardversand ist auf Projektteam-Adressen beschränkt. Keine Testperson allein für den Versand zur Projektverwaltung einladen. Für weitere Empfänger einen geprüften SMTP-Dienst einrichten.
+4. Für den E-Mail-Test prüfen, ob die Vorlage einen Link oder einen Zahlencode versendet. Ab 0.6.2 kann die Standardvorlage mit Link verwendet werden. Für eine optionale Code-Vorlage `{{ .Token }}` eintragen. 6 bis 10 Ziffern konfigurieren. Der Supabase-Standardversand ist auf Projektteam-Adressen beschränkt. Keine Testperson allein für den Versand zur Projektverwaltung einladen. Für weitere Empfänger einen geprüften SMTP-Dienst einrichten.
 5. Die gewünschten OAuth-Anbieter separat aktivieren. Für Google eine OAuth-Webanwendung, für GitHub eine OAuth-App und für Apple eine Services-ID mit zugehöriger App-ID und konfigurierter Webanmeldung verwenden. Anbieter-Geheimnisse ausschließlich beim Anbieter und im Supabase-Dashboard hinterlegen. Für Apple die Gültigkeit des Client Secret überwachen. Die Bereitstellung der Apple-Entwicklerzugänge kann kostenpflichtig sein.
 
 Die App zeigt alle vier Wege. Ein noch inaktiver Anbieter kann keine Sitzung eröffnen. Für jeden Anbieter eine eigene kontrollierte Identität verwenden. Bei automatisch verknüpften Identitäten verweigern Client und Datenbank den Zugriff. Keine Konten aus der alten Web-App übernehmen.
+
+## E-Mail auf Staging testen
+
+Mit Version 0.6.2 oder neuer auf dem Telefon „Mit E-Mail anmelden“ wählen und eine neue E-Mail anfordern. Für die E-Mail-Anmeldung eine eigene Testadresse verwenden. Die App im Hintergrund lassen und in der neuesten Nachricht den Link einmal auf demselben Gerät öffnen. Bei einer Vorlage mit Zahlencode diesen in der App eingeben. Alte Links aus 0.6.1 führen zur früheren Standardadresse und lassen sich nicht übernehmen.
+
+Beim Erstzugang und nach Abmeldung die Rückkehr ins eigene Regal prüfen. Auch mit geschlossener App testen. Ein abgelaufener Link oder eine mit „Zurück“ abgebrochene Anmeldung darf keinen Zugang öffnen. Keine Links, Codes oder Tokens in Fehlerberichte kopieren.
 
 ## Google und GitHub auf Staging testen
 

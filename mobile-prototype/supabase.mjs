@@ -6,7 +6,11 @@ const photoName = /^pack-[a-z0-9-]+\.jpg$/;
 const maxBytes = 10 * 1024 * 1024;
 
 // Only the refresh token and its local account binding survive a restart.
-export function supabaseAuth(project, key, { request, pkce, authorize, vault, now = Date.now }) {
+export function supabaseAuth(
+  project,
+  key,
+  { request, pkce, authorize, vault, emailProof, now = Date.now },
+) {
   const configured = /^[a-z0-9]{20}$/.test(project) && /^sb_publishable_[\w-]+$/.test(key);
   const base = 'https://' + project + '.supabase.co';
   const prefix = 'pilot-' + project + '-';
@@ -39,6 +43,7 @@ export function supabaseAuth(project, key, { request, pkce, authorize, vault, no
         body: binary ? body : JSON.stringify(body),
       });
       if (!response.ok) {
+        if (response.status === 429 && path.startsWith('/auth/v1/otp?')) throw Error('limit');
         if (path === '/auth/v1/verify') throw Error('code');
         if (
           response.status === 401 ||
@@ -75,10 +80,14 @@ export function supabaseAuth(project, key, { request, pkce, authorize, vault, no
       '&code_challenge_method=s256';
     const result = await authorize(url, redirect);
     if (result.type !== 'success') throw Error('cancel');
-    const callback = new URL(result.url);
+    return exchangeCode(result.url, verifier);
+  }
+
+  function exchangeCode(url, verifier) {
+    const callback = new URL(url);
     const codes = callback.searchParams.getAll('code');
     if (
-      result.url.split('?')[0] !== redirect ||
+      url.split('?')[0] !== redirect ||
       callback.hash ||
       callback.searchParams.has('error') ||
       codes.length !== 1 ||
@@ -110,7 +119,8 @@ export function supabaseAuth(project, key, { request, pkce, authorize, vault, no
       access = { id, token, until: now() + session.expires_in * 1000 };
       return restore(id);
     } catch (error) {
-      if (!expected || ['identity', 'cancel', 'reauth'].includes(error.message)) void revoke(token);
+      if (!expected || ['identity', 'cancel', 'reauth'].includes(error.message))
+        void revoke(token);
       throw error;
     }
   }
@@ -201,19 +211,57 @@ export function supabaseAuth(project, key, { request, pkce, authorize, vault, no
     configured,
     restore,
     remote,
-    sendCode: (email) => api('/otp', { email, create_user: true }),
+    async sendCode(email) {
+      if (!configured) throw Error('config');
+      const epoch = generation;
+      const { verifier, challenge } = await pkce();
+      await api('/otp?redirect_to=' + encodeURIComponent(redirect), {
+        email,
+        create_user: true,
+        code_challenge: challenge,
+        code_challenge_method: 's256',
+      });
+      if (epoch !== generation) throw Error('cancel');
+      emailProof.write({ verifier, until: now() + 3600000 });
+    },
+    cancelEmail() {
+      emailProof.clear();
+    },
+    async openEmail(url) {
+      if (!configured || url.split(/[?#]/)[0] !== redirect) return null;
+      const proof = emailProof.read();
+      if (!proof) return null;
+      if (!proof.verifier || !(proof.until > now())) {
+        emailProof.clear();
+        throw Error('link');
+      }
+      const epoch = ++generation;
+      let session;
+      try {
+        session = await exchangeCode(url, proof.verifier);
+      } catch {
+        throw Error('link');
+      }
+      const account = await accept(session, 'email', epoch);
+      emailProof.clear();
+      return account;
+    },
     async signIn(provider, email, code) {
       if (!configured) throw Error('config');
       if (!providers.includes(provider)) throw Error('identity');
       const epoch = ++generation;
       refreshing = access = null;
+      if (provider !== 'email') emailProof?.clear();
       const session =
         provider === 'email'
           ? await api('/verify', { email, token: code, type: 'email' })
           : await oauth(provider);
-      return accept(session, provider, epoch);
+      const account = await accept(session, provider, epoch);
+      if (provider === 'email') emailProof?.clear();
+      return account;
     },
     signOut() {
+      emailProof?.clear();
       const token = access?.token;
       generation++;
       refreshing = access = null;

@@ -1,3 +1,4 @@
+import { Linking } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
 import { openAuthSessionAsync } from 'expo-web-browser';
@@ -18,20 +19,52 @@ async function pkce() {
   return { verifier, challenge: urlSafe(digest) };
 }
 
-const sessionKey = 'yummy-pilot-refresh';
-const vault = {
-  read: () => JSON.parse(SecureStore.getItem(sessionKey)),
-  write: (session) =>
-    SecureStore.setItem(sessionKey, JSON.stringify(session), {
-      keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-    }),
-  clear: () =>
-    SecureStore.setItem(sessionKey, 'null', {
-      keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-    }),
-};
+function secureSlot(sessionKey) {
+  return {
+    read: () => JSON.parse(SecureStore.getItem(sessionKey)),
+    write: (session) =>
+      SecureStore.setItem(sessionKey, JSON.stringify(session), {
+        keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+      }),
+    clear: () =>
+      SecureStore.setItem(sessionKey, 'null', {
+        keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+      }),
+  };
+}
+const vault = secureSlot('yummy-pilot-refresh');
+const emailProof = secureSlot('yummy-mail-' + project);
+
+// Read the launch URL once. A later sign-out must not replay it.
+let launched = false;
+export function watchEmailLink(receive) {
+  if (auth.demo || !auth.configured) return;
+  let active = true;
+  const handle = (url) => {
+    if (active && url) receive(url);
+  };
+  const sub = Linking.addEventListener('url', ({ url }) => handle(url));
+  if (!launched)
+    Linking.getInitialURL()
+      .then((url) => {
+        if (!active || launched) return;
+        launched = true;
+        handle(url);
+      })
+      .catch(() => {});
+  return () => {
+    active = false;
+    sub.remove();
+  };
+}
 
 export const auth =
   project !== undefined || key !== undefined
-    ? supabaseAuth(project, key, { request: fetch, pkce, vault, authorize: openAuthSessionAsync })
+    ? supabaseAuth(project, key, {
+        request: fetch,
+        pkce,
+        vault,
+        emailProof,
+        authorize: openAuthSessionAsync,
+      })
     : demoAuth;

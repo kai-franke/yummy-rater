@@ -4,7 +4,13 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { accountSessions, demoAuth, demoIdentity, storageNames, providers } from '../accounts.mjs';
+import {
+  accountSessions,
+  demoAuth,
+  demoIdentity,
+  storageNames,
+  providers,
+} from '../accounts.mjs';
 import { openCollection } from '../offline.mjs';
 import { redirect, supabaseAuth } from '../supabase.mjs';
 
@@ -103,12 +109,25 @@ const key = 'sb_publishable_sample';
 const userId = '00000000-0000-4000-8000-000000000001';
 const identityId = '00000000-0000-4000-8000-000000000002';
 
-function simulated(provider, { url = redirect + '?code=single', identities, status = 200 } = {}) {
+function simulated(
+  provider,
+  { url = redirect + '?code=single', identities, status = 200, proof = {}, now = Date.now } = {},
+) {
   const requests = [];
   let saved;
   const vault = { read: () => saved, write: (v) => (saved = v), clear: () => (saved = null) };
   const auth = supabaseAuth(project, key, {
     vault,
+    now,
+    emailProof: {
+      read: () => proof.value,
+      write: (v) => {
+        proof.value = v;
+      },
+      clear: () => {
+        proof.value = null;
+      },
+    },
     pkce: async () => ({ verifier: 'verifier', challenge: 'challenge' }),
     authorize: async (target, callback) => {
       assert.equal(callback, redirect);
@@ -124,7 +143,16 @@ function simulated(provider, { url = redirect + '?code=single', identities, stat
       requests.push(path);
       assert.equal(options.headers.apikey, key);
       assert.equal(options.redirect, 'error');
-      if (path === 'otp') return Response.json({});
+      if (path === 'otp') {
+        assert.equal(new URL(url).searchParams.get('redirect_to'), redirect);
+        assert.deepEqual(JSON.parse(options.body), {
+          email: 'same@example.invalid',
+          create_user: true,
+          code_challenge: 'challenge',
+          code_challenge_method: 's256',
+        });
+        return Response.json({}, { status });
+      }
       if (path === 'token')
         assert.deepEqual(JSON.parse(options.body), {
           auth_code: 'single',
@@ -225,7 +253,11 @@ function restoredAuth(handler) {
       const response = await handler?.(path, options);
       if (response) return response;
       if (path.endsWith('/token'))
-        return Response.json({ access_token: 'access', refresh_token: 'rotated', expires_in: 60 });
+        return Response.json({
+          access_token: 'access',
+          refresh_token: 'rotated',
+          expires_in: 60,
+        });
       assert.equal(options.headers.Authorization, 'Bearer access');
       if (path.endsWith('/user'))
         return Response.json({
@@ -310,4 +342,40 @@ test('photo transport scopes paths and verifies the bytes on an interrupted uplo
   await remote.upload('pack-test.jpg', bytes);
   await assert.rejects(remote.upload('pack-test.jpg', new Uint8Array([1, 2])), /photo/);
   assert.throws(() => remote.download('../pack-test.jpg'), /photo/);
+});
+
+test('Email link after cold start consumes the proof once and verifies the returned identity', async () => {
+  const proof = {};
+  await simulated('email', { proof }).auth.sendCode('same@example.invalid');
+  const { auth, requests, vault } = simulated('email', { proof });
+  const url = redirect + '?code=single';
+  assert.equal(await auth.openEmail('other://auth/callback?code=single'), null);
+  const account = await auth.openEmail(url);
+  assert.equal(account.provider, 'email');
+  assert.equal(vault.read().id, account.id);
+  assert.equal(proof.value, null);
+  assert.equal(await auth.openEmail(url), null);
+  assert.deepEqual(requests, ['token', 'user']);
+});
+
+test('Email links cannot open a shelf after cancellation, expiry or an error callback', async () => {
+  let time = 0;
+  const { auth, requests, vault } = simulated('email', { now: () => time });
+  const url = redirect + '?code=single';
+  await auth.sendCode('same@example.invalid');
+  await assert.rejects(auth.openEmail(redirect + '#error=access_denied'), /link/);
+  await assert.rejects(auth.openEmail(url + '&code=other'), /link/);
+  auth.cancelEmail();
+  assert.equal(await auth.openEmail(url), null);
+  await auth.sendCode('same@example.invalid');
+  time += 3600001;
+  await assert.rejects(auth.openEmail(url), /link/);
+  assert.deepEqual(requests, ['otp', 'otp']);
+  assert.ok(!vault.read());
+});
+
+test('Email rate limit never creates a pending link', async () => {
+  const { auth } = simulated('email', { status: 429 });
+  await assert.rejects(auth.sendCode('same@example.invalid'), /limit/);
+  assert.equal(await auth.openEmail(redirect + '?code=single'), null);
 });
