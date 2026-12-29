@@ -11,6 +11,7 @@
     "start": "next start",
     "lint": "next lint",
     "migration:rehearse": "node migration/rehearse.mjs",
+    "migration:stage": "node migration/archive.mjs",
     "test:migration": "node --test --test-isolation=none migration/*.test.mjs"
   },
   "dependencies": {

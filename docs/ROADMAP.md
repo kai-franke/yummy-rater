@@ -2,6 +2,8 @@
 
 [Produkt](../PRODUCT.md) · [Umfang](MVP.md) · [Migration](MIGRATION.md)
 
+**A13 erweitert.** [Dateiübernahme](MIGRATION.md#dateibasierte-übernahme-und-rückkehrprobe-ab-080), Rücksicherung und kontrollierte Rückkehr nach neuen Schreibvorgängen lokal mit synthetischen Daten geprüft. Der Import ins Abgleichschema umfasst Wiederholung und geschützte Originale. Der produktive Bestand und die tatsächlichen Identitätsnachweise bleiben unberührt.
+
 **Schritt 8 · Vorprüfung.** [HTTP-Test auf Staging](../supabase/README.md#http-prüfung-mit-zwei-temporären-konten-am-29122026) mit zwei kurzlebigen synthetischen Konten, echtem Storage, Edge Function, Widerruf und Löschung bestanden. [Suchmessung](../mobile-prototype/scripts/benchmark.mjs) unter Node 24 mit 450 Produkten ergab 29,54 ms für den ersten Lauf und 5,90 ms für das 95. Perzentil der 100 weiteren Suchläufe. Keine Messung der Darstellung auf Telefonen.
 
 **Schritt 7 · A12.** Über Einstellungen stehen CSV, strukturierte Sicherung und eigene JPEG-Dateien als ZIP bereit. Die lokale Probe prüft Archivinhalt, abgebrochenes Aufräumen, veraltete Sitzungen und die Trennung der Konten. Die [Löschprobe](../supabase/checks/lifecycle_smoke.sql) auf Staging mit zwei synthetischen Konten und Rollback ist bestanden. Physische Speicher- und Gerätetests bleiben offen.

@@ -15,9 +15,11 @@ const start = (device, user = 1) =>
   setupSync({ rows: [], lang: 'de', sort: 'latest' }, account(user), false, () => uid(device));
 const edit = (s, p) => enqueue(s, { ...s, rows: saveEntry(s.rows, p) });
 const migrations = readdirSync(new URL('../../supabase/migrations/', import.meta.url))
-  .filter(name => name.endsWith('.sql')).sort().map((name) =>
-  readFileSync(new URL('../../supabase/migrations/' + name, import.meta.url), 'utf8'),
-);
+  .filter((name) => name.endsWith('.sql'))
+  .sort()
+  .map((name) =>
+    readFileSync(new URL('../../supabase/migrations/' + name, import.meta.url), 'utf8'),
+  );
 
 // PostgreSQL executes all unmodified migrations. Only Supabase's managed schemas,
 // JWT context and storage HTTP transport are fixtures.
@@ -43,7 +45,7 @@ async function fixture(t, providers = ['email', 'email']) {
     grant select,insert,update,delete on storage.objects to authenticated;
   `);
   for (const i of [1, 2, 3]) {
-    await db.query('insert into auth.users values ($1)',[uid(i)]);
+    await db.query('insert into auth.users values ($1)', [uid(i)]);
     await db.query('insert into auth.identities values ($1,$2,$3)', [
       identity(i),
       uid(i),
@@ -241,9 +243,7 @@ test('0.6.0 upgrade: preserve later queued edits across a lost first answer and 
   const after = await exchangeOne(upgraded, store, files);
   assert.equal(after.rows[0].note, 'Später');
   assert.equal(after.sync.queue.length, 1);
-  const reopened = setupSync(JSON.parse(JSON.stringify(after)), account(1), false, () =>
-    uid(105),
-  );
+  const reopened = setupSync(JSON.parse(JSON.stringify(after)), account(1), false, () => uid(105));
   const complete = await exchangeOne(reopened, store, files);
   assert.equal(complete.sync.version, 2);
   assert.deepEqual(complete.sync.queue, []);
@@ -349,10 +349,16 @@ test('A11: a stale deletion needs a decision, missing local photos recover at eq
   const { remote } = await fixture(t);
   const api = remote();
   const files = photos();
-  files.install('pack-repair.jpg', new Uint8Array([255,216,255,217]));
-  const a = await exchangeOne(edit(start(101), {
-    ...lookup([], '036000291452'), rating: 4, ownPhoto: 'pack-repair.jpg'
-  }), api, files);
+  files.install('pack-repair.jpg', new Uint8Array([255, 216, 255, 217]));
+  const a = await exchangeOne(
+    edit(start(101), {
+      ...lookup([], '036000291452'),
+      rating: 4,
+      ownPhoto: 'pack-repair.jpg',
+    }),
+    api,
+    files,
+  );
   const fresh = photos();
   await exchangeOne(a, api, fresh);
   assert.ok(fresh.has('pack-repair.jpg'));
@@ -366,92 +372,161 @@ test('A11: a stale deletion needs a decision, missing local photos recover at eq
 });
 
 function social({ db, select }) {
-  return async (i, op='read', args={}) => {
+  return async (i, op = 'read', args = {}) => {
     await select(i);
-    const result = await db.query('select public.yummy_social($1,$2,$3) as data',
-      [identity(i), op, args]);
+    const result = await db.query('select public.yummy_social($1,$2,$3) as data', [
+      identity(i),
+      op,
+      args,
+    ]);
     return result.rows[0].data;
   };
 }
 
-test('A7–A8: one-time invites, directional grants, field revocation and no direct media access', async t => {
+test('A7–A8: one-time invites, directional grants, field revocation and no direct media access', async (t) => {
   const f = await fixture(t);
   const api = social(f);
-  for (const i of [1,2,3]) await api(i,'profile',{name:'User '+i});
-  const first = await api(1,'invite');
-  await assert.rejects(api(1,'accept',first),/invalid invite/);
-  const b = await api(2,'accept',first);
-  await assert.rejects(api(3,'accept',first),/invalid invite/);
-  await api(3,'accept',await api(1,'invite'));
-  assert.equal(b.incoming.length,0);
+  for (const i of [1, 2, 3]) await api(i, 'profile', { name: 'User ' + i });
+  const first = await api(1, 'invite');
+  await assert.rejects(api(1, 'accept', first), /invalid invite/);
+  const b = await api(2, 'accept', first);
+  await assert.rejects(api(3, 'accept', first), /invalid invite/);
+  await api(3, 'accept', await api(1, 'invite'));
+  assert.equal(b.incoming.length, 0);
   const a = await api(1);
   const files = photos();
-  files.install('pack-a.jpg', new Uint8Array([255,216,255,217]));
-  const product = { ...lookup([], '036000291452'), rating:5, note:'private', description:'secret',ownPhoto:'pack-a.jpg' };
-  const saved = await exchangeOne(edit(start(101),product),f.remote(),files);
-  const allow = (contact, all, note) => api(1,'grant',{...contact,all,revision:1,
-    items:[{id:product.id,note,photo:note}]});
-  await allow(a.contacts[0],true,true);
-  await assert.rejects(allow(a.contacts[0],true,false),/stale/);
-  await allow(a.contacts[1],false,false);
-  const more = await exchangeOne(edit(saved,{...withoutBarcode([],42),name:'Bread',rating:4}),f.remote(),files);
-  await exchangeOne(edit(more,{...withoutBarcode([],43),name:'Unrated'}),f.remote(),files);
+  files.install('pack-a.jpg', new Uint8Array([255, 216, 255, 217]));
+  const product = {
+    ...lookup([], '036000291452'),
+    rating: 5,
+    note: 'private',
+    description: 'secret',
+    ownPhoto: 'pack-a.jpg',
+  };
+  const saved = await exchangeOne(edit(start(101), product), f.remote(), files);
+  const allow = (contact, all, note) =>
+    api(1, 'grant', {
+      ...contact,
+      all,
+      revision: 1,
+      items: [{ id: product.id, note, photo: note }],
+    });
+  await allow(a.contacts[0], true, true);
+  await assert.rejects(allow(a.contacts[0], true, false), /stale/);
+  await allow(a.contacts[1], false, false);
+  const more = await exchangeOne(
+    edit(saved, { ...withoutBarcode([], 42), name: 'Bread', rating: 4 }),
+    f.remote(),
+    files,
+  );
+  await exchangeOne(edit(more, { ...withoutBarcode([], 43), name: 'Unrated' }), f.remote(), files);
   const visible = await api(2);
-  assert.equal(visible.incoming.length,2);
-  assert.equal(visible.incoming[0].note,'private');
-  assert.equal(visible.incoming[0].photo,'pack-a.jpg');
-  assert.equal((await api(2,'read',{etag:visible.etag})).incoming,undefined);
-  assert.deepEqual((await f.db.query('select * from storage.objects')).rows,[]);
-  await assert.rejects(f.db.query("select public.yummy_social($1,'read','{}')",[identity(1)]),/invalid session/);
+  assert.equal(visible.incoming.length, 2);
+  assert.equal(visible.incoming[0].note, 'private');
+  assert.equal(visible.incoming[0].photo, 'pack-a.jpg');
+  assert.equal((await api(2, 'read', { etag: visible.etag })).incoming, undefined);
+  assert.deepEqual((await f.db.query('select * from storage.objects')).rows, []);
+  await assert.rejects(
+    f.db.query("select public.yummy_social($1,'read','{}')", [identity(1)]),
+    /invalid session/,
+  );
   const limited = await api(3);
-  assert.equal(limited.incoming.length,1);
-  assert.doesNotMatch(JSON.stringify(limited),/private|secret|pack-a|note|photo/);
-  assert.equal((await api(1)).incoming.length,0);
-  const contact=(await api(1)).contacts[0];
-  await api(1,'grant',{...contact,revision:3,items:[]});
-  const revoked=await api(2,'read',{etag:visible.etag});
-  assert.equal(revoked.incoming.length,2);
-  assert.doesNotMatch(JSON.stringify(revoked.incoming),/private|pack-a/);
-  await api(2,'remove',{peer:identity(1)});
-  assert.deepEqual((await api(2)).incoming,[]);
-  assert.equal((await api(1)).contacts.length,1);
-  const expired=await api(1,'invite');
+  assert.equal(limited.incoming.length, 1);
+  assert.doesNotMatch(JSON.stringify(limited), /private|secret|pack-a|note|photo/);
+  assert.equal((await api(1)).incoming.length, 0);
+  const contact = (await api(1)).contacts[0];
+  await api(1, 'grant', { ...contact, revision: 3, items: [] });
+  const revoked = await api(2, 'read', { etag: visible.etag });
+  assert.equal(revoked.incoming.length, 2);
+  assert.doesNotMatch(JSON.stringify(revoked.incoming), /private|pack-a/);
+  await api(2, 'remove', { peer: identity(1) });
+  assert.deepEqual((await api(2)).incoming, []);
+  assert.equal((await api(1)).contacts.length, 1);
+  const expired = await api(1, 'invite');
   await f.db.exec("reset role; update yummy_private.invites set expires=now()-interval '1 hour'");
-  await assert.rejects(api(2,'accept',expired),/invalid invite/);
+  await assert.rejects(api(2, 'accept', expired), /invalid invite/);
 });
 
-test('A12: deletion requires a bound ticket, removes both directions and waits for private storage',async t=>{
-  const f=await fixture(t);
-  const api=social(f);
-  const {db,select,remote}=f;
-  const account=async (op,receipt=null,i=1)=>(await db.query('select public.yummy_account($1,$2,$3) as data',[identity(i),op,receipt])).rows[0].data;
-  await api(1,'profile',{name:'A'});
-  await api(2,'profile',{name:'B'});
-  await api(2,'accept',await api(1,'invite'));
-  await exchangeOne(edit(start(102,2),{...lookup([],'036000291452'),rating:2}),remote(2),photos());
+test('A12: deletion requires a bound ticket, removes both directions and waits for private storage', async (t) => {
+  const f = await fixture(t);
+  const api = social(f);
+  const { db, select, remote } = f;
+  const account = async (op, receipt = null, i = 1) =>
+    (await db.query('select public.yummy_account($1,$2,$3) as data', [identity(i), op, receipt]))
+      .rows[0].data;
+  await api(1, 'profile', { name: 'A' });
+  await api(2, 'profile', { name: 'B' });
+  await api(2, 'accept', await api(1, 'invite'));
+  await exchangeOne(
+    edit(start(102, 2), { ...lookup([], '036000291452'), rating: 2 }),
+    remote(2),
+    photos(),
+  );
   await select(1);
-  const files=photos();
-  files.install('pack-1.jpg',new Uint8Array([255,216,255,217]));
-  await exchangeOne(edit(start(101),{...lookup([],'036000291452'),rating:3,ownPhoto:'pack-1.jpg'}),remote(),files);
-  await remote().upload('pack-old.jpg',new Uint8Array());
+  const files = photos();
+  files.install('pack-1.jpg', new Uint8Array([255, 216, 255, 217]));
+  await exchangeOne(
+    edit(start(101), { ...lookup([], '036000291452'), rating: 3, ownPhoto: 'pack-1.jpg' }),
+    remote(),
+    files,
+  );
+  await remote().upload('pack-old.jpg', new Uint8Array());
   await db.exec("reset role; update storage.objects set created_at=now()-interval '3 days'");
   await select(1);
-  const {receipt,objects}=await account('inspect');
-  assert.deepEqual(objects,[identity(1)+'/pack-old.jpg']);
-  assert.equal((await db.query('delete from storage.objects returning name')).rows.length,1);
-  await assert.rejects(account('close',uid(1)),/confirmation/);
-  await assert.rejects(account('close',receipt,2),/invalid session/);
-  assert.equal((await account('close',receipt)).objects.length,1);
-  await assert.rejects(account('finish',receipt),/storage pending/);
-  await assert.rejects(api(1,'profile',{name:'A'}),/closed/);
-  assert.deepEqual((await api(2)).contacts,[]);
+  const { receipt, objects } = await account('inspect');
+  assert.deepEqual(objects, [identity(1) + '/pack-old.jpg']);
+  assert.equal((await db.query('delete from storage.objects returning name')).rows.length, 1);
+  await assert.rejects(account('close', uid(1)), /confirmation/);
+  await assert.rejects(account('close', receipt, 2), /invalid session/);
+  assert.equal((await account('close', receipt)).objects.length, 1);
+  await assert.rejects(account('finish', receipt), /storage pending/);
+  await assert.rejects(api(1, 'profile', { name: 'A' }), /closed/);
+  assert.deepEqual((await api(2)).contacts, []);
   await select(1);
-  await assert.rejects(remote().upload('pack-new.jpg',new Uint8Array()),/security/);
-  assert.equal((await db.query('delete from storage.objects returning name')).rows.length,1);
-  assert.ok((await account('finish',receipt)).erased);
-  await assert.rejects(account('inspect'),/invalid session/);
+  await assert.rejects(remote().upload('pack-new.jpg', new Uint8Array()), /security/);
+  assert.equal((await db.query('delete from storage.objects returning name')).rows.length, 1);
+  assert.ok((await account('finish', receipt)).erased);
+  await assert.rejects(account('inspect'), /invalid session/);
   await db.exec('set role anon');
-  assert.ok((await db.query('select public.yummy_erased($1) as done',[receipt])).rows[0].done);
+  assert.ok((await db.query('select public.yummy_erased($1) as done', [receipt])).rows[0].done);
   await select(2);
-  assert.equal((await exchangeOne(start(103,2),remote(2),photos())).rows[0].rating,2);
+  assert.equal((await exchangeOne(start(103, 2), remote(2), photos())).rows[0].rating, 2);
+});
+
+test('A13: verified import to the actual sync schema, replay, scan and independent GitHub account', async (t) => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { prepare, importSnapshot } = await import('../../migration/import.mjs');
+  const { fixture: legacy } = await import('../../migration/fixture.mjs');
+  const { plan, transfer } = await import('../../migration/transfer.mjs');
+  const source = legacy();
+  source.users[0].products = source.users[0].products.slice(0, 1);
+  source.users[1].products = source.users[1].products.slice(0, 1);
+  source.media[0].original = readFileSync(
+    new URL('../../public/no_product_image.jpg', import.meta.url),
+  );
+  source.media = source.media.slice(0, 1);
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  prepare(db);
+  importSnapshot(db, source);
+  const f = await fixture(t, ['google', 'github']);
+  for (const [i, legacy, provider, rating] of [
+    [1, 'A', 'google', 5],
+    [2, 'B', 'github', 2],
+  ]) {
+    await f.select(i);
+    const batch = plan(db, {
+      legacy,
+      provider,
+      subject: '42',
+      account: account(i).replace('email', provider),
+      device: uid(150 + i),
+    });
+    const first = await transfer(batch, f.remote(i));
+    const repeated = await transfer(batch, f.remote(i));
+    assert.deepEqual(first.rows, repeated.rows);
+    assert.equal(lookup(first.rows, '02000000000008').rating, rating);
+    assert.equal(!!first.rows[0].ownPhoto, i === 1);
+    await assert.rejects(transfer({ ...batch, device: uid(170 + i) }, f.remote(i)), /occupied/);
+  }
 });

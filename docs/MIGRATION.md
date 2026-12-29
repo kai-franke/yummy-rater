@@ -81,3 +81,24 @@ Grundlage ist der Stand `3d37d2b`. Einblick in den produktiven Datenbestand war 
 ## Freigabeprotokoll
 
 Quellstand, Lauf-ID, Anzahl je Objekttyp, ungeklärte Objekte, Unterschiede der Wiederholung, erfolgreiche Zugriffstests und Wiederherstellung festhalten. Die vollständige Migration ist erst belegt, wenn alle Quelldaten zugeordnet, alle Abweichungen geklärt und die Inhaberschaft verifiziert sind. Nach der Abnahme Lösch- und Aufbewahrungsregeln auch auf Altbestand, Medien, Sicherungen und Zuordnungstabellen anwenden.
+
+## Dateibasierte Übernahme und Rückkehrprobe ab 0.8.0
+
+Die Werkzeuge arbeiten mit einem eingefrorenen Abzug. Einen konsistenten Export von MongoDB und eine getrennte Sicherung der Medien erst nach Freigabe erstellen. Einen neuen geschützten Ordner außerhalb des Projekts verwenden. Der kontrollierte Abzug enthält `snapshot.json` und Binärdateien, keine Zugriffsschlüssel. Beispiel mit erfundenen Daten ohne Medien:
+
+```json
+{
+  "snapshot": "synthetic-01",
+  "users": [{"_id":"u","provider_id":"42","products":[{"_id":"p","name":"Brot","user_rating":4}]}],
+  "proofs": [{"user":"u","provider":"github","subject":"42"}],
+  "media": []
+}
+```
+
+- `users` enthält die vollständigen Nutzerdokumente samt eingebetteten Produkten. String-IDs und MongoDB-Objekte mit `$oid` sind unterstützt. Vorher JSON-Typen und Zahlenformat prüfen. Für jeden belegten Zugang einen unabhängig verifizierten Nachweis liefern. Eine E-Mail ersetzt keinen Nachweis.
+- Pro eigener Datei in `media` die Felder `user`, `product`, `public_id`, `original` und `preview` setzen. Die letzten beiden sind Objekte mit relativem `file` und separat bestätigtem `sha256` in Hex. Externe Bilder brauchen stattdessen `image`, `source` und `license`. Eine fehlende eigene Datei als Referenz ohne Bytes zur Klärung aufnehmen. Das Werkzeug ruft keine externen URLs ab.
+- `npm run migration:stage -- QUELLE NEUES_ZIEL [FRÜHERE_QUELLE]` erstellt [lokal](../migration/archive.mjs) eine geschützte SQLite-Kopie mit Manifest und Medien, einen personenbezogenen Prüfbericht und eine zweite unabhängig geöffnete Wiederherstellung. Zielordner und Bericht nicht veröffentlichen. Die Konsole zeigt nur Zahlen und Status. Die optionale zweite Quelle liefert eine Änderungsliste einschließlich Entfernungen. Bei Fehler den gesamten unvollständigen Zielordner gesperrt lassen und mit neuem Ziel wiederholen.
+- Alle Klärfälle und Unterschiede einzeln bearbeiten. Im Wartungsfenster erneut sichern, letzte Differenzen bestätigen, dann den vollständigen finalen Stand in ein leeres Ziel pro Konto übertragen. [plan und transfer](../migration/transfer.mjs) erwarten die extern geprüfte Bindung von Alt-ID, Anbieter, Anbieterkennung, neuem Konto und dauerhaft vermerkter Geräte-UUID. Die Bindung muss von einer vertrauenswürdigen Stelle kommen. Die Bibliothek führt keine Identitätsprüfung beim Anbieter durch. Sie sperrt ungeklärte Einträge und nicht direkt verwendbare Originale. Für andere Formate oder übergroße Bilder erst eine separate JPEG-Kopie und Zuordnung genehmigen. Originale, historische Profile, Zeitstempel und externe Bildnachweise bleiben im Archiv. Keine unverifizierten URLs in der App laden. Der [PostgreSQL-Test](../mobile-prototype/test/postgres.test.mjs) prüft den vollständigen Auftrag inklusive Wiederholung, Fotovergleich und Ablehnung eines bereits belegten Ziels.
+- Zur Rückkehr nach Schreibbeginn beide Systeme anhalten, Geräte vollständig erfassen, Konflikte lösen, Gerätebestätigungen mit dem letzten Stand und Löschmarkierungen abgleichen. `returnCopy` erstellt eine neue Kopie je Konto. Eine bestätigte Löschung entfernt den Eintrag aus der Kopie. Geänderte Dateien, neue IDs, führende Nullen, Kontakte, verknüpfte Packungen oder neue Zustände erfordern Nacharbeit. Zusatzdaten samt Medien separat sichern. Bei Blockern kein Rückschalten. Keine Kontakte oder Freigaben in das alte öffentliche Datenmodell übertragen. Kontolöschungen auf Archiv und Rückkehrkopie anwenden. Vor einer tatsächlichen Rückkehr Speicherung, Dateizugriff und Anmeldung mit der reparierten Kopie prüfen.
+
+Grenzen der Probe sind die externe Bereitstellung des Bestands und der Identitätsnachweise, die Medienkonvertierung, der Vergleich mit dem tatsächlichen Altbetrieb und die produktive Umschaltung. Kein produktiver Schreibbefehl wird automatisch ausgeführt. Die bisherigen fünf offenen synthetischen Fälle bleiben absichtlich im ursprünglichen Test enthalten.
