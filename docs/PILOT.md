@@ -1,4 +1,18 @@
-# Familienpilot 0.8.0 · Build 10
+# Familienpilot: Quellstand 0.8.1 · Build 11
+
+## Lokaler Gesamtprüflauf am 29.12.2026
+
+**152 von 152 Prüfungen bestanden** am integrierten [Quellstand `cb5a668`](https://github.com/kai-franke/yummy-rater/commit/cb5a6686c553ce1c60d6ab1984655a4f3aa6fc0a) mit Node 24.24: 12 Migrationstests, 10 isolierte PGlite-Proben, 111 Mobile-Tests, 18 Chromium-Bedienfälle und ein getrennter Chromium-Kontomaskenlauf. `npm run test:pilot` exportierte außerdem Android, iOS und Web; native Bundles im **Demomodus**, nicht mit Staging-Zugang. Der kombinierte Kontomaskenlauf umfasst A7/A8/A12/A14/A15 inklusive veralteter Online-Freigaben und ausdrücklicher Änderung vor dem Speichern. Der vorherige Next.js-Buildfehler wurde behoben; Web-TypeScript und Deno Edge Function werden unabhängig geprüft.
+
+- Galerie (Q51–Q54): Offline-Auswahl, Zuschneiden, Drehen, EXIF-Filter, private Kopie, simulierte Wiederübertragung an ein zweites Gerät, Export und Widerruf geprüft. Echte Android-/iOS-Systemdialoge, HEIC, knapper Speicher und zwei physische Geräte sind noch abzunehmen.
+- Kontobindung (Q47–Q50): stabile Regalbindung, dieselbe Sammlung über mehrere nachgestellte Anmeldewege, Entzugssperre, synthetische Konflikt-/Kopierproben; siehe [REGALBINDUNG.md](REGALBINDUNG.md). Produktive Anbieterverknüpfung, Entknüpfung und Zusammenführung sind nicht freigegeben. Keine neue Migration auf einem Live-System angewendet.
+- **Keine signierte 0.8.1-APK:** Build 11 ist als Quellstand vorbereitet. Die bisherige private Testsignatur und das passende Android-Buildumfeld sind auf dem erreichbaren Entwicklungsrechner nicht verfügbar. Kein Ersatzschlüssel, kein APK-Branch, keine Deinstallation bestehender Versionen. Erst den bisherigen Schlüssel im autorisierten Buildumfeld verwenden, Zertifikat, Manifest, Version, ARM64 und Download nach [GERAETETEST.md](GERAETETEST.md) prüfen; dann den neuen Teststand getrennt veröffentlichen.
+
+Der folgende Stand 0.8.0 dokumentiert die bisherige veröffentlichte APK und deren historische Prüfungen.
+
+---
+
+## Familienpilot 0.8.0 · Build 10
 
 **Status am 29.12.2026** · Installierbarer Android-Teststand. Keine Freigabe zur Übernahme des Bestands oder für App-Stores. [APK für ARM64](https://github.com/kai-franke/yummy-rater/raw/refs/heads/android-0.8.0/Yummy-Rater-0.8.0-ARM64.apk) · [Prüfsumme](https://github.com/kai-franke/yummy-rater/blob/android-0.8.0/Yummy-Rater-0.8.0-ARM64.apk.sha256) · [Gerätetest](GERAETETEST.md) · [Abnahmekriterien](MVP.md)
 
