@@ -367,6 +367,9 @@ function Demo({ session, onLogout, invitation, clearInvite }) {
               {...{ lookupEnabled: setting.enabled, online, t, width, lang: data.lang }}
               item={current}
               contacts={data.sync.social?.contacts}
+              renderPhotoSharing={session.remote ? (onBusy) => (
+                <Contacts {...{ data, session, online, t, write }} reviewOnly onBusy={onBusy} />
+              ) : null}
               link={
                 current.saved &&
                 current.code &&
