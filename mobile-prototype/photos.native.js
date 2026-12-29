@@ -26,6 +26,7 @@ export function openPhotos(folder) {
 
   function keepCapture(uri) {
     const source = new File(uri);
+    if (source.size > 10 * 1024 * 1024) throw Error('large');
     if (!source.size) throw Error('No photo');
     directory.create({ idempotent: true });
     const name = 'pack-' + randomUUID() + '.jpg';

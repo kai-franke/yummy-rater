@@ -113,6 +113,8 @@ export function apply(server, command) {
     )
       return { server, skipped: true };
     if (!to) {
+      if (!merge && current && !equal(current, from))
+        return { server, conflict: { deleting: true, left: from, right: current, keys: ['deletion'] } };
       rows.delete(id);
       deleted[id] = { version, device: command.device };
     } else if (merge || !current) {
@@ -189,11 +191,14 @@ export function synchronize(data, loseReply = false) {
 
 export function resolve(data, choices) {
   const { sync, trial } = data;
-  const { left, right, keys, merge, version } = sync.conflict;
+  const { left, right, keys, merge, deleting, version } = sync.conflict;
   if (trial && version !== trial.server.version) return synchronize(data);
   const [head, ...rest] = sync.queue;
   let changes;
-  if (merge) {
+  if (deleting) {
+    if (![0, 1].includes(choices.deletion)) throw Error('Missing choice');
+    changes = [{ id: right.id, from: right, to: choices.deletion ? right : null }];
+  } else if (merge) {
     const [to] = linkPacks([left, right], left, right, choices);
     changes = [
       { id: left.id, from: left, to: personal([to])[0] },

@@ -7,6 +7,7 @@ export function useCloudSync(session, data, active, write) {
   const [status, set] = useState('');
   const [attempt, retry] = useState(0);
   const { remote, store } = session;
+  const failures = useRef(0);
   const running = useRef(Promise.resolve());
   const accept = useEffectEvent((before, after) => before === data && write(() => after));
   const again = () => retry((n) => n + 1);
@@ -19,6 +20,7 @@ export function useCloudSync(session, data, active, write) {
   }, [remote, active]);
   useEffect(() => {
     if (!remote || !active || data.sync.conflict) return;
+    let timer;
     let current = true;
     // Serialize foreground, reconnect and save events. Never install a response
     // over a newer local edit, a product draft or another account.
@@ -29,12 +31,16 @@ export function useCloudSync(session, data, active, write) {
         const next = await exchangeOne(data, remote, store.photos, () => current);
         if (!current) return;
         if (!accept(data, next)) return set('error');
+        failures.current = 0;
         set('done');
       } catch (error) {
+        if (current && error.message !== 'reauth' && failures.current < 3)
+          timer = setTimeout(again, [3000, 15000, 60000][failures.current++]);
         if (current) set(error.message === 'reauth' ? 'reauth' : 'error');
       }
     });
     return () => {
+      clearTimeout(timer);
       current = false;
     };
   }, [active, data, remote, store, attempt]);

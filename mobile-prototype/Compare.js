@@ -48,6 +48,7 @@ export function Compare({ left, right, keys, merge, t, lang, cancel, confirm }) 
   const [picked, pick] = useState({});
   const [missing, warn] = useState(false);
   const names = {
+    deletion: t('Eintrag inzwischen geändert', 'Entry has changed'),
     rating: t('Bewertung', 'Rating'),
     again: t('Wieder kaufen?', 'Buy again?'),
     note: t('Notiz', 'Note'),
@@ -87,7 +88,9 @@ export function Compare({ left, right, keys, merge, t, lang, cancel, confirm }) 
           <Label strong>{names[key]}</Label>
           {pair.map((p, i) => {
             const selected = picked[key] === i;
-            const text = value(p, key, lang, t) || t('Keine Angabe', 'Not set');
+            const text = key === 'deletion'
+              ? (i ? t('Neue Fassung behalten', 'Keep newer version') : t('Trotzdem löschen', 'Delete anyway'))
+              : value(p, key, lang, t) || t('Keine Angabe', 'Not set');
             const image = key === 'preview' ? { ...p, ownPhoto: null } : p;
             return (
               <Hit

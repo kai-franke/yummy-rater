@@ -344,3 +344,23 @@ test('Simulated Google and GitHub logins bind the first sync and subsequent read
   assert.deepEqual(restored.rows, confirmed.rows);
   assert.equal(restored.rows[0].rating, 5);
 });
+
+test('A11: a stale deletion needs a decision, missing local photos recover at equal revision', async (t) => {
+  const { remote } = await fixture(t);
+  const api = remote();
+  const files = photos();
+  files.install('pack-repair.jpg', new Uint8Array([255,216,255,217]));
+  const a = await exchangeOne(edit(start(101), {
+    ...lookup([], '036000291452'), rating: 4, ownPhoto: 'pack-repair.jpg'
+  }), api, files);
+  const fresh = photos();
+  await exchangeOne(a, api, fresh);
+  assert.ok(fresh.has('pack-repair.jpg'));
+  const b = await exchangeOne(start(102), api, files);
+  await exchangeOne(edit(b, { ...b.rows[0], note: 'new' }), api, files);
+  const conflict = await exchangeOne(enqueue(a, { ...a, rows: [] }), api, files);
+  assert.equal(conflict.sync.conflict.deleting, true);
+  assert.throws(() => resolve(conflict, {}));
+  const result = await exchangeOne(resolve(conflict, { deletion: 1 }), api, files);
+  assert.equal(result.rows[0].note, 'new');
+});

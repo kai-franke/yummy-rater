@@ -32,8 +32,8 @@ function PhotoDialog({ item, t, close, choose }) {
       pending.current = keepCapture(uri);
       preview(pending.current);
       fail(false);
-    } catch {
-      fail(true);
+    } catch (error) {
+      fail(error.message === 'large' ? 'large' : true);
     }
   }
   function accept() {
@@ -78,7 +78,7 @@ function PhotoDialog({ item, t, close, choose }) {
             )}
             {failed && (
               <Label accessibilityRole="alert" color={c.red}>
-                {t(
+                {failed === 'large' ? t('Bild größer als 10 MiB. Bitte erneut aufnehmen.', 'Over 10 MiB. Please retake the photo.') : t(
                   'Foto konnte nicht gesichert werden. Prüfe den Speicherplatz.',
                   'Could not store photo. Check available storage.',
                 )}

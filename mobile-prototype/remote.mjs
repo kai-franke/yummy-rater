@@ -11,10 +11,16 @@ function validate(reply, version, sync) {
     typeof reply.skipped !== 'boolean'
   )
     throw Error('invalid response');
+  if ((reply.ack && !sync.queue.length) || (reply.skipped && !reply.ack))
+    throw Error('unexpected receipt');
   if (reply.rows === undefined) return;
   if (
     !Array.isArray(reply.rows) ||
     !reply.deleted ||
+    Array.isArray(reply.deleted) ||
+    Object.values(reply.deleted).some((mark) =>
+      !Number.isSafeInteger(mark?.version) || mark.version < 1 ||
+      mark.version > reply.version || typeof mark.device !== 'string') ||
     typeof reply.deleted !== 'object' ||
     new Set(reply.rows.map((p) => p.id)).size !== reply.rows.length ||
     reply.rows.some(
@@ -59,7 +65,11 @@ export async function exchangeOne(data, remote, files, active = () => true) {
   let reply = await remote.exchange(args);
   validate(reply, sync.version, sync);
   if (!active()) throw Error('cancel');
-  if (!command && reply.version === sync.version && reply.rows === undefined) return data;
+  if (!command && reply.version === sync.version && reply.rows === undefined) {
+    // Restore a lost local file even if the server revision did not change.
+    await obtainPhotos(data.rows, remote, files, active);
+    return data;
+  }
   if (!reply.rows) throw Error('incomplete');
   for (let attempt = 0; command && !reply.ack; attempt++) {
     if (attempt === 3) throw Error('busy');

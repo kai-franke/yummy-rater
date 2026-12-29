@@ -2,6 +2,8 @@
 
 [Produkt](../PRODUCT.md) · [Umfang](MVP.md) · [Migration](MIGRATION.md)
 
+**Schritt 5 · Nachprüfung.** Bei einer Löschung gegen eine neuere Bearbeitung fragt die App nach. Sie lädt fehlende lokale Fotos auch bei unveränderter Revision nach und wiederholt vorübergehend fehlgeschlagene Übertragungen bis zu dreimal. Neue Aufnahmen über 10 MiB gelangen nicht in die Warteschlange. Geräteprüfung und Bereinigung im Bucket bleiben offen.
+
 Der Plan ordnet die Arbeit nach überprüfbaren Ergebnissen. Die Nummern A1–A13 beziehen sich auf die [Abnahmefälle](MVP.md).
 
 **Aktueller Stand.** Der [Expo-Prototyp](../mobile-prototype/README.md) öffnet nach der Einrichtung das Regal in Design B. Die lokalen Prüfungen decken den Umzug mit Testdaten, die Kontoauswahl, das Bewerten mit und ohne Barcode und den Abgleich zweier simulierter Geräte ab. Im [Gerätetest](GERAETETEST.md) unter Android 11 führten virtuelle Kamera, manuelle Eingabe und Kachel zum selben Produkt. Auch nach dem Beenden und Neustarten der App im Flugmodus blieben eigene und simulierte fremde Bewertungen getrennt. Auf einem iPhone und einem Android-Telefon stehen noch Versuche mit echten Packungen und ein Neustart im Flugmodus aus. Für den Pilotbetrieb ist der Umgang mit den Diagnoseereignissen von ML Kit zu klären.
