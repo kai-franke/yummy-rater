@@ -2,7 +2,7 @@
   "expo": {
     "name": "Yummy Rater – Prototyp",
     "slug": "yummy-rater-prototype",
-    "version": "0.8.0",
+    "version": "0.8.1",
     "scheme": "app.yummyrater.prototype",
     "icon": "./assets/icon.png",
     "locales": {
@@ -38,14 +38,14 @@
     ],
     "ios": {
       "bundleIdentifier": "app.yummyrater.prototype",
-      "buildNumber": "10",
+      "buildNumber": "11",
       "infoPlist": {
         "CFBundleAllowMixedLocalizations": true
       },
       "supportsTablet": true
     },
     "android": {
-      "versionCode": 10,
+      "versionCode": 11,
       "package": "app.yummyrater.prototype",
       "allowBackup": false,
       "blockedPermissions": [
@@ -58,7 +58,12 @@
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.READ_MEDIA_VIDEO",
-        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.ACCESS_MEDIA_LOCATION",
+        "android.permission.MANAGE_EXTERNAL_STORAGE",
+        "android.permission.MANAGE_MEDIA",
+        "android.permission.WRITE_MEDIA_STORAGE"
       ]
     },
     "web": {

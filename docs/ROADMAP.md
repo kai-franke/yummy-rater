@@ -4,11 +4,11 @@
 
 ## Übergabe für die nächste Entwicklung
 
-Die acht Entscheidungen aus Runde 1 sind als [Q47–Q54](REQUIREMENTS.md) bestätigt. [Galerieauswahl und mehrere Anmeldewege](GALERIE-UND-ZUGAENGE.md) beschreibt die Arbeitspakete und Abhängigkeiten. [A14–A17](MVP.md) sind neue, noch ausstehende Abnahmefälle. Ausgangspunkt bleibt 0.8.0, Android Build 10.
+Die acht Entscheidungen aus Runde 1 sind als [Q47–Q54](REQUIREMENTS.md) bestätigt. [Galerieauswahl und mehrere Anmeldewege](GALERIE-UND-ZUGAENGE.md) beschreibt die Arbeitspakete und Abhängigkeiten. Für [A14–A17](MVP.md) stehen lokale Proben und physische Abnahme getrennt. Ausgangsbasis für die Updateprobe ist die veröffentlichte 0.8.0, Android Build 10.
 
-1. Zunächst Paket 1 mit A14 beginnen, danach Paket 2 mit privater Synchronisierung, Export und Widerruf prüfen. Vorgeschlagener Android-Teststand ist 0.8.1, Build 11.
-2. Paket 3 kann unabhängig starten. Vor jedem Entknüpfen die kaskadierende Löschung des Regals über die Anbieteridentität ablösen und den Updatepfad mit offenen Offline-Aufträgen prüfen. Danach Pakete 4–6 mit A15 und A16.
-3. Pakete 7–8 mit A17 nachrangig behandeln. Vor dem Zusammenführen die Regeln für widersprüchliche Freigaben und die Rückkehr bei Abbruch klären. Nur synthetische Konten verwenden.
+1. Pakete 1–2: Galerie, Bearbeitung und private Weitergabe sind lokal implementiert. A14 ist im Chromium-Produktablauf einschließlich simuliertem Zweitgerät und ZIP geprüft. Als Nächstes auf zwei echten Telefonen testen. Der Quellstand für 0.8.1, Build 11 ist vorbereitet; signierte ARM64-APK und physische A14-Abnahme stehen aus.
+2. Kontobindung und Mehrfachzugänge: Die [Regalbindungsproben](REGALBINDUNG.md) dokumentieren die lokale Updateprobe, den Nur-Lese-Status und den Hinweis zu bestätigten Anmeldewegen. Hinzufügen und Entfernen nicht aktivieren, bevor isolierte Anbietertests und Sitzungsnachweise bestanden sind.
+3. A17: Vorschau, Sicherungen und bewusste Konfliktwahl wurden mit synthetischen Konten bis zu einer getrennten privaten Testkopie erprobt. Das ist keine echte Kontozusammenführung. Geräteinventar, Anbietertransfer, Rechteentscheidung und Wiederanmeldung bleiben offen.
 
 Noch zu klären sind insbesondere der Umgang mit verlorenen Anmeldewegen und der Austausch eines bereits freigegebenen Fotos im Offlinebetrieb. Die bisherigen Pilotprüfungen bleiben offen.
 
