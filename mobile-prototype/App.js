@@ -278,6 +278,8 @@ function Demo({ session, onLogout, invitation, clearInvite }) {
                 onLanguage,
                 account,
                 onLogout,
+                checkAccess: session.remote?.accessStatus,
+                online,
                 lang: data.lang,
                 devices: !firstUse && data.trial && (
                   <DeviceSettings

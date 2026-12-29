@@ -412,7 +412,7 @@ test('A15: an upgraded client opens the original SQLite/photo namespace via a se
       const path=new URL(url).pathname;
       calls.push(path);
       if (path.endsWith('/user')) return Response.json({id:userId,identities});
-      if (path.endsWith('/yummy_shelf_context')) return Response.json(reply);
+      if (path.endsWith('/yummy_shelf_context') || path.endsWith('/yummy_access_status')) return Response.json(reply);
       if (path.endsWith('/yummy_sync')){
         assert.equal(JSON.parse(opt.body).p_identity,shelf);
         return Response.json({identity:shelf});
@@ -431,9 +431,11 @@ test('A15: an upgraded client opens the original SQLite/photo namespace via a se
   await remote.exchange({});
   await remote.download('pack-test.jpg');
   assert.equal(calls.at(-1),'/storage/v1/object/authenticated/yummy-photos/'+shelf+'/pack-test.jpg');
+  assert.deepEqual(await remote.accessStatus(),['email','google']);
+  reply={...reply,subject:alt};
+  await assert.rejects(remote.accessStatus(),/identity/);
   auth.signOut();
   await assert.rejects(remote.exchange({}),/cancel/);
-  reply={...reply,subject:alt};
   await assert.rejects(auth.signIn('google'),/identity/);
 });
 

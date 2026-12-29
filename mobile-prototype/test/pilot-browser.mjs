@@ -41,6 +41,7 @@ test('A7–A8, A12, A15: synthetic native account screens in a separate web buil
   let social={identity,etag:'1',name:null,contacts:[],incoming:[]};
   const store={load(){},lookupPreference:()=>'no',persist(){},photos:{has:()=>false,discardPhoto(){}},destroy(){window.destroyed=true}};
   const remote={
+    accessStatus:async()=>['email','google'],
     account:async op=>op==='finish'?{erased:true}:{receipt:'x',objects:[],closing:op==='close'},
     exchange:async()=>({version:1,device:'a',operation:null,ack:false,skipped:false}),
     social:async(op,args)=>{
@@ -101,6 +102,9 @@ test('A7–A8, A12, A15: synthetic native account screens in a separate web buil
     await visible('Weitere bestätigte Zugänge für dieses Regal: Google');
     await press('Persönliche Einstellungen');
     await visible('Bestätigte Anmeldewege: E-Mail, Google');
+    await visible('Hinzufügen und Entfernen sind in diesem Teststand gesperrt.');
+    await press('Zugang online prüfen');
+    await visible('Kein Anmeldeweg wurde geändert.');
     await press('Kontakte und Freigaben');
     await page.type('input[aria-label="Dein Anzeigename"]', 'Mia');
     await press('Anzeigenamen speichern');
