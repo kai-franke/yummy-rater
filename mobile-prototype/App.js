@@ -15,6 +15,7 @@ import { ArrowLeft, ScanBarcode } from 'lucide-react-native';
 import { lookup, saveEntry, removeEntry, withoutBarcode } from './catalog.mjs';
 import { sessions, watchSession } from './store';
 import SignIn, { providerName } from './SignIn';
+import { dismissMethodNotice } from './accounts.mjs';
 import { c, common as s, row, grow, Action, Label, Hit, PhotoContext } from './ui';
 import Collection from './Collection';
 import Ownership from './Ownership';
@@ -159,6 +160,7 @@ function Demo({ session, onLogout, invitation, clearInvite }) {
   const onLanguage = () => commit({ ...data, lang: data.lang === 'de' ? 'en' : 'de' });
   const scan = () => navigate('scan');
   const home = screen === 'collection';
+  const methodNotice = data.sync.binding?.notice ?? [];
   const network = useNetworkState();
   const online = network.isConnected === true && network.isInternetReachable !== false;
   useDeviceSync(data, home && online, write);
@@ -202,11 +204,16 @@ function Demo({ session, onLogout, invitation, clearInvite }) {
         }}
       >
         <View style={{ maxWidth: max, width: '100%', gap: 12 }}>
-          {home && session.addedMethods?.length > 0 && (
-            <Label accessibilityLiveRegion="polite">
-              {t('Weitere bestätigte Zugänge für dieses Regal: ', 'Additional verified sign-in methods for this shelf: ')}
-              {session.addedMethods.map(method => providerName(method, t)).join(', ')}
-            </Label>
+          {home && methodNotice.length > 0 && (
+            <View style={s.panel}>
+              <Label accessibilityLiveRegion="polite">
+                {t('Weitere bestätigte Zugänge für dieses Regal: ', 'Additional verified sign-in methods for this shelf: ')}
+                {methodNotice.map(method => providerName(method, t)).join(', ')}
+              </Label>
+              <Action onPress={() => write(() => dismissMethodNotice(data,methodNotice))}>
+                {t('Hinweis ausblenden', 'Dismiss notice')}
+              </Action>
+            </View>
           )}
           {!home && !firstUse && !busy && (
             <View style={s.spread}>
@@ -276,7 +283,7 @@ function Demo({ session, onLogout, invitation, clearInvite }) {
                 firstUse,
                 t,
                 onLanguage,
-                account,
+                account: data.sync.binding ? { ...account, methods:data.sync.binding.methods } : account,
                 onLogout,
                 checkAccess: session.remote?.accessStatus,
                 online,

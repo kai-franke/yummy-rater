@@ -1,4 +1,5 @@
 import { inspect } from './ownership.mjs';
+import { rememberMethods } from './accounts.mjs';
 import { refreshSharing } from './social.mjs';
 import React, { useEffect, useRef, useState, useEffectEvent } from 'react';
 import { AppState, View } from 'react-native';
@@ -11,7 +12,8 @@ export function useCloudSync(session, data, active, write, destroy) {
   const { remote, store } = session;
   const failures = useRef(0);
   const running = useRef(Promise.resolve());
-  const accept = useEffectEvent((before, after) => before === data && write(() => after));
+  const accept = useEffectEvent((before, after) =>
+    before === data && write(() => rememberMethods(after, remote.currentAccount?.())));
   const again = () => retry((n) => n + 1);
   useEffect(() => {
     if (!remote || !active) return;

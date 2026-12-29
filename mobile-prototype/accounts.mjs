@@ -48,6 +48,28 @@ export function storageNames(id) {
   };
 }
 
+// Keep newly proven methods pending in the same durable account-local write as
+// the binding. Learning a method is not evidence that a person saw the banner.
+export function rememberMethods(data, account) {
+  if (!account?.shelf) return data;
+  const old = data.sync.binding;
+  if (old && (old.subject !== account.subject || old.shelf !== account.shelf))
+    throw Error('identity');
+  const methods = account.methods;
+  // A pre-notice binding could already have swallowed a method on restore.
+  const known = Array.isArray(old?.notice) ? old.methods : [account.localProvider];
+  const notice = [...new Set([...(old?.notice ?? []), ...methods.filter(p => !known.includes(p))])]
+    .filter(p => methods.includes(p));
+  if (old && JSON.stringify([old.methods,old.notice]) === JSON.stringify([methods,notice])) return data;
+  return { ...data, sync: { ...data.sync, binding: { subject: account.subject, shelf: account.shelf, methods, notice } } };
+}
+
+export function dismissMethodNotice(data, shown) {
+  const binding = data.sync.binding;
+  if (!binding?.notice?.length) return data;
+  return { ...data, sync: { ...data.sync, binding: { ...binding, notice: binding.notice.filter(p => !shown.includes(p)) } } };
+}
+
 // A saved pointer only opens an already initialized collection in the same auth mode.
 export function accountSessions(auth, device) {
   function open(account, lang, resume) {
@@ -60,18 +82,8 @@ export function accountSessions(auth, device) {
       }
       if (!Array.isArray(data.rows) || !['en', 'de'].includes(data.lang)) throw Error('storage');
       let prepared = setupSync(data, account.id, !!auth.demo, device.newDevice);
-      let addedMethods = [];
       if (account.shelf) {
-        const old = prepared.sync.binding;
-        if (old && (old.subject !== account.subject || old.shelf !== account.shelf))
-          throw Error('identity');
-        const methods = account.methods;
-        const known = old?.methods ?? [account.localProvider];
-        if (!resume) addedMethods = methods.filter(method => !known.includes(method));
-        if (!old || JSON.stringify(old.methods) !== JSON.stringify(methods)) {
-          prepared = { ...prepared, sync: { ...prepared.sync,
-            binding: { subject: account.subject, shelf: account.shelf, methods } } };
-        }
+        prepared = rememberMethods(prepared, account);
       } else if (prepared.sync.binding) {
         // Never reopen an already bound store from an unverified legacy namespace.
         throw Error('identity');
@@ -79,7 +91,7 @@ export function accountSessions(auth, device) {
       if (prepared !== data) store.persist(prepared);
       data = prepared;
       if (!resume) device.select(account.id);
-      return { account, store, data, addedMethods, remote: auth.remote?.(account.id) };
+      return { account, store, data, remote: auth.remote?.(account.id) };
     } catch (error) {
       store.close?.();
       throw error;
