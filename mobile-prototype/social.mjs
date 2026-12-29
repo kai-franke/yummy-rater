@@ -48,7 +48,8 @@ export async function refreshSharing(data, remote, files, active) {
     if (!file || files.has(file)) continue;
     const bytes = await remote.sharedPhoto(p.owner, p.photo);
     if (!active()) throw Error('cancel');
-    files.install(file, bytes);
+    await files.install(file, bytes, active);
+    if (!active()) throw Error('cancel');
   }
   return data;
 }

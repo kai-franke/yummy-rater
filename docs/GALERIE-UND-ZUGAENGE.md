@@ -1,6 +1,6 @@
 # Eigene Produktfotos und mehrere Anmeldewege
 
-**Produktentscheidungen der ersten Runde bestätigt · Umsetzung ausstehend** · [Roadmap](ROADMAP.md) · [Anforderungen](REQUIREMENTS.md) · [Abnahme](MVP.md)
+**Produktentscheidungen bestätigt · Galerie lokal geprüft · physische Abnahme offen** · [Roadmap](ROADMAP.md) · [Anforderungen](REQUIREMENTS.md) · [Abnahme](MVP.md)
 
 ## Implementierungsstand · Galerie
 
@@ -9,6 +9,10 @@ Der Produkteintrag bietet „Foto aufnehmen“ und „Aus Galerie wählen“. Er
 Kamera und Galerie nutzen denselben Decoder und JPEG-Encoder (Qualität 0,80; längste Seite maximal 1.600/400 Pixel). Erst nach einer zusätzlichen Prüfung, Entfernung von JPEG-Metadaten und Größenlimit gelangen die beiden neuen Kopien in den privaten App-Speicher. Vorschauen sind auf dem erzeugenden Telefon lokale Begleitdateien; in der HTML-Demo liegen kleine Vorschauen im Arbeitsspeicher. Weder Galerieoriginal noch EXIF-Vorschau werden übertragen. Der Dialog nennt bekannte Fotoempfänger und warnt offline vor unvollständigem Freigabestand. Ein nach Android-Prozessverlust nicht mehr zuordenbares Auswahlergebnis wird nicht still in ein anderes Regal übernommen.
 
 **Lokal geprüft:** A14 im gebündelten Chromium-Prototyp mit synthetischem JPEG (1.800 × 900, EXIF-Ausrichtung 6, künstlicher GPS-Eintrag): offline auswählen → 800 × 1.600, drehen → 1.600 × 800, links zuschneiden → 1.600 × 889, Vorschau 400 × 222. Vollbild 12.148 Byte, Vorschau 2.280 Byte bei diesem einfachen Motiv ohne EXIF; der Zielbereich ist keine Mindestgröße. Offline-Neustart und abgebrochener Ersatz lassen Sammlung bzw. gespeichertes Foto intakt. Bilddatei des Dateidialogs bytegleich. Prüfbefehl nach dem Webexport: `cd mobile-prototype && node --test --test-name-pattern='^A14:' test/camera.mjs`.
+
+**Privater Fototransfer, lokale Probe:** Die gespeicherten Vollbild-Bytes aus genau diesem Chromium-Durchlauf werden beim unterbrochenen Upload erneut verwendet und unverändert auf ein zweites simuliertes Gerät sowie ins echte ZIP übernommen. Nur die Vollbildkopie gelangt in den simulierten Storage, nicht Original oder Vorschau. Die lokale Empfängersammlung liest die gezielt freigegebenen Bytes, exportiert sie nicht und entfernt sie beim Widerruf. Die bestehende PostgreSQL-Probe prüft die zugehörigen Zugriffsregeln unabhängig davon. Auf nativen Geräten wird die kleine Anzeige-Kopie nach dem Download lokal erzeugt, bevor die Übernahme als beendet gilt. Bei Kontowechsel während des Dateilesens startet kein weiterer Upload. Fehler beim Schreiben bewahren die Warteschlange bzw. lösen einen erneuten Leseversuch aus.
+
+Die effektive Expo-Konfiguration wurde mit `expo config --type introspect` geprüft: Android Kamera vorhanden, Audio und Medien-Vollzugriffe explizit entfernt; iOS Kamera-Beschreibung vorhanden, keine allgemeine Foto- oder Mikrofonabfrage. Das ersetzt keine Manifestprüfung einer signierten APK.
 
 **Noch physisch prüfen:** Systemdialog, Kamera, HEIC/iCloud, Android-Aktivitätsneustart, wenig Speicher, Bildschirmleser, zwei echte Telefone und bestehende Installation mit gleicher Testsignatur. Ein erfolgreicher Expo-Bundle-Export ist keine APK und kein Gerätetest.
 
