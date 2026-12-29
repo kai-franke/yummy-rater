@@ -463,13 +463,45 @@ test('A15: a second method reuses the 0.8 SQLite queue and file namespace; chang
   const next=sessions.activate(identity,'en');
   assert.deepEqual(next.store.names,names);
   assert.deepEqual(next.data.sync.queue,pending.sync.queue);
-  assert.deepEqual(next.addedMethods,['google']);
+  assert.deepEqual(next.data.sync.binding.notice,['google']);
   assert.equal(next.data.rows[0].ownPhoto,'pack-local.jpg');
   next.store.close();
   const resumed=sessions.restore();
-  assert.deepEqual(resumed.addedMethods,[]);
+  assert.deepEqual(resumed.data.sync.binding.notice,['google']);
   assert.equal(resumed.data.lang,'de');
   resumed.store.close();
   identity={...identity,subject:'00000000-0000-4000-8000-000000000022'};
   assert.throws(()=>sessions.activate(identity,'en'),/identity/);
+});
+
+test('Q47: token refresh discovers a new method, restart retains notice until explicitly dismissed', async () => {
+  const localId='pilot-'+project+'-email-'+identityId;
+  const googleId='00000000-0000-4000-8000-000000000033';
+  let saved={id:localId,refresh:'old',shelf:identityId,subject:userId,method:'email',methods:['email']};
+  const auth=supabaseAuth(project,key,{
+    stableShelves:true,vault:{read:()=>saved,write:v=>(saved=v),clear:()=>{saved=undefined}},
+    request:async(url)=>{
+      const path=new URL(url).pathname;
+      if (path.endsWith('/token')) return Response.json({access_token:'now',refresh_token:'new',expires_in:3600});
+      if (path.endsWith('/user')) return Response.json({id:userId,identities:[
+        {provider:'email',user_id:userId,identity_id:identityId},
+        {provider:'google',user_id:userId,identity_id:googleId}]});
+      if (path.endsWith('/yummy_shelf_context')) return Response.json({
+        subject:userId,shelf:identityId,local_identity:identityId,local_provider:'email',methods:['email','google']});
+      return Response.json({identity:identityId});
+    },
+  });
+  let disk={rows:[],lang:'de',sort:'latest',sync:{account:localId,device:googleId,version:0,sequence:0,queue:[],
+    binding:{subject:userId,shelf:identityId,methods:['email'],notice:[]}}};
+  const device={selected:()=>localId,open:()=>({load:()=>structuredClone(disk),persist:v=>{disk=structuredClone(v)}})};
+  const open=()=>accountSessions(auth,device).restore();
+  await open().remote.exchange({});
+  assert.deepEqual(saved.methods,['email','google']);
+  assert.deepEqual(open().data.sync.binding.notice,['google']);
+  // Process can be killed before the shelf or its banner ever becomes visible.
+  assert.deepEqual(open().data.sync.binding.notice,['google']);
+  const {dismissMethodNotice}=await import('../accounts.mjs');
+  const current=open(); current.store.persist(dismissMethodNotice(current.data,['google']));
+  assert.deepEqual(open().data.sync.binding.notice,[]);
+  assert.deepEqual(open().data.sync.binding.methods,['email','google']);
 });

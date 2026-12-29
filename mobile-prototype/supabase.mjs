@@ -236,6 +236,7 @@ export function supabaseAuth(
       account: (op, confirmation = null) =>
         bound(identity => authorized('/rest/v1/rpc/yummy_account', { who: identity, op, confirmation })),
       ...(stableShelves && {
+        currentAccount: () => { check(); return access?.id === id ? restore(id) : null; },
         accessStatus: () => bound(async identity => {
           const value = await authorized('/rest/v1/rpc/yummy_access_status', {});
           const saved = vault.read();

@@ -53,8 +53,8 @@ test('A7–A8, A12, A15: synthetic native account screens in a separate web buil
       if(op!=='read') social.etag+='a';
       return JSON.parse(JSON.stringify(social));
     }};
-  const data={rows,lang:'de',sort:'latest',sync:{account:account.id,queue:[],device:'a',version:1,ticket:'x'}};
-  export const sessions={restore:()=>({account,store,remote,data,addedMethods:['google']}),signOut(){}};
+  const data={rows,lang:'de',sort:'latest',sync:{account:account.id,queue:[],device:'a',version:1,ticket:'x',binding:{methods:['email','google'],notice:['google']}}};
+  export const sessions={restore:()=>({account,store,remote,data}),signOut(){}};
   export function watchSession(){}
   `,
   );
@@ -100,6 +100,8 @@ test('A7–A8, A12, A15: synthetic native account screens in a separate web buil
   try {
     await visible('Synchronisiert');
     await visible('Weitere bestätigte Zugänge für dieses Regal: Google');
+    await press('Hinweis ausblenden');
+    await page.waitForFunction(()=>!document.body.innerText.includes('Weitere bestätigte Zugänge'));
     await press('Persönliche Einstellungen');
     await visible('Bestätigte Anmeldewege: E-Mail, Google');
     await visible('Hinzufügen und Entfernen sind in diesem Teststand gesperrt.');
