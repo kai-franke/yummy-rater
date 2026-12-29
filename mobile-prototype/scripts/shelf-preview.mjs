@@ -1,10 +1,13 @@
 // Synthetic A17 rehearsal only. No live adapter, mutation method, file input,
 // OAuth operation or grant application is available from this module.
 import { isDeepStrictEqual } from 'node:util';
+import { createHash } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 import { strFromU8, unzipSync } from 'fflate';
 import { codes, gtin, validateCodes } from '../catalog.mjs';
-import { differences } from '../packs.mjs';
+import { copyField, differences, fields as productFields } from '../packs.mjs';
 import { archive } from '../ownership.mjs';
+import { openCollection } from '../offline.mjs';
 
 const validId = id => typeof id === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id);
 function verified(proof) {
@@ -36,7 +39,7 @@ async function restoreCopy(source, proof) {
     if (!bytes?.length || !original || !Buffer.from(bytes).equals(Buffer.from(original))) throw Error('photo mismatch');
     pictures.set(p.ownPhoto,bytes);
   }
-  return { entries:restored.entries, contacts:restored.contacts, pictures };
+  return { entries:restored.entries, contacts:restored.contacts, pictures, preferences:restored.preferences };
 }
 
 function overlaps(a,b) {
@@ -64,24 +67,113 @@ function overlaps(a,b) {
     if (!ambiguous) {
       const [left,right]=component.map(items=>items[0]);
       fields=differences(left,right);
+      if (!isDeepStrictEqual(left.off ?? null,right.off ?? null)) fields.push('off');
       if (left.ownPhoto && left.ownPhoto===right.ownPhoto &&
           !Buffer.from(a.pictures.get(left.ownPhoto)).equals(Buffer.from(b.pictures.get(right.ownPhoto))))
         fields.push('ownPhoto');
     }
-    groups.push({ left:ids[0],right:ids[1],ambiguous,fields:[...new Set(fields)] });
+    groups.push({ key:JSON.stringify(ids),left:ids[0],right:ids[1],ambiguous,fields:[...new Set(fields)] });
   }
   return {overlaps:groups,only};
 }
 
-export async function previewShelves(left,right) {
+async function prepare(left,right,signal) {
+  signal?.throwIfAborted();
   const a=verified(await left.observe()), b=verified(await right.observe());
   if (a.subject===b.subject || a.shelf===b.shelf) throw Error('two different verified shelves required');
-  const copies=[await restoreCopy(left,a), await restoreCopy(right,b)];
+  const first=await restoreCopy(left,a);
+  signal?.throwIfAborted();
+  const copies=[first, await restoreCopy(right,b)];
+  signal?.throwIfAborted();
   if (!isDeepStrictEqual(a,await left.observe()) || !isDeepStrictEqual(b,await right.observe()))
     throw Error('changed while preparing preview');
   const sides=copies.map(({entries,pictures,contacts})=>({
     products:entries.length, photos:pictures.size, contacts:contacts.length,
     allGrants:contacts.filter(c=>c.all).length, selectedGrants:contacts.reduce((n,c)=>n+c.items.length,0),
   }));
-  return {sides,...overlaps(...copies),grantsToApply:0,canApply:false};
+  const digest = createHash('sha256');
+  digest.update(JSON.stringify([a,b]));
+  for (const {entries,pictures,contacts,preferences} of copies) {
+    digest.update(JSON.stringify([entries,contacts,preferences]));
+    for (const name of [...pictures.keys()].sort())
+      digest.update(JSON.stringify([name,createHash('sha256').update(pictures.get(name)).digest('hex')]));
+  }
+  const report={sides,...overlaps(...copies),grantsToApply:0,canApply:false,evidence:digest.digest('hex')};
+  return {copies,report};
+}
+
+export async function previewShelves(left,right) { return (await prepare(left,right)).report; }
+
+// Exercise explicit decisions only in a NEW, private, in-memory database.
+// This does not transfer a provider, modify the chosen account, or copy any grants.
+export async function rehearseShelfCopy(left,right,decision,signal) {
+  const {copies,report}=await prepare(left,right,signal);
+  if (decision?.evidence!==report.evidence) throw Error('stale preview');
+  const target=['left','right'].indexOf(decision.target), source=1-target;
+  if (target<0 || decision.privateCopy!==true) throw Error('choose a private test copy');
+  if (report.overlaps.some(g=>g.ambiguous)) throw Error('ambiguous group');
+  const scopes=['left','right'], choices=decision.choices ?? {};
+  const conflicts=report.overlaps.filter(g=>g.fields.length);
+  if (!isDeepStrictEqual(Object.keys(choices).sort(),conflicts.map(g=>g.key).sort()))
+    throw Error('missing or unexpected group choice');
+  const index=copies.map(c=>new Map(c.entries.map(p=>[p.id,p])));
+  const photos=new Map(), rows=[], used=new Set();
+  const names=copies.map((c,i)=>new Map([...c.pictures.keys()].sort().map((p,j)=>[p,'pack-trial-'+i+'-'+(j+1)+'.jpg'])));
+  const assigned=new Map();
+  for (const g of report.overlaps) {
+    const pair=scopes.map((s,i)=>index[i].get(g[s][0]));
+    const picks=choices[g.key] ?? {};
+    if (!isDeepStrictEqual(Object.keys(picks).sort(),[...g.fields].sort()) ||
+        Object.values(picks).some(v=>!scopes.includes(v))) throw Error('missing or unexpected field choice');
+    // Do not silently drop newly introduced product metadata in an overlapping pair.
+    const modeled=new Set(['id','code','aliases','saved','order','off','manual',...Object.values(productFields).flat()]);
+    if ([...new Set(pair.flatMap(Object.keys))].some(k=>!modeled.has(k) && !isDeepStrictEqual(pair[0][k],pair[1][k])))
+      throw Error('unsupported field requires review');
+    const manualKeys=new Set(pair.flatMap(p=>Object.keys(p.manual ?? {})));
+    if ([...manualKeys].some(k=>!Object.hasOwn(productFields,k) && pair[0].manual?.[k]!==pair[1].manual?.[k]))
+      throw Error('unsupported manual field requires review');
+    let p=structuredClone(pair[target]);
+    for (const field of g.fields) {
+      const chosen=pair[scopes.indexOf(picks[field])];
+      if (field==='off') p.off=chosen.off;
+      else p=copyField(p,chosen,field);
+    }
+    const barcodes=new Map();
+    for (const code of [...codes(pair[target]),...codes(pair[source])]) if (!barcodes.has(gtin(code))) barcodes.set(gtin(code),code);
+    [p.code,...p.aliases]=barcodes.values();
+    assigned.set(pair[target].id,{p,photoSide:picks.ownPhoto ? scopes.indexOf(picks.ownPhoto) : target});
+  }
+  function stage(p,side) {
+    const next=structuredClone(p);
+    if (used.has(next.id)) {
+      let n=1;
+      while (used.has('trial-import-'+n) || index[target].has('trial-import-'+n) || index[source].has('trial-import-'+n)) n++;
+      next.id='trial-import-'+n;
+    }
+    used.add(next.id);
+    if (next.ownPhoto) {
+      const original=next.ownPhoto;
+      next.ownPhoto=names[side].get(original);
+      photos.set(next.ownPhoto,copies[side].pictures.get(original));
+    }
+    rows.push(next);
+  }
+  for (const original of copies[target].entries) {
+    const merged=assigned.get(original.id);
+    stage(merged?.p ?? original, merged?.photoSide ?? target);
+  }
+  for (const id of report.only[source]) stage(index[source].get(id),source);
+  validateCodes(rows);
+  signal?.throwIfAborted();
+  const db=new DatabaseSync(':memory:');
+  try {
+    const collection=openCollection({execSync:s=>db.exec(s),runSync:(s,...v)=>db.prepare(s).run(...v),
+      getAllSync:(s,...v)=>db.prepare(s).all(...v)});
+    const prefs=copies[target].preferences;
+    collection.persist({rows,lang:prefs.language,sort:prefs.sort});
+    const readback=collection.load();
+    if (!isDeepStrictEqual(readback.rows,JSON.parse(JSON.stringify(rows)))) throw Error('copy verification failed');
+    signal?.throwIfAborted();
+    return {rows:readback.rows,photos,contacts:[],canPublish:false};
+  } finally { db.close(); }
 }
