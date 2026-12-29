@@ -13,10 +13,13 @@ export default function Preferences({
   onLanguage,
   account,
   onLogout,
+  checkAccess,
+  online,
   devices,
 }) {
   const [confirm, ask] = useState(false);
   const [failed, fail] = useState(false);
+  const [probe, setProbe] = useState(null);
   return (
     <View style={{ gap: 20 }}>
       {firstUse ? (
@@ -109,10 +112,33 @@ export default function Preferences({
       {devices}
       <View style={s.panel}>
         {account.methods && (
-          <Label>
-            {t('Bestätigte Anmeldewege: ', 'Verified sign-in methods: ')}
-            {account.methods.map(method => providerName(method, t)).join(', ')}
-          </Label>
+          <>
+            <Label>
+              {t('Bestätigte Anmeldewege: ', 'Verified sign-in methods: ')}
+              {(probe?.methods ?? account.methods).map(method => providerName(method, t)).join(', ')}
+            </Label>
+            <Label color={c.subtle}>
+              {t('Hinzufügen und Entfernen sind in diesem Teststand gesperrt. Dein letzter Zugang bleibt erhalten.',
+                'Adding and removing methods is disabled in this test build. Your last sign-in method is kept.')}
+            </Label>
+            {checkAccess && (
+              <Action disabled={!online || probe?.pending} onPress={async () => {
+                setProbe({ pending: true });
+                try { setProbe({ methods: await checkAccess() }); }
+                catch { setProbe({ failed: true }); }
+              }}>
+                {t('Zugang online prüfen', 'Check sign-in online')}
+              </Action>
+            )}
+            {probe?.methods && <Label accessibilityLiveRegion="polite">
+              {t('Zugang zu diesem Regal bestätigt. Kein Anmeldeweg wurde geändert.',
+                'Access to this shelf confirmed. No sign-in method was changed.')}
+            </Label>}
+            {probe?.failed && <Label accessibilityRole="alert">
+              {t('Zugang nicht bestätigt. Bitte erneut anmelden. Dein Regal bleibt unverändert.',
+                'Access could not be confirmed. Please sign in again. Your shelf is unchanged.')}
+            </Label>}
+          </>
         )}
         <Label strong>
           {(account.name ? t('Testkonto ', 'Test account ') + account.name + ' · ' : '') +

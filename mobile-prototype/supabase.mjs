@@ -235,6 +235,17 @@ export function supabaseAuth(
       },
       account: (op, confirmation = null) =>
         bound(identity => authorized('/rest/v1/rpc/yummy_account', { who: identity, op, confirmation })),
+      ...(stableShelves && {
+        accessStatus: () => bound(async identity => {
+          const value = await authorized('/rest/v1/rpc/yummy_access_status', {});
+          const saved = vault.read();
+          if (!saved || saved.id !== id || value?.subject !== saved.subject || value.shelf !== identity ||
+            !Array.isArray(value.methods) || !value.methods.length ||
+            new Set(value.methods).size !== value.methods.length || !value.methods.every(p => providers.includes(p)))
+            throw Error('identity');
+          return [...value.methods];
+        }),
+      }),
       erased: (ticket) => send('/rest/v1/rpc/yummy_erased', { ticket }),
       removeFiles(prefixes) {
         if (!prefixes.length || prefixes.some(p => !photoName.test(p.slice(37)))) throw Error('photo');

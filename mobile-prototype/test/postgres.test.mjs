@@ -667,3 +667,19 @@ for (const [firstMethod, secondMethod] of [
     assert.equal(reopened.rows[0].name,'Mein Regal');
   });
 }
+
+test('A16 preflight only observes an existing shelf; it cannot provision, link, unlink or read another session', async (t) => {
+  const {db,select,remote}=await fixture(t);
+  const observe=async()=> (await db.query('select public.yummy_access_status() as status')).rows[0].status;
+  assert.equal(await observe(),null);
+  await remote().exchange({p_device:uid(171),p_version:0,p_command:null,p_updates:null});
+  const first=await observe();
+  assert.deepEqual(first,{subject:uid(1),shelf:identity(1),methods:['email']});
+  await select(2);
+  assert.equal(await observe(),null);
+  await db.exec('set role anon');
+  await assert.rejects(observe(),/permission denied/);
+  await db.exec('reset role; delete from auth.sessions');
+  await select(1);
+  assert.equal(await observe(),null);
+});

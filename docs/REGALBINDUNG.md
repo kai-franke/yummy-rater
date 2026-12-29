@@ -20,3 +20,17 @@ Bei freigegebener synthetischer Prüfung zeigt die App die bestätigten Wege in 
 Die automatisierte Prüfung simuliert die Rückkehr der Anbieter; die Anmeldeadapter benutzen die wirklichen PostgreSQL-Funktionen in PGlite. Geprüft werden E-Mail → Google, Google → E-Mail, Google → GitHub und GitHub → Google; beide Geräte sehen denselben gespeicherten Eintrag. Der kontrollierte echte Anbieterwechsel auf Staging, unklare Nachweise, Widerruf sowie Android/iOS-Tests bleiben Freigabevoraussetzungen. Insbesondere sind aktives Hinzufügen, Entknüpfen und Kontenzusammenführung nicht aktiviert.
 
 Ein Altbuild kann bestehende 0.8-Regale weiterhin über den ursprünglichen Einzelzugang abgleichen. Für ein erstmals mit neuer Regal-UUID angelegtes Regal passt die alte Protokoll-ID dagegen nicht mehr; der Server verweigert den alten Schreibzugriff. Vor Freischaltung im Testprojekt alle beteiligten Geräte aktualisieren. Eine leere Altansicht ist kein Lösch- oder Importauftrag.
+
+## Kontrollierter Anbietertest vor A16
+
+**Zugang online prüfen** lässt den Server nur die bestehende Zuordnung der eigenen Sitzung bestätigen. Die Prüfung erzeugt keine Sammlung, verknüpft keine Identität, schreibt keine Freigabe und protokolliert weder Adressen noch Tokens. Ein weggenommener oder abgelaufener Zugang darf keinen Erfolg melden. Offline bleibt die Prüfung deaktiviert.
+
+Für den echten Nachweis nur ein ausdrücklich isoliertes Testprojekt und kontrollierte Wegwerf-Anbieterzugänge verwenden. Keine persönlichen Google-/GitHub-Konten, keine produktive Datenbank. Die Anzeige verknüpfter Methoden allein belegt nicht, welcher Weg einen konkreten Login authentifiziert hat.
+
+1. Gerät A: mit dem ersten Testzugang tatsächlich anmelden und einen erfundenen, eindeutigen Eintrag speichern. Abgleich abwarten, dann **Zugang online prüfen**.
+2. Gerät B: eigene frische Anbietersitzung beginnen (nicht die Sitzung von A kopieren), denselben oder bewusst anderen bestätigten Zugang benutzen. Nur erwartetes Regal und Eintrag dürfen erscheinen. Gegenprobe mit einem getrennten Testkonto.
+3. Je Richtung E-Mail → Google, Google → E-Mail, Google → GitHub und GitHub → Google wiederholen. Versionsstand, Plattform, gewählter Weg und Ergebnis von Gerät B notieren, **keine Rücksprung-URL, Adresse, Tokens, Fotos oder IDs**.
+4. Unterschiedliche Adressen nie anhand der Domäne oder Anzeigenamen verbinden. Vor Freigabe von A16 in getrennten Testläufen Nachweis des aktuellen und des neuen Wegs, veralteten Rücksprung, Abbruch, bereits belegtes Ziel sowie unveränderte Warteschlange dokumentieren.
+5. Entfernen erst nach erneuter erfolgreicher Anmeldung über den verbleibenden Weg und einer Prüfung von Sitzungssperre, zwei gleichzeitigen Entfernungsversuchen und automatischem Wiederverknüpfen. Die App bietet dafür in diesem Stand noch **keine** Aktion. Eine echte Person muss zur Durchführung kein Konto löschen.
+
+Offizielle Referenz: [Supabase Identity Linking](https://supabase.com/docs/guides/auth/auth-identity-linking). Die dokumentierte Unterstützung ist kein Nachweis für das konfigurierte Testprojekt.
