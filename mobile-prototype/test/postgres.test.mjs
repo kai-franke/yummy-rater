@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { lookup, removeEntry, saveEntry, withoutBarcode } from '../catalog.mjs';
 import { enqueue, resolve, setupSync } from '../sync.mjs';
@@ -14,14 +14,12 @@ const account = (user) => 'pilot-exampleexample123456-email-' + identity(user);
 const start = (device, user = 1) =>
   setupSync({ rows: [], lang: 'de', sort: 'latest' }, account(user), false, () => uid(device));
 const edit = (s, p) => enqueue(s, { ...s, rows: saveEntry(s.rows, p) });
-const migrations = [
-  '20261227202134_yummy_sync.sql',
-  '20261227202229_qualify_photo_owner.sql',
-].map((name) =>
+const migrations = readdirSync(new URL('../../supabase/migrations/', import.meta.url))
+  .filter(name => name.endsWith('.sql')).sort().map((name) =>
   readFileSync(new URL('../../supabase/migrations/' + name, import.meta.url), 'utf8'),
 );
 
-// PostgreSQL executes both unmodified migrations. Only Supabase's managed schemas,
+// PostgreSQL executes all unmodified migrations. Only Supabase's managed schemas,
 // JWT context and storage HTTP transport are fixtures.
 async function fixture(t, providers = ['email', 'email']) {
   const db = new PGlite();
@@ -43,11 +41,11 @@ async function fixture(t, providers = ['email', 'email']) {
     grant usage on schema storage to authenticated;
     grant select,insert,update,delete on storage.objects to authenticated;
   `);
-  for (const i of [1, 2]) {
+  for (const i of [1, 2, 3]) {
     await db.query('insert into auth.identities values ($1,$2,$3)', [
       identity(i),
       uid(i),
-      providers[i - 1],
+      providers[i - 1] ?? 'email',
     ]);
     await db.query('insert into auth.sessions values ($1,$2,null)', [uid(i + 20), uid(i)]);
   }
@@ -363,4 +361,59 @@ test('A11: a stale deletion needs a decision, missing local photos recover at eq
   assert.throws(() => resolve(conflict, {}));
   const result = await exchangeOne(resolve(conflict, { deletion: 1 }), api, files);
   assert.equal(result.rows[0].note, 'new');
+});
+
+function social({ db, select }) {
+  return async (i, op='read', args={}) => {
+    await select(i);
+    const result = await db.query('select public.yummy_social($1,$2,$3) as data',
+      [identity(i), op, args]);
+    return result.rows[0].data;
+  };
+}
+
+test('A7–A8: one-time invites, directional grants, field revocation and no direct media access', async t => {
+  const f = await fixture(t);
+  const api = social(f);
+  for (const i of [1,2,3]) await api(i,'profile',{name:'User '+i});
+  const first = await api(1,'invite');
+  await assert.rejects(api(1,'accept',first),/invalid invite/);
+  const b = await api(2,'accept',first);
+  await assert.rejects(api(3,'accept',first),/invalid invite/);
+  await api(3,'accept',await api(1,'invite'));
+  assert.equal(b.incoming.length,0);
+  const a = await api(1);
+  const files = photos();
+  files.install('pack-a.jpg', new Uint8Array([255,216,255,217]));
+  const product = { ...lookup([], '036000291452'), rating:5, note:'private', description:'secret',ownPhoto:'pack-a.jpg' };
+  const saved = await exchangeOne(edit(start(101),product),f.remote(),files);
+  const allow = (contact, all, note) => api(1,'grant',{...contact,all,revision:1,
+    items:[{id:product.id,note,photo:note}]});
+  await allow(a.contacts[0],true,true);
+  await assert.rejects(allow(a.contacts[0],true,false),/stale/);
+  await allow(a.contacts[1],false,false);
+  const more = await exchangeOne(edit(saved,{...withoutBarcode([],42),name:'Bread',rating:4}),f.remote(),files);
+  await exchangeOne(edit(more,{...withoutBarcode([],43),name:'Unrated'}),f.remote(),files);
+  const visible = await api(2);
+  assert.equal(visible.incoming.length,2);
+  assert.equal(visible.incoming[0].note,'private');
+  assert.equal(visible.incoming[0].photo,'pack-a.jpg');
+  assert.equal((await api(2,'read',{etag:visible.etag})).incoming,undefined);
+  assert.deepEqual((await f.db.query('select * from storage.objects')).rows,[]);
+  await assert.rejects(f.db.query("select public.yummy_social($1,'read','{}')",[identity(1)]),/invalid session/);
+  const limited = await api(3);
+  assert.equal(limited.incoming.length,1);
+  assert.doesNotMatch(JSON.stringify(limited),/private|secret|pack-a|note|photo/);
+  assert.equal((await api(1)).incoming.length,0);
+  const contact=(await api(1)).contacts[0];
+  await api(1,'grant',{...contact,revision:3,items:[]});
+  const revoked=await api(2,'read',{etag:visible.etag});
+  assert.equal(revoked.incoming.length,2);
+  assert.doesNotMatch(JSON.stringify(revoked.incoming),/private|pack-a/);
+  await api(2,'remove',{peer:identity(1)});
+  assert.deepEqual((await api(2)).incoming,[]);
+  assert.equal((await api(1)).contacts.length,1);
+  const expired=await api(1,'invite');
+  await f.db.exec("reset role; update yummy_private.invites set expires=now()-interval '1 hour'");
+  await assert.rejects(api(2,'accept',expired),/invalid invite/);
 });

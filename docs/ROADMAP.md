@@ -2,6 +2,8 @@
 
 [Produkt](../PRODUCT.md) · [Umfang](MVP.md) · [Migration](MIGRATION.md)
 
+**Schritt 6 · Server.** Einmalige Einladungen und gerichtete Freigaben samt Feldentzug sind mit drei nachgestellten Identitäten lokal geprüft. Auf Staging lief die [SQL-Probe](../supabase/checks/contacts_smoke.sql) mit zwei synthetischen Konten und Rollback. Die Bildübertragung zwischen Telefonen ist offen.
+
 **Schritt 5 · Nachprüfung.** Bei einer Löschung gegen eine neuere Bearbeitung fragt die App nach. Sie lädt fehlende lokale Fotos auch bei unveränderter Revision nach und wiederholt vorübergehend fehlgeschlagene Übertragungen bis zu dreimal. Neue Aufnahmen über 10 MiB gelangen nicht in die Warteschlange. Geräteprüfung und Bereinigung im Bucket bleiben offen.
 
 Der Plan ordnet die Arbeit nach überprüfbaren Ergebnissen. Die Nummern A1–A13 beziehen sich auf die [Abnahmefälle](MVP.md).
