@@ -529,6 +529,7 @@ for (const denied of [false, true]) {
         await page.type('textarea', 'Mild');
         await press('4 von 5 Sternen');
         await press('Produktfoto');
+        await press('Foto aufnehmen');
         if (denied) {
           await visible('Kamera nicht verfügbar');
           await press('Abbrechen');
@@ -799,6 +800,7 @@ for (const revoke of [false, true]) {
       await page.type('input[aria-label="Produktname"]', 'Mein Glas');
       await page.type('textarea', 'Mild');
       await press('Produktfoto');
+      await press('Foto aufnehmen');
       await press('Auslösen');
       await press('Foto verwenden');
       await press('Speichern');
@@ -1012,4 +1014,58 @@ test('A9: combine brand, contact and stars offline, keep sort and reach the last
     });
     assert.ok(geometry[0] <= geometry[1] && geometry[2] >= 48, JSON.stringify(geometry));
   }
+});
+
+test('A14: choose one offline gallery image, preview edits, cancel replacement, retain only the private JPEG after restart', async (t) => {
+  const { page, visible, press, rows, errors, requests } = await offlineShelf(t, 390);
+  const fixture = new URL('./fixtures/gallery-gps.jpg', import.meta.url);
+  const original = readFileSync(fixture);
+  const pick = async () => {
+    const [chooser] = await Promise.all([page.waitForFileChooser(), press('Aus Galerie wählen')]);
+    assert.equal(chooser.isMultiple(), false);
+    await chooser.accept([fixture.pathname]);
+    await visible('Foto verwenden');
+  };
+  await press('Scannen');
+  await page.type('input[aria-label="Code eingeben"]', '2000000000091');
+  await press('Öffnen');
+  await page.type('input[aria-label="Produktname"]', 'Galerieglas');
+  await press('Produktfoto');
+  await pick();
+  await visible('800 × 1600 px');
+  await press('90° nach rechts drehen');
+  await visible('1600 × 800 px');
+  await press('Links zuschneiden');
+  await visible('1600 × 889 px');
+  const preview = await page.waitForFunction(() => [...document.images].find(img =>
+    img.src.startsWith('data:image/jpeg;base64,') && img.naturalWidth === 400 && img.naturalHeight === 222)?.src);
+  const previewBytes = Buffer.from((await preview.jsonValue()).split(',')[1], 'base64');
+  assert.equal(previewBytes.includes('Exif'), false);
+  assert.equal(previewBytes.includes('synthetic-private-caption'), false);
+  await preview.dispose();
+  await press('Foto verwenden');
+  await press('Speichern');
+  await visible('Auf diesem Gerät gespeichert');
+  const stored = (await rows()).find(p => p.name === 'Galerieglas').ownPhoto;
+  assert.match(stored, /^data:image\/jpeg;base64,/);
+  const encoded = Buffer.from(stored.split(',')[1], 'base64');
+  t.diagnostic('Synthetic flat-colour image: full ' + encoded.length + ' bytes, thumbnail ' + previewBytes.length + ' bytes');
+  assert.equal(encoded.includes('Exif'), false);
+  assert.equal(encoded.includes('synthetic-private-caption'), false);
+  assert.ok(original.includes('synthetic-private-caption'));
+  const dimensions = await page.evaluate(async (src) => {
+    const img = new Image(); img.src = src; await img.decode(); return [img.naturalWidth, img.naturalHeight];
+  },stored);
+  assert.deepEqual(dimensions, [1600, 889]);
+  await page.reload(); await visible('Galerieglas');
+  await page.locator('::-p-text(Galerieglas)').click();
+  await press('Produktfoto');
+  await pick();
+  await press('Abbrechen');
+  await press('Speichern');
+  await visible('Auf diesem Gerät gespeichert');
+  assert.equal((await rows()).find(p => p.name === 'Galerieglas').ownPhoto, stored);
+  assert.deepEqual(readFileSync(fixture),original);
+  assert.deepEqual(requests, []);
+  assert.deepEqual(errors, []);
 });

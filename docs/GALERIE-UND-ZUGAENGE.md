@@ -2,6 +2,16 @@
 
 **Produktentscheidungen der ersten Runde bestätigt · Umsetzung ausstehend** · [Roadmap](ROADMAP.md) · [Anforderungen](REQUIREMENTS.md) · [Abnahme](MVP.md)
 
+## Implementierungsstand · Galerie
+
+Der Produkteintrag bietet „Foto aufnehmen“ und „Aus Galerie wählen“. Erst die Kameraaktion öffnet die Kamera; der Systemdialog gibt genau ein Bild frei. Keine Mikrofon- oder pauschale Galerieberechtigung. Links/rechts/oben/unten lassen sich je Berührung um zehn Prozent des ausgerichteten Bildes beschneiden, eine Drehung um 90° und das Zurücksetzen sind möglich. Erst „Foto verwenden“ übergibt die Kopie an den Entwurf; „Speichern“ schreibt den Eintrag. Bestehende Bilder werden nicht neu kodiert.
+
+Kamera und Galerie nutzen denselben Decoder und JPEG-Encoder (Qualität 0,80; längste Seite maximal 1.600/400 Pixel). Erst nach einer zusätzlichen Prüfung, Entfernung von JPEG-Metadaten und Größenlimit gelangen die beiden neuen Kopien in den privaten App-Speicher. Vorschauen sind auf dem erzeugenden Telefon lokale Begleitdateien; in der HTML-Demo liegen kleine Vorschauen im Arbeitsspeicher. Weder Galerieoriginal noch EXIF-Vorschau werden übertragen. Der Dialog nennt bekannte Fotoempfänger und warnt offline vor unvollständigem Freigabestand. Ein nach Android-Prozessverlust nicht mehr zuordenbares Auswahlergebnis wird nicht still in ein anderes Regal übernommen.
+
+**Lokal geprüft:** A14 im gebündelten Chromium-Prototyp mit synthetischem JPEG (1.800 × 900, EXIF-Ausrichtung 6, künstlicher GPS-Eintrag): offline auswählen → 800 × 1.600, drehen → 1.600 × 800, links zuschneiden → 1.600 × 889, Vorschau 400 × 222. Vollbild 12.148 Byte, Vorschau 2.280 Byte bei diesem einfachen Motiv ohne EXIF; der Zielbereich ist keine Mindestgröße. Offline-Neustart und abgebrochener Ersatz lassen Sammlung bzw. gespeichertes Foto intakt. Bilddatei des Dateidialogs bytegleich. Prüfbefehl nach dem Webexport: `cd mobile-prototype && node --test --test-name-pattern='^A14:' test/camera.mjs`.
+
+**Noch physisch prüfen:** Systemdialog, Kamera, HEIC/iCloud, Android-Aktivitätsneustart, wenig Speicher, Bildschirmleser, zwei echte Telefone und bestehende Installation mit gleicher Testsignatur. Ein erfolgreicher Expo-Bundle-Export ist keine APK und kein Gerätetest.
+
 ## Problem und Ziel
 
 Wer bereits ein Bild hat, muss das Produkt heute erneut fotografieren. Wer dieselbe bestätigte Adresse zuerst per E-Mail und dann mit Google nutzt, kann durch eine automatische Verknüpfung in Supabase den Zugang verlieren. Das gilt auch für Google und GitHub. Eine Person soll ihr Regal über mehrere bestätigte Wege erreichen können. Sie soll jederzeit erkennen, welchem Konto das Regal gehört und welches Bild mit wem geteilt wird.

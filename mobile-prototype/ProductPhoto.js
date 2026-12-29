@@ -1,101 +1,113 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Modal, ScrollView, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Camera, Check, RotateCcw, Trash2 } from 'lucide-react-native';
+import { Camera, Check, Image as Gallery, RotateCcw, Trash2 } from 'lucide-react-native';
 import { c, Action, Label, Hit, Pack, PhotoContext } from './ui';
 import PhotoCamera from './PhotoCamera';
 import { auth } from './auth';
+import { changeEdit } from './photoEditing.mjs';
+import { pickOnePhoto, preparePhoto, releaseTemp } from './editPhoto';
 
-function PhotoDialog({ item, t, close, choose }) {
+function PhotoDialog({ item, t, close, choose, recipients, online }) {
   const { discardPhoto, keepCapture } = React.useContext(PhotoContext);
   const { width, height } = useWindowDimensions();
-  const size = Math.max(120, Math.min(500, width - 40, height - 315));
-  const [capture, shoot] = useState(!(item.ownPhoto || item.preview || item.photo != null));
+  const size = Math.max(120, Math.min(400, width - 40, height - 315));
+  const [camera, showCamera] = useState(false);
   const [active, setActive] = useState(true);
   const [candidate, preview] = useState(null);
-  const [failed, fail] = useState(false);
-  const pending = useRef(null);
-  const mounted = useRef(true);
+  const [edit, setEdit] = useState({});
+  const [failed, fail] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const mounted = useRef(true), raw = useRef(null), pending = useRef(null), lock = useRef(false);
   useEffect(() => {
     mounted.current = true;
     const sub = AppState.addEventListener('change', (state) => setActive(state === 'active'));
     return () => {
-      mounted.current = false;
-      sub.remove();
-      discardPhoto(pending.current);
+      mounted.current = false; sub.remove();
+      discardPhoto(pending.current); releaseTemp(raw.current);
     };
   }, []);
-
-  function captured(uri) {
-    if (!mounted.current || pending.current) return;
-    try {
-      pending.current = keepCapture(uri);
-      preview(pending.current);
-      fail(false);
-    } catch (error) {
-      fail(error.message === 'large' ? 'large' : true);
+  const locked = async (fn) => {
+    if (lock.current || !mounted.current) return;
+    lock.current = true; setBusy(true); fail(null);
+    try { await fn(); } catch (e) { if (mounted.current) fail(e.message === 'large' ? 'large' : 'image'); }
+    finally { lock.current = false; if (mounted.current) setBusy(false); }
+  };
+  async function render(uri, next) {
+    const photo = await preparePhoto(uri, next);
+    if (!mounted.current) return;
+    const ownPhoto = keepCapture(photo);
+    if (pending.current !== ownPhoto) discardPhoto(pending.current);
+    pending.current = ownPhoto;
+    preview({ ownPhoto, width:photo.width, height:photo.height });
+    setEdit(next); showCamera(false);
+  }
+  async function selected(uri) {
+    if (!uri) return;
+    if (!mounted.current) { releaseTemp(uri); return; }
+    try { await render(uri, {}); }
+    finally {
+      if (!mounted.current || !pending.current) releaseTemp(uri);
+      else {
+        if (raw.current !== uri) releaseTemp(raw.current);
+        raw.current = uri;
+      }
     }
   }
-  function accept() {
-    pending.current = null; // The product draft now owns this file.
-    choose(candidate);
+  function change(action) {
+    const next = changeEdit(edit,action);
+    if (next !== edit) locked(() => render(raw.current,next));
   }
-  function retake() {
-    discardPhoto(pending.current);
-    pending.current = null;
-    preview(null);
-    shoot(true);
+  function restart() {
+    discardPhoto(pending.current); pending.current=null; preview(null);
+    releaseTemp(raw.current); raw.current=null; setEdit({}); showCamera(true); fail(null);
   }
+  const editing = !!candidate;
   return (
     <Modal visible animationType="none" onRequestClose={close}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: c.paper }}>
-        <ScrollView contentContainerStyle={{ alignItems: 'center', padding: 20 }}>
-          <View style={{ width: '100%', maxWidth: 500, gap: 16 }}>
-            <Label strong size={24} accessibilityRole="header">
-              {t('Produktfoto', 'Product photo')}
-            </Label>
-            {capture && !candidate ? (
-              active && <PhotoCamera t={t} height={size} onCapture={captured} />
-            ) : (
+      <SafeAreaView style={{ flex:1, backgroundColor:c.paper }}>
+        <ScrollView contentContainerStyle={{alignItems:'center',padding:20}}>
+          <View style={{width:'100%',maxWidth:500,gap:12}}>
+            <Label strong size={24} accessibilityRole="header">{t('Produktfoto','Product photo')}</Label>
+            {camera && !editing ? active && <PhotoCamera t={t} height={size}
+              onCapture={uri => mounted.current ? locked(() => selected(uri)) : releaseTemp(uri)} /> : (
               <>
-                <View style={{ alignSelf: 'center' }}>
-                  <Pack item={candidate ? { ownPhoto: candidate } : item} size={size} radius={18} />
-                </View>
-                {candidate && (
-                  <Action primary icon={Check} onPress={accept}>
-                    {t('Foto verwenden', 'Use photo')}
+                <View style={{alignSelf:'center'}}><Pack item={candidate || item} size={size} radius={18} /></View>
+                {editing ? <>
+                  <Label accessibilityLiveRegion="polite">{candidate.width} × {candidate.height} px</Label>
+                  <Action disabled={busy} onPress={() => change('turn')}>{t('90° nach rechts drehen','Rotate right 90°')}</Action>
+                  <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>
+                    {[
+                      ['left','Links zuschneiden','Crop left'],['right','Rechts zuschneiden','Crop right'],
+                      ['top','Oben zuschneiden','Crop top'],['bottom','Unten zuschneiden','Crop bottom'],
+                    ].map(([key,de,en]) => <Action key={key} disabled={busy || changeEdit(edit,key) === edit}
+                      onPress={() => change(key)}>{t(de,en)}</Action>)}
+                  </View>
+                  <Action disabled={busy} onPress={() => change('reset')}>{t('Bearbeitung zurücksetzen','Reset edits')}</Action>
+                  {!!recipients && <Label>{t('Nach dem Speichern sichtbar für: ','Visible after saving to: ')+recipients}</Label>}
+                  {!online && <Label>{t('Offline: Freigaben können sich geändert haben. Weitere Kontakte könnten das Foto beim Abgleich sehen.','Offline: sharing may have changed. Other contacts could see this photo after sync.')}</Label>}
+                  <Action disabled={busy} primary icon={Check} onPress={() => {pending.current=null;choose(candidate.ownPhoto);}}>
+                    {t('Foto verwenden','Use photo')}
                   </Action>
-                )}
-                <Action icon={candidate ? RotateCcw : Camera} primary={!candidate} onPress={retake}>
-                  {candidate ? t('Noch einmal', 'Retake') : t('Foto aufnehmen', 'Take photo')}
+                </> : null}
+                <Action icon={editing ? RotateCcw : Camera} disabled={busy} onPress={restart}>
+                  {editing ? t('Noch einmal','Retake') : t('Foto aufnehmen','Take photo')}
                 </Action>
-                {!candidate && !!item.ownPhoto && (
-                  <Action destructive icon={Trash2} onPress={() => choose(null)}>
-                    {t('Eigenes Foto entfernen', 'Remove my photo')}
-                  </Action>
-                )}
+                {!editing && !!item.ownPhoto && <Action destructive icon={Trash2} disabled={busy}
+                  onPress={() => choose(null)}>{t('Eigenes Foto entfernen','Remove my photo')}</Action>}
               </>
             )}
-            {failed && (
-              <Label accessibilityRole="alert" color={c.red}>
-                {failed === 'large' ? t('Bild größer als 10 MiB. Bitte erneut aufnehmen.', 'Over 10 MiB. Please retake the photo.') : t(
-                  'Foto konnte nicht gesichert werden. Prüfe den Speicherplatz.',
-                  'Could not store photo. Check available storage.',
-                )}
-              </Label>
-            )}
-            <Action onPress={close}>{t('Abbrechen', 'Cancel')}</Action>
-            <Label color={c.subtle} size={14}>
-              {auth.demo
-                ? t(
-                    'Dein Foto bleibt auf diesem Gerät. Änderungen gelten erst nach „Speichern“.',
-                    'Your photo stays on this device. Changes take effect when you save the product.',
-                  )
-                : t(
-                    'Beim Abgleich wird das gespeicherte Foto privat in Supabase abgelegt.',
-                    'Sync uploads the saved photo to private storage in Supabase.',
-                  )}
-            </Label>
+            {!editing && <Action icon={Gallery} disabled={busy} onPress={() => locked(async () => selected(await pickOnePhoto()))}>
+              {t('Aus Galerie wählen','Choose from gallery')}
+            </Action>}
+            {busy && <Label accessibilityLiveRegion="polite">{t('Bild wird vorbereitet …','Preparing photo…')}</Label>}
+            {!!failed && <Label accessibilityRole="alert" color={c.red}>{failed === 'large' ?
+              t('Die verarbeitete Datei ist größer als 10 MiB. Bitte wähle ein anderes Bild.','The processed file exceeds 10 MiB. Choose another image.') :
+              t('Bild nicht verfügbar. Prüfe, ob es lokal geladen ist und Speicherplatz frei ist. Dein bisheriges Foto bleibt erhalten.','Photo unavailable. Check that it is downloaded and storage is available. Your previous photo is unchanged.')}</Label>}
+            <Action onPress={close}>{t('Abbrechen','Cancel')}</Action>
+            <Label color={c.subtle} size={14}>{auth.demo ?
+              t('Dein Foto bleibt auf diesem Gerät. Änderungen gelten erst nach „Speichern“.','Your photo stays on this device. Changes take effect when you save the product.') :
+              t('Nur die bearbeitete Kopie wird privat abgeglichen. Die Originaldatei bleibt unverändert.','Only the edited copy is synced privately. The original is unchanged.')}</Label>
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -103,7 +115,7 @@ function PhotoDialog({ item, t, close, choose }) {
   );
 }
 
-export default function ProductPhoto({ item, size, t, onChange }) {
+export default function ProductPhoto({ item, size, t, onChange, recipients, online }) {
   const { discardPhoto } = React.useContext(PhotoContext);
   const [open, show] = useState(false);
   useEffect(() => () => discardPhoto(item.ownPhoto), [item.ownPhoto]);
@@ -129,6 +141,8 @@ export default function ProductPhoto({ item, size, t, onChange }) {
       {open && (
         <PhotoDialog
           item={item}
+          recipients={recipients}
+          online={online}
           t={t}
           close={() => show(false)}
           choose={(ownPhoto) => {

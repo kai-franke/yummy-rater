@@ -148,7 +148,7 @@ export function Pack({ item: p, size, radius = 14 }) {
   const photos = React.useContext(PhotoContext);
   const [broken, setBroken] = React.useState(null);
   const i = p.photo;
-  const own = p.ownPhoto && photos.photoUri(p.ownPhoto);
+  const own = p.ownPhoto && photos.photoUri(p.ownPhoto, size <= 400);
   const incoming = !p.saved && p.shared?.owner && sharedFile(p.shared);
   const uri = own || (incoming && photos.has(incoming) && photos.photoUri(incoming)) || (i == null && p.preview);
   if (uri && broken !== uri)
