@@ -13,25 +13,36 @@ export function openPhotos(folder) {
         ? directory
             .list()
             .filter((entry) => entry instanceof File)
-            .map((entry) => entry.name)
+            .map((entry) => entry.name.replace(/^thumb-(?=pack-)/, ''))
         : [],
     exists: (name) => valid(name) && file(name).size > 0,
     remove(name) {
-      if (valid(name) && file(name).exists) file(name).delete();
+      if (!valid(name)) return;
+      for (const owned of [file(name), file('thumb-' + name)]) if (owned.exists) owned.delete();
     },
   });
 
-  const photoUri = (name) => (valid(name) ? file(name).uri : null);
+  const photoUri = (name, small = false) => {
+    if (!valid(name)) return null;
+    const thumb = file('thumb-' + name);
+    return small && thumb.exists ? thumb.uri : file(name).uri;
+  };
   const discardPhoto = library.discard;
 
-  function keepCapture(uri) {
-    const source = new File(uri);
-    if (source.size > 10 * 1024 * 1024) throw Error('large');
-    if (!source.size) throw Error('No photo');
+  // The only inputs here are re-encoded and checked pixel copies. A gallery
+  // URI is never moved, copied verbatim, modified or used as an outbox name.
+  function keepCapture({ full, thumbnail }) {
+    if (!full?.length || !thumbnail?.length) throw Error('photo');
+    if (full.length > 10 * 1024 * 1024 || thumbnail.length > 10 * 1024 * 1024) throw Error('large');
     directory.create({ idempotent: true });
     const name = 'pack-' + randomUUID() + '.jpg';
-    source.moveSync(file(name));
-    return name;
+    try {
+      for (const [target, bytes] of [[file(name),full],[file('thumb-' + name),thumbnail]]) {
+        target.create(); target.write(bytes);
+        if (target.size !== bytes.length) throw Error('photo');
+      }
+      return name;
+    } catch (error) { library.discard(name); throw error; }
   }
   function has(name) {
     return valid(name) && file(name).size > 0;

@@ -38,7 +38,7 @@ export default function PhotoCamera({ t, onCapture, height }) {
   function take() {
     const player = video.current;
     const frame = document.createElement('canvas');
-    const scale = Math.min(1, 960 / Math.max(player.videoWidth, player.videoHeight));
+    const scale = Math.min(1, 1600 / Math.max(player.videoWidth, player.videoHeight));
     frame.width = Math.round(player.videoWidth * scale);
     frame.height = Math.round(player.videoHeight * scale);
     try {

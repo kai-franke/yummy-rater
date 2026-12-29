@@ -21,3 +21,13 @@ test('Only JPEG image data reaches the private collection, never location, comme
   assert.throws(() => privateJpeg(original.subarray(0, -30)));
 });
 
+
+test('The photo editor plans a clockwise turn and an adjustable crop without upscaling small originals', async () => {
+  const { editPlan } = await import('../photoEditing.mjs');
+  const plan = editPlan(900, 1800, { turns: 1, left: 1 });
+  assert.deepEqual(plan.crop, { originX:180, originY:0, width:1620, height:900 });
+  assert.deepEqual(plan.full, { width:1600, height:889 });
+  assert.deepEqual(plan.thumb, { width:400, height:222 });
+  assert.deepEqual(editPlan(25, 16, {}).thumb, {width:25,height:16});
+  assert.throws(() => editPlan(0, 20, {}));
+});

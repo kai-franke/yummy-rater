@@ -82,7 +82,7 @@ export default function Detail({
   return (
     <View style={{ gap: 18 }}>
       <View style={[row, { gap: 16 }]}>
-        <ProductPhoto item={p} size={compact ? 90 : 116} t={t} onChange={change} />
+        <ProductPhoto online={online} recipients={viewers('photo')} item={p} size={compact ? 90 : 116} t={t} onChange={change} />
         <View style={[grow, { gap: 4 }]}>
           {!p.code && (
             <Label size={14} color={c.subtle}>
