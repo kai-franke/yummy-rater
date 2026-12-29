@@ -683,3 +683,58 @@ test('A16 preflight only observes an existing shelf; it cannot provision, link, 
   await select(1);
   assert.equal(await observe(),null);
 });
+
+test('A17: two independently bound synthetic shelves can preview conflicts and cancel without changing rights', async (t) => {
+  const {db,select,remote}=await fixture(t);
+  const {previewShelves}=await import('../scripts/shelf-preview.mjs');
+  const {backup}=await import('../ownership.mjs');
+  const local=[];
+  for (const i of [1,2]) {
+    await select(i);
+    const files=photos();
+    // Same filename in two private namespaces, different bytes.
+    files.install('pack-sample.jpg',new Uint8Array([255,216, i, 255,217]));
+    const shared={...lookup([], '036000291452'),rating:i===1?4:2,name:'Kakao',ownPhoto:'pack-sample.jpg'};
+    local[i]=await exchangeOne(edit(start(181+i,i),shared),remote(i),files);
+    local[i]=await exchangeOne(edit(local[i],{...withoutBarcode([],i),name:'Brot'}),remote(i),files);
+    local[i].files=files;
+  }
+  const api=social({db,select});
+  await api(1,'profile',{name:'A'}); await api(2,'profile',{name:'B'});
+  await api(2,'accept',await api(1,'invite'));
+  const contact=(await api(1)).contacts[0];
+  await api(1,'grant',{...contact,all:true,revision:local[1].sync.version,
+    items:[{id:lookup(local[1].rows,'036000291452').id,note:true,photo:true}]});
+  for (const i of [1,2]) local[i].sync.social=await api(i);
+  const sources=[1,2].map(i=>({
+    async observe(){
+      await select(i);
+      const {rows}=await db.query('select public.yummy_access_status() as a');
+      const head=await remote(i).exchange({p_device:uid(210+i),p_version:0,p_command:null,p_updates:null});
+      return {...rows[0].a,revision:head.version,deviceIds:[local[i].sync.device],etag:(await api(i)).etag};
+    },
+    async capture(){
+      const snap=backup(local[i],{id:account(i),provider:'email',shelf:identity(i)},false);
+      return { snapshot:snap,photos:local[i].files,revision:local[i].sync.version,
+        devices:[{id:local[i].sync.device,revision:local[i].sync.version,pending:0,conflict:false}] };
+    },
+  }));
+  const before=local.map(s=>s && JSON.stringify(s.rows));
+  const result=await previewShelves(...sources);
+  assert.deepEqual(result.sides.map(s=>[s.products,s.photos,s.contacts]),[[2,1,1],[2,1,1]]);
+  assert.deepEqual(result.overlaps.map(s=>s.fields),[['rating','ownPhoto']]);
+  assert.deepEqual(result.only.map(a=>a.length),[1,1]); // identical names do not prove a match
+  assert.equal(result.canApply,false);
+  assert.equal(result.grantsToApply,0);
+  assert.equal(result.sides[0].allGrants,1);
+  assert.deepEqual((await api(1)).contacts,local[1].sync.social.contacts);
+  assert.deepEqual(local.map(s=>s && JSON.stringify(s.rows)),before);
+  await assert.rejects(previewShelves(sources[0],sources[0]),/two different/);
+  const off={...sources[1],capture:async()=>({...await sources[1].capture(),devices:[]})};
+  await assert.rejects(previewShelves(sources[0],off),/device/);
+  const missing={...sources[1],capture:async()=>({...await sources[1].capture(),photos:{read:()=>null}})};
+  await assert.rejects(previewShelves(sources[0],missing),/photo/);
+  let observations=0;
+  const changed={...sources[1],observe:async()=>({...await sources[1].observe(),etag:String(++observations)})};
+  await assert.rejects(previewShelves(sources[0],changed),/changed/);
+});

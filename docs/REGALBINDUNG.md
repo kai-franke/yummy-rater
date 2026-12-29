@@ -34,3 +34,15 @@ Für den echten Nachweis nur ein ausdrücklich isoliertes Testprojekt und kontro
 5. Entfernen erst nach erneuter erfolgreicher Anmeldung über den verbleibenden Weg und einer Prüfung von Sitzungssperre, zwei gleichzeitigen Entfernungsversuchen und automatischem Wiederverknüpfen. Die App bietet dafür in diesem Stand noch **keine** Aktion. Eine echte Person muss zur Durchführung kein Konto löschen.
 
 Offizielle Referenz: [Supabase Identity Linking](https://supabase.com/docs/guides/auth/auth-identity-linking). Die dokumentierte Unterstützung ist kein Nachweis für das konfigurierte Testprojekt.
+
+## A17: zwei Sicherungen vergleichen, ohne ein Regal zu ändern
+
+Die [lokale Vorschau](../mobile-prototype/scripts/shelf-preview.mjs) hat keinen Live-Anschluss und keine Schreibfunktion. Als **synthetische Probe** in `mobile-prototype/` ausführen:
+
+```sh
+node --test --test-name-pattern 'A17:' test/postgres.test.mjs
+```
+
+Zwei getrennte Sitzungen bestätigen jeweils ihr bestehendes Regal in PGlite. Alle in der Probe bekannten Geräte müssen denselben aktuellen Stand, eine leere Warteschlange und keinen offenen Konflikt melden. Beide ZIP-Sicherungen werden mit dem vorhandenen Exporter neu hergestellt, im Speicher geöffnet und mit Daten und Fotobytes verglichen. Ein abweichender Stand zwischen den Lesevorgängen verwirft die Vorschau. Die echte, vollständige Geräteinventarisierung ist noch keine Produktfunktion.
+
+Die Vorschau unterscheidet gemeinsame Barcodes einschließlich Aliasen von bloß gleichen Namen. Mehrdeutige Gruppen werden markiert, nicht automatisch gepaart. Unterschiedliche Fotoinhalte bleiben selbst bei gleichem Dateinamen ein Konflikt. Anzahl der Bilder, Kontakte und erteilten Freigaben werden separat ausgewiesen. Die Vorschau wendet **keine** Rechte oder Zusammenführung an. In der Probe bleiben die vorhandenen Regale und ihre bestehenden Freigaben nach einem Abbruch unverändert.
