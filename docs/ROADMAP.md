@@ -2,6 +2,10 @@
 
 [Produkt](../PRODUCT.md) · [Umfang](MVP.md) · [Migration](MIGRATION.md)
 
+## Nächster Planungsentwurf
+
+[Galerieauswahl und mehrere Anmeldewege](GALERIE-UND-ZUGAENGE.md) mit acht vorgeschlagenen Arbeitspaketen. Der Funktionsstand von 0.8.0 bleibt unverändert.
+
 ## 0.8.0 · Android Build 10
 
 **[APK und Gerätetest](GERAETETEST.md) · [Checkliste für die Pilotfreigabe](PILOT.md)**

@@ -1,0 +1,69 @@
+# Eigene Produktfotos und mehrere Anmeldewege
+
+**Planungsentwurf für die Zeit nach 0.8.0** · [Roadmap](ROADMAP.md) · [Anforderungen](REQUIREMENTS.md) · [Abnahme](MVP.md)
+
+## Problem und Ziel
+
+Wer bereits ein Bild hat, muss das Produkt heute erneut fotografieren. Wer dieselbe bestätigte Adresse zuerst per E-Mail und dann mit Google nutzt, kann durch eine automatische Verknüpfung in Supabase den Zugang verlieren. Das gilt auch für Google und GitHub. Eine Person soll ihr Regal über mehrere bestätigte Wege erreichen können. Sie soll jederzeit erkennen, welchem Konto das Regal gehört und welches Bild mit wem geteilt wird.
+
+## Nutzungsfälle
+
+1. Als Nutzerin möchte ich beim Produkt zwischen Kamera und Galerie wählen, damit ich auch ohne Packung ein Foto ergänzen kann.
+2. Als Nutzer möchte ich nur das gewählte Bild freigeben, damit die übrige Galerie privat bleibt.
+3. Als Nutzerin möchte ich die ausgerichtete Vorschau sehen und abbrechen können, damit mein bisheriges Bild erhalten bleibt.
+4. Als Nutzer möchte ich ein lokal verfügbares Bild offline speichern, damit es den Neustart übersteht und später auf meinem zweiten Gerät erscheint.
+5. Als Nutzerin möchte ich bei einer nur online verfügbaren Datei den Entwurf behalten, damit ich später fortfahren kann.
+6. Als Nutzer möchte ich vor dem Ersetzen sehen, welche Kontakte mein neues Foto sehen werden, damit ich die Freigabe vorher ändern kann.
+7. Als Nutzerin möchte ich im Export das gespeicherte Bild ohne Standortdaten erhalten, damit meine private Originaldatei auf dem Gerät bleibt.
+8. Als Nutzer möchte ich meine bestätigten Anmeldewege sehen, damit ich weiß, wie ich mein Regal wieder öffnen kann.
+9. Als Nutzerin möchte ich nach Anmeldung per E-Mail dieselbe Gmail-Adresse mit Google nutzen, damit meine Bewertungen erhalten bleiben.
+10. Als Nutzer möchte ich GitHub bewusst zu meinem Google-Konto hinzufügen, auch wenn beide unterschiedliche Adressen verwenden.
+11. Als Nutzerin möchte ich einen Zugang entfernen, ohne meine Fotos, Kontakte oder ausstehenden Änderungen zu verlieren.
+12. Als Nutzer möchte ich vor dem Entfernen einen anderen funktionierenden Zugang bestätigen, damit ich mich nicht aussperre.
+13. Als Nutzerin mit zwei bestehenden Sammlungen möchte ich beide getrennt prüfen und Konflikte entscheiden, bevor ich sie zusammenführe.
+14. Als Nutzer möchte ich nach einer Kontolöschung über keinen früheren Zugang mehr auf gelöschte Inhalte zugreifen können.
+
+## Vorgeschlagenes Verhalten
+
+| Situation | Erwartetes Ergebnis |
+| --- | --- |
+| E-Mail-Link → Google mit derselben Gmail-Adresse oder umgekehrt | Bei derselben bestätigten Supabase-Benutzer-ID und eindeutiger Regalzuordnung öffnet sich dasselbe Regal. Der neue Zugang ist sichtbar. |
+| Google → GitHub mit derselben bestätigten Adresse | Dieselbe Regel. Die Adresse allein entscheidet nie über den Zugriff. |
+| Unterschiedliche Adressen, getrennte Anmeldung | Getrennte Konten. Ein Wechsel darf keine wartenden Änderungen auf das andere Konto übertragen. |
+| Weiteren Weg aus dem geöffneten Konto verbinden | Aktuelles Konto erneut bestätigen, neuen Weg beim Anbieter nachweisen, Ergebnis mit der begonnenen Sitzung abgleichen. Abbruch lässt das Regal unverändert. |
+| Mehrere Regale, fremde Bindung oder unklarer Nachweis | Keine automatische Auswahl, Übertragung oder Löschung. Bisherigen Zugang und Hilfe zur Klärung anbieten. |
+| Offline | Bekannte Sammlung und lokale Bilder verfügbar. Änderungen an Anmeldewegen und Zusammenführung erfordern eine Verbindung. |
+
+## Technische Entscheidungen und Grenzen
+
+**Bildverarbeitung.** Ein eigenes Foto je Eintrag bleibt der Standard. Den Systemdialog für Einzelbilder über Expo ImagePicker erproben. Kein pauschaler Galerie- oder Mikrofonzugriff. Kamera und Auswahl nutzen denselben Verarbeitungsschritt. Ausrichtung anwenden, begrenzt skalieren, JPEG neu erzeugen, GPS und andere Metadaten entfernen, maximal 10 MiB. Erst die geprüfte Kopie in die Vorschau übernehmen. Das Galerieoriginal niemals verschieben, verändern oder löschen. Cloud-Dateien, HEIC, knappen Speicher und einen durch Android beendeten Auswahlvorgang berücksichtigen. Temporäre Dateien bei Abbruch und Kontowechsel aufräumen. Vorhandene Bilder unverändert lassen. Vor dem Speichern auf bestehende bildbezogene Freigaben hinweisen. Bei unbekanntem Offline-Stand auf mögliche Empfänger hinweisen. Die bisherige Freigaberegel für aktualisierte Inhalte gilt weiter.
+
+**Kontobindung.** Heute verweist der Regalschlüssel mit kaskadierender Löschung auf eine einzelne Anbieteridentität. Vor dem ersten Entknüpfen die Abhängigkeit mit einer zusätzlichen Migration lösen. Bestehende Regal-UUIDs als stabile Schlüssel erhalten, je Regal die zugehörige Supabase-Benutzer-ID eindeutig hinterlegen. Neue Regale bekommen eine unabhängige UUID. Ausschließlich aus gültiger Sitzung und geprüfter Zuordnung auflösen. Unklare Bestandsfälle sperren und separat ausweisen. Keine Ratenzuordnung nach Adresse oder erstem Anbieter. Den alten Löschpfad erst nach vollständiger Prüfung ablösen. Kontolöschung samt privaten Dateien, Freigaben und Quittung erhalten.
+
+**Gerätewechsel.** Serverfunktionen, Bildzugriff, Freigaben und Export auf denselben Regalschlüssel beziehen. Bei einem Update die bestätigte lokale Zuordnung mit SQLite, Fotopfaden, Einwilligung und Sitzung wiederverwendbar machen. Bereits versandte Aufträge mit ihrer ursprünglichen Quittung abschließen. Gerätekennung und Reihenfolge erhalten. Bei Unterbrechung fortsetzen. Alte Builds vor Freischaltung weiterer Zugänge auf Kompatibilität prüfen und bei Bedarf zum Update auffordern. Keine neue leere Sammlung über eine bestehende schreiben.
+
+**Anbieterprüfung.** Auf isoliertem Staging vorab prüfen, welche Anmeldungen Supabase automatisch verbindet, wie aktuelle Sitzungen den verwendeten Weg belegen und welche Wege einzeln entfernt werden können. E-Mail-Link und OAuth getrennt prüfen. Einen Weg erst als entfernbar anbieten, wenn auch eine erneute automatische Verknüpfung sicher behandelt wird. Bei fehlender Anbieterunterstützung die Einschränkung sichtbar machen. Kein Verwaltungsschlüssel in der App.
+
+## Vorschlag für Arbeitspakete
+
+Die Nummern stehen für Abhängigkeiten, nicht für eine zwingende Reihenfolge. Jedes Paket umfasst deutsche und englische Bedienung, zugängliche Beschriftungen, Fehlerfälle und automatisierte Prüfungen.
+
+| Nr. | Ergebnis und Abnahme | Blockiert durch |
+| --- | --- | --- |
+| 1 | **Foto aus der Galerie übernehmen.** Ein lokales Foto offline auswählen, prüfen, speichern und nach Neustart öffnen. Abbruch, Fehler oder Kontowechsel lassen Original und bisheriges Foto unverändert. Metadatenprüfung für Kamera und Galerie. | Frei |
+| 2 | **Foto auf dem zweiten Gerät prüfen.** Das neue Foto nach Wiederverbindung synchronisieren, exportieren, gezielt teilen und widerrufen. Nur die geprüfte Kopie erreicht Storage und ZIP. Eine unterbrochene Übertragung verliert kein Bild. | 1 |
+| 3 | **Bestehendes Regal beim Update erhalten.** Ein Testkonto aus 0.8.0 mit ausstehendem Auftrag und Foto aktualisieren. Über den bisherigen Weg erneut anmelden. Regal, Quittungen, Kontakte und Offline-Stand bleiben erhalten. Die Entfernung einer synthetischen Anbieteridentität löscht kein Regal. | Frei |
+| 4 | **Dasselbe Regal über einen zweiten bestätigten Weg öffnen.** E-Mail und Google sowie Google und GitHub in beiden Reihenfolgen prüfen. Verknüpfte Wege anzeigen. Getrennte Konten bleiben getrennt. Uneindeutige Zugriffe werden serverseitig abgelehnt. | 3 |
+| 5 | **Weiteren Zugang bewusst hinzufügen.** Nach erneuter Bestätigung einen bisher freien Anbieter verbinden und damit auf Gerät B anmelden. Abbruch, veralteter Rücksprung und bereits belegter Zugang überschreiben keine Zuordnung. | 4 |
+| 6 | **Zugang sicher entfernen.** Verbleibenden Zugang erneut testen. Letzten Zugang und konkurrierende Entfernung blockieren. Alte Sitzungen widerrufen und Wiederanmeldung prüfen. Kontolöschung separat mit Wegwerfkonten über alle Zugänge prüfen. | 4 |
+| 7 | **Zwei bestehende Sammlungen vergleichen.** Beide Konten unabhängig nachweisen, alle Geräte abgleichen, Sicherungen prüfen und eine Vorschau mit Überschneidungen, Fotos, Kontakten und offenen Konflikten anzeigen. Abbruch verändert nichts. | 3 |
+| 8 | **Bestätigte Zusammenführung erproben.** Zielkonto und Unterschiede pro Feld auswählen. Keine Rechte still erweitern. Unterbrechung, Wiederholung, Rückkehr und Wiederanmeldung mit den gewünschten Zugängen an synthetischen Konten belegen. Bei unklarer Anbieterübertragung gesperrt lassen. | 5, 7 |
+
+## Teststrategie und Freigabe
+
+- **Produktoberfläche** · Vorhandene Chromium-Abläufe für A4, A8 und A12 mit simuliertem Dateidialog ergänzen. Auf Android und iOS zusätzlich echte Systemauswahl, Kamera, Flugmodus, große Schrift sowie TalkBack und VoiceOver prüfen.
+- **Anmeldung und Abgleich** · Die vorhandenen Konto- und PostgreSQL-Proben für A1, A10–A13 um Mehrfachzugänge, verlorene Bestätigungen, Kontowechsel, Fremdzugriff und Rücksicherung erweitern. Entscheidend sind sichtbare Einträge und tatsächlich abrufbare Dateien, keine internen Aufrufzahlen.
+- **Staging** · Anbieterwechsel und Widerruf mit kontrollierten Adressen und zwei Geräten bestätigen. PGlite simuliert keine tatsächliche Anbieterbindung. Vor Aktivierung Löschen und Wiederherstellen ausschließlich mit synthetischen Konten proben.
+- **Reihenfolge** · 1 und 3 können sofort starten. Galerie nach 2 separat testen. Mehrere Zugänge nach 4–6 freigeben, sobald die Anbieterprüfung bestanden ist. 7 und 8 separat halten. Bei unklarer Bindung, Datenverlust oder unberechtigter Sicht stoppen.
+
+Nicht vorgesehen sind mehrere Bilder je Eintrag, ein öffentlicher Bildspeicher, eine automatische Vereinigung bestehender Konten oder ein produktiver Datenumzug. Die Planung ändert weder aktive Zugänge noch die Datenbank.
