@@ -5,6 +5,7 @@ import { localChange } from './outbox.mjs';
 // must reach durable storage before we confirm a save to the person at the shelf.
 export function openCollection(db, readLegacy, newOperationId) {
   db.execSync(`
+    PRAGMA secure_delete = ON;
     PRAGMA synchronous = FULL;
     CREATE TABLE IF NOT EXISTS settings (
       id INTEGER PRIMARY KEY CHECK(id=1), lang TEXT NOT NULL, sort TEXT NOT NULL

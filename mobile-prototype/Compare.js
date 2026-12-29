@@ -35,7 +35,7 @@ function Summary({ p, t, lang, label }) {
             .join(' · ')}
         </Label>
         {opinions(p).map(({ code, shared }) => (
-          <Label key={code} size={14}>
+          <Label key={(shared.owner??'')+code+shared.item} size={14}>
             {shared.name} · {shared.rating}/5
           </Label>
         ))}
@@ -75,8 +75,8 @@ export function Compare({ left, right, keys, merge, t, lang, cancel, confirm }) 
       {merge && (
         <Label>
           {t(
-            'Alle Codes öffnen danach denselben Eintrag. Geteilte Bewertungen bleiben bei der jeweiligen Packung.',
-            'All codes will open the same entry. Shared ratings stay with each pack.',
+            'Alle Codes öffnen danach denselben Eintrag. Einzelfreigaben entfallen. Kontakte mit „Alle“ sehen das neue Urteil.',
+            'All codes will open the same entry. Individual grants end. Contacts with “All” see the new rating.',
           )}
         </Label>
       )}

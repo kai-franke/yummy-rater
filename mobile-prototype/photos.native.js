@@ -4,7 +4,7 @@ import { photoLibrary } from './photoLibrary.mjs';
 
 export function openPhotos(folder) {
   const directory = new Directory(Paths.document, folder);
-  const valid = (name) => typeof name === 'string' && /^pack-[a-z0-9-]+\.jpg$/.test(name);
+  const valid = (name) => typeof name === 'string' && /^(?:shared-[a-f0-9-]{36}-)?pack-[a-z0-9-]+\.jpg$/.test(name);
   const file = (name) => new File(directory, name);
 
   const library = photoLibrary({

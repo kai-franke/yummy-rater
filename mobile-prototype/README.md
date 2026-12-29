@@ -2,6 +2,10 @@
 
 [Produkt](../PRODUCT.md) · [Gestaltung](../docs/DESIGN.md) · [Architektur](../docs/ARCHITECTURE.md) · [Kosten](../docs/KOSTEN.md)
 
+## 0.8.0 · Kontakte im nativen Test
+
+Über das Zahnrad „Kontakte und Freigaben“ öffnen. Einen Anzeigenamen speichern, Link direkt teilen oder QR am zweiten Gerät in Kontakte scannen. Alternativ den Link einfügen. Neue Kontakte erhalten zunächst keine Bewertungen. Kontakt antippen, Auswahl oder alle künftigen Bewertungen wählen, Notiz und Foto einzeln einschalten, Vorschau prüfen und speichern. Vor Änderungen offene Vorgänge im Regal abschließen. Für einen sofortigen beidseitigen Entzug den Kontakt entfernen. Offline bleibt der letzte Stand bis zum Abgleich lesbar. Die HTML-Demo verwendet weiterhin feste Beispielurteile.
+
 ## 0.6.1 · Native Anmeldung und Supabase
 
 Ohne Konfiguration bleibt der Prototyp in der lokalen Demo. Für den [nativen Test mit Supabase](../supabase/README.md) den Stand beider Migrationen im isolierten Projekt prüfen, die gewünschten Anbieter einrichten und den Build mit Projektkennung und öffentlichem Schlüssel erstellen. Nach Anmeldung werden eigene Einträge, Notizen und Fotos an dieses Testprojekt übertragen. Nur synthetische Daten verwenden. Der Browser bleibt immer im Demomodus.

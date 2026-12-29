@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   BackHandler,
+  Linking,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -16,6 +17,8 @@ import { sessions, watchSession } from './store';
 import SignIn from './SignIn';
 import { c, common as s, row, grow, Action, Label, Hit, PhotoContext } from './ui';
 import Collection from './Collection';
+import Contacts from './Contacts';
+import { inviteToken, personalDraft, shelfRows, stripIncoming } from './social.mjs';
 import Preferences from './Preferences';
 import { useNetworkState } from 'expo-network';
 import { clearLookup } from './food.mjs';
@@ -45,6 +48,17 @@ function Gateway() {
   const [{ session, failed }, set] = useState(resume);
   const [lang, language] = useState('de');
   useEffect(watchSession, []);
+  const [invitation, invite] = useState(null);
+  useEffect(() => {
+    function handle(url) {
+      if (inviteToken(url)) invite(url);
+    }
+    Linking.getInitialURL()
+      .then(handle)
+      .catch(() => {});
+    const sub = Linking.addEventListener('url', ({ url }) => handle(url));
+    return () => sub.remove();
+  }, []);
   if (!loaded && !fontError) return <View style={s.panel} />;
   if (!session)
     return (
@@ -59,8 +73,11 @@ function Gateway() {
       <Demo
         key={session.account.id}
         session={session}
+        invitation={invitation}
+        clearInvite={() => invite(null)}
         onLogout={(currentLang) => {
           sessions.signOut();
+          invite(null);
           language(currentLang);
           set({ session: null });
         }}
@@ -69,7 +86,7 @@ function Gateway() {
   );
 }
 
-function Demo({ session, onLogout }) {
+function Demo({ session, onLogout, invitation, clearInvite }) {
   const { store, account } = session;
   const setting = useFoodSetting(store);
   useEffect(() => () => store.close?.(), [store]);
@@ -78,6 +95,15 @@ function Demo({ session, onLogout }) {
   const [selectedScreen, navigate] = useState('collection');
   const firstUse = setting.enabled === null;
   const screen = firstUse ? 'preferences' : selectedScreen;
+  const [linkInput, setLink] = useState('');
+  useEffect(() => {
+    if (session.remote && invitation && !firstUse && screen === 'collection') {
+      setLink(invitation);
+      clearInvite();
+      navigate('contacts');
+    }
+  }, [invitation, firstUse, screen]);
+  const rows = React.useMemo(() => shelfRows(data), [data.rows, data.sync.social]);
   const [item, select] = useState(null);
   const [query, search] = useState('');
   const [filters, setFilters] = useState({});
@@ -117,7 +143,7 @@ function Demo({ session, onLogout }) {
     }
   }
   function open(p) {
-    select(p);
+    select(personalDraft(data, p));
     navigate('detail');
   }
   const onLanguage = () => commit({ ...data, lang: data.lang === 'de' ? 'en' : 'de' });
@@ -127,7 +153,11 @@ function Demo({ session, onLogout }) {
   const online = network.isConnected === true && network.isInternetReachable !== false;
   useDeviceSync(data, home && online, write);
   const cloud = useCloudSync(session, data, home && online, write);
-  const current = item && (data.rows.find((row) => row.id === item.id) ?? item);
+  const current = item && (rows.find((row) => row.id === item.id && row.saved) ?? item);
+  const own = (p) => (session.remote ? stripIncoming(p) : p);
+  useEffect(() => {
+    if (home) select(null);
+  }, [home]);
   const cancel = () => navigate('collection');
   const pulling =
     data.trial && !data.sync.paused && data.trial.server.version !== data.sync.version;
@@ -194,6 +224,20 @@ function Demo({ session, onLogout }) {
               )}
             </Label>
           )}
+          {screen === 'contacts' && session.remote && (
+            <Contacts {...{ data, session, online, t, write }} initial={linkInput} />
+          )}
+          {screen === 'preferences' && !firstUse && session.remote && (
+            <Action
+              primary
+              onPress={() => {
+                setLink('');
+                navigate('contacts');
+              }}
+            >
+              {t('Kontakte und Freigaben', 'Contacts and sharing')}
+            </Action>
+          )}
           {screen === 'preferences' && (
             <Preferences
               {...{
@@ -220,12 +264,22 @@ function Demo({ session, onLogout }) {
           )}
           {screen === 'link' && (
             <LinkPacks
-              left={current}
+              left={data.rows.find((row) => row.id === current.id)}
               rows={data.rows}
               {...{ t, cancel }}
               lang={data.lang}
               confirm={(right, choices) => {
-                if (commit({ ...data, rows: linkPacks(data.rows, current, right, choices) }))
+                if (
+                  commit({
+                    ...data,
+                    rows: linkPacks(
+                      data.rows,
+                      data.rows.find((row) => row.id === current.id),
+                      right,
+                      choices,
+                    ),
+                  })
+                )
                   cancel();
               }}
             />
@@ -263,8 +317,8 @@ function Demo({ session, onLogout }) {
           {home && (
             <Collection
               {...{
-                data,
-                commit,
+                data: { ...data, rows },
+                commit: (next) => commit({ ...data, sort: next.sort }),
                 t,
                 variant,
                 open,
@@ -280,13 +334,14 @@ function Demo({ session, onLogout }) {
             />
           )}
           {screen === 'scan' && (
-            <Scanner t={t} lang={data.lang} onCode={(value) => open(lookup(data.rows, value))} />
+            <Scanner t={t} lang={data.lang} onCode={(value) => open(lookup(rows, value))} />
           )}
           {screen === 'detail' && (
             <Detail
               key={item.id}
               {...{ lookupEnabled: setting.enabled, online, t, width, lang: data.lang }}
               item={current}
+              contacts={data.sync.social?.contacts}
               link={
                 current.saved &&
                 current.code &&
@@ -295,9 +350,9 @@ function Demo({ session, onLogout }) {
                   : null
               }
               updateProduct={(p) =>
-                commit({ ...data, rows: data.rows.map((row) => (row.id === p.id ? p : row)) })
+                commit({ ...data, rows: data.rows.map((row) => (row.id === p.id ? own(p) : row)) })
               }
-              save={(p) => commit({ ...data, rows: saveEntry(data.rows, p) })}
+              save={(p) => commit({ ...data, rows: saveEntry(data.rows, own(p)) })}
               remove={(id) => {
                 if (commit({ ...data, rows: removeEntry(data.rows, id) })) navigate('collection');
               }}

@@ -2,6 +2,8 @@
 
 [Produkt](../PRODUCT.md) · [Umfang](MVP.md) · [Migration](MIGRATION.md)
 
+**Schritt 6 · App.** Die native Ansicht [Kontakte](../mobile-prototype/Contacts.js) erreicht man über das Zahnrad. A7–A9 sind in PostgreSQL und im lokalen Such- und Cachemodell geprüft. Linköffnung, QR, Fototransport und Widerruf auf getrennten Telefonen bleiben manuell zu prüfen.
+
 **Schritt 6 · Server.** Einmalige Einladungen und gerichtete Freigaben samt Feldentzug sind mit drei nachgestellten Identitäten lokal geprüft. Auf Staging lief die [SQL-Probe](../supabase/checks/contacts_smoke.sql) mit zwei synthetischen Konten und Rollback. Die Bildübertragung zwischen Telefonen ist offen.
 
 **Schritt 5 · Nachprüfung.** Bei einer Löschung gegen eine neuere Bearbeitung fragt die App nach. Sie lädt fehlende lokale Fotos auch bei unveränderter Revision nach und wiederholt vorübergehend fehlgeschlagene Übertragungen bis zu dreimal. Neue Aufnahmen über 10 MiB gelangen nicht in die Warteschlange. Geräteprüfung und Bereinigung im Bucket bleiben offen.

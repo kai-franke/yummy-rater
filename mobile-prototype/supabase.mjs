@@ -192,6 +192,11 @@ export function supabaseAuth(
         if (reply?.identity !== identity) throw Error('identity');
         return reply;
       },
+      social: (op, args = {}) => authorized('/rest/v1/rpc/yummy_social',{ who:identity, op, args }),
+      sharedPhoto(owner, photo) {
+        if (!uuid.test(owner) || !photoName.test(photo)) throw Error('photo');
+        return authorized('/functions/v1/shared-photo?who='+identity+'&owner='+owner+'&photo='+photo, undefined, true);
+      },
       download: (name) => photo(name),
       async upload(name, bytes) {
         try {

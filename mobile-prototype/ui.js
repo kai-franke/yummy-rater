@@ -1,3 +1,4 @@
+import { sharedFile } from './social.mjs';
 import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -106,7 +107,7 @@ export function Action({ children, icon: Icon, primary, active, style, destructi
       ]}
     >
       {Icon && <Icon aria-hidden size={21} color={color} />}
-      <Label strong size={15} color={color}>
+      <Label strong size={15} color={color} style={{flexShrink:1}}>
         {children}
       </Label>
     </Hit>
@@ -148,7 +149,8 @@ export function Pack({ item: p, size, radius = 14 }) {
   const [broken, setBroken] = React.useState(null);
   const i = p.photo;
   const own = p.ownPhoto && photos.photoUri(p.ownPhoto);
-  const uri = own || (i == null && p.preview);
+  const incoming = !p.saved && p.shared?.owner && sharedFile(p.shared);
+  const uri = own || (incoming && photos.has(incoming) && photos.photoUri(incoming)) || (i == null && p.preview);
   if (uri && broken !== uri)
     return (
       <Image

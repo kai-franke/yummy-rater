@@ -8,6 +8,7 @@ import {
   grow,
   Action,
   Label,
+  Pack,
   Hit,
   Stars,
   Field,
@@ -20,6 +21,7 @@ import { FoodStatus, useFoodLookup } from './FoodLookup';
 import { codes, opinions, title, entryState, ratingFields } from './catalog.mjs';
 
 export default function Detail({
+  contacts = [],
   lookupEnabled,
   online,
   updateProduct,
@@ -70,6 +72,12 @@ export default function Detail({
       ask(false);
     }
   }
+  const sharing = contacts.filter((c) => c.all || c.items.some((i) => i.id === p.id));
+  const viewers = (field) =>
+    sharing
+      .filter((c) => c.items.some((i) => i.id === p.id && i[field]))
+      .map((c) => c.name)
+      .join(', ');
   const compact = width < 345;
   return (
     <View style={{ gap: 18 }}>
@@ -92,6 +100,15 @@ export default function Detail({
           )}
         </View>
       </View>
+      {!!sharing.length && (
+        <Label color={c.green}>
+          {t('Bewertete Produkte sichtbar für ', 'Rated products visible to ') +
+            sharing.map((c) => c.name).join(', ')}
+        </Label>
+      )}
+      {!!viewers('photo') && (
+        <Label>{t('Foto sichtbar für ', 'Photo visible to ') + viewers('photo')}</Label>
+      )}
       {p.ownPhoto !== item.ownPhoto && (
         <Label color={c.green} accessibilityLiveRegion="polite">
           {p.ownPhoto
@@ -241,6 +258,9 @@ export default function Detail({
             </Action>
           ))}
         </View>
+        {!!viewers('note') && (
+          <Label>{t('Notiz sichtbar für ', 'Note visible to ') + viewers('note')}</Label>
+        )}
         <Field
           label={t('Deine Notiz (optional)', 'Your note (optional)')}
           value={p.note}
@@ -257,7 +277,7 @@ export default function Detail({
         )}
       </View>
       {opinions(p).map(({ code, shared }) => (
-        <View key={code} style={s.section}>
+        <View key={(shared.owner ?? '') + code + shared.item} style={s.section}>
           <Label strong size={18}>
             {t('Mit mir geteilt', 'Shared with me')}
           </Label>
@@ -267,6 +287,10 @@ export default function Detail({
             <Stars value={shared.rating} />
             <Verdict p={shared} t={t} />
           </View>
+          {!!shared.product && (
+            <Label>{[shared.brand, shared.product].filter(Boolean).join(' · ')}</Label>
+          )}
+          {!!shared.photo && <Pack item={{ shared }} size={128} />}
           {!!shared.note && <Label>{shared.note}</Label>}
         </View>
       ))}

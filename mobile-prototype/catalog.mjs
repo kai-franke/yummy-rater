@@ -187,7 +187,8 @@ export function results({ rows, sort, lang }, query, filters) {
           ),
         )
       : new Fuse(rows, {
-          keys: ['name', 'brand', 'de', 'en', 'note', 'description'],
+          keys: ['name', 'brand', 'de', 'en', 'note', 'description', 'shared.product', 'shared.brand', 'shared.note',
+            'linkedShares.shared.product','linkedShares.shared.brand','linkedShares.shared.note'],
           threshold: 0.33,
           ignoreLocation: true,
           ignoreDiacritics: true,
@@ -197,7 +198,7 @@ export function results({ rows, sort, lang }, query, filters) {
   }
   const { contact, stars, again, state, brand } = filters;
   const matches = (o) =>
-    (!contact || o.name === contact) &&
+    (!contact || (o.owner ?? o.name) === contact) &&
     (!stars || o.rating >= stars) &&
     (!again || o.again === again);
   const opinion = (p) =>

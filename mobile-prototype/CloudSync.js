@@ -1,3 +1,4 @@
+import { refreshSharing } from './social.mjs';
 import React, { useEffect, useRef, useState, useEffectEvent } from 'react';
 import { AppState, View } from 'react-native';
 import { Action, Label, c, common as s } from './ui';
@@ -19,7 +20,7 @@ export function useCloudSync(session, data, active, write) {
     return () => sub.remove();
   }, [remote, active]);
   useEffect(() => {
-    if (!remote || !active || data.sync.conflict) return;
+    if (!remote || !active) return;
     let timer;
     let current = true;
     // Serialize foreground, reconnect and save events. Never install a response
@@ -28,7 +29,19 @@ export function useCloudSync(session, data, active, write) {
       if (!current) return;
       set('busy');
       try {
-        const next = await exchangeOne(data, remote, store.photos, () => current);
+        let next = data;
+        let unavailable = false;
+        // A conflict or failed upload must never delay revocation.
+        try {
+          next = await refreshSharing(data, remote, store.photos, () => current);
+        } catch (error) {
+          if (error.message === 'reauth') throw error;
+          unavailable = true;
+        }
+        if (!current) return;
+        if (next === data && !data.sync.conflict)
+          next = await exchangeOne(data, remote, store.photos, () => current);
+        if (next === data && unavailable) throw Error('unavailable');
         if (!current) return;
         if (!accept(data, next)) return set('error');
         failures.current = 0;

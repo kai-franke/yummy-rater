@@ -156,7 +156,7 @@ function VariantC({ items, open, t, lang, width }) {
           )}
           {!!p.note && <Label>{p.note}</Label>}
           {opinions(p).map(({ code, shared }) => (
-            <View key={code} style={s.wrap}>
+            <View key={(shared.owner??'')+code+shared.item} style={s.wrap}>
               <Label strong>{shared.name}</Label>
               <Stars value={shared.rating} />
               <Verdict p={shared} t={t} />
@@ -194,7 +194,7 @@ function FilterPanel({ filters, setFilters, t, rows }) {
     [
       'contact',
       t('Bewertung von', 'Rating by'),
-      [...new Set(rows.flatMap(opinions).map((s) => s.shared.name))].map((a) => [a, a]),
+      [...new Map(rows.flatMap(opinions).map(({shared:o}) => [o.owner ?? o.name,o.name]))],
     ],
     [
       'brand',
