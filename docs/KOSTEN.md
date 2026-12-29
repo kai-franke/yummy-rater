@@ -4,6 +4,14 @@
 
 **Ich empfehle, lokal zu entwickeln und für die Familie zunächst ein einziges Projekt bei Supabase Free zu erproben.** Das Ziel sind **0 USD monatliche Plattformkosten** innerhalb der Freigrenzen. Kein Dienst wurde gebucht. Preise sind Richtwerte in USD vor Steuern und lokalen Abweichungen. Die tatsächliche Größe des Altbestands, bereits bezahlte Dienste und das erwartete Wachstum sind unbekannt.
 
+## Prüfung für Build 10 am 29.12.2026
+
+[Supabase](https://supabase.com/pricing) führt für Free 500 MB Datenbank, 1 GB Dateien, 5 GB regulären und 5 GB zwischengespeicherten Datenausgang sowie 50.000 monatlich aktive Nutzer. Momentaufnahme des isolierten Projekts nach den synthetischen Proben in eu-west-1: rund 12,24 MB PostgreSQL einschließlich Systemdaten und 0 gemeldete Bildbytes im privaten Bucket. Das sagt nichts über den produktiven Bestand aus. Die Plattform zeigt den tatsächlichen Verbrauch einschließlich ausgehender Übertragung und Edge-Aufrufe. Kein Upgrade veranlasst.
+
+Der Testclient speichert das aufgenommene JPEG und lädt freigegebene Fotos über die Edge Function. Für 360 Bilder reichen schon durchschnittlich rund 1,94 MB, um 70 % von 1 GB zu belegen. Bei 3 MB je Bild und drei erstmaligen Empfängerabrufen kommen allein 3,24 GB übertragene Bilder zusammen, vor zusätzlichem Datenverkehr zur Funktion und Protokollaufwand. Vor dem Familienpilot die echte mittlere Größe, Mehrfachabrufe, 48-Stunden-Bereinigung, Datenbankantworten mit eingebetteten Produktvorschauen und die monatlichen Messwerte prüfen. Die unten genannte 60-kB-Vorschau ist eine Planungsannahme. Noch keine optimierten Kopien der eigenen JPEGs.
+
+[Apple](https://developer.apple.com/programs/enroll/) nennt regulär 99 USD pro Mitgliedsjahr und [Google Play](https://support.google.com/googleplay/android-developer/answer/6112435?hl=en) 25 USD einmalige Registrierung. Die direkte APK-Verteilung beansprucht keinen Store. Für den Versand an Angehörige einen eigenen Maildienst mit seinen Kosten und Grenzen einplanen.
+
 ## In welcher Phase fällt Geld an?
 
 | Phase | Zusätzliche Kosten | Konsequenz für Yummy Rater |
@@ -53,7 +61,7 @@ Angenommen, 12 Personen besitzen je 150 Einträge, 20 % davon mit eigenem Foto. 
 
 ## Quellen und Grenzen
 
-Die direkten Tarifseiten waren im Cloud-Netz gesperrt. Folgende Angaben wurden mit öffentlich lesbaren Dokumentationsquellen der Anbieter abgeglichen. Die Seiten können sich ändern.
+Beim ersten Vergleich waren die direkten Tarifseiten im Cloud-Netz gesperrt. Folgende Angaben wurden mit öffentlich lesbaren Dokumentationsquellen der Anbieter abgeglichen. Die Seiten können sich ändern.
 
 - Supabase · [Freigrenzen](https://github.com/supabase/supabase/blob/master/apps/docs/content/guides/platform/billing-on-supabase.mdx), [Pro und Compute](https://github.com/supabase/supabase/blob/master/apps/docs/content/guides/platform/your-monthly-invoice.mdx), [Pause und Sicherungen](https://github.com/supabase/supabase/blob/master/apps/docs/content/guides/deployment/going-into-prod.mdx), [SMTP](https://github.com/supabase/supabase/blob/master/apps/docs/content/guides/auth/auth-smtp.mdx), [Verknüpfung von Identitäten](https://github.com/supabase/supabase/blob/master/apps/docs/content/guides/auth/auth-identity-linking.mdx)
 - [Neon](https://github.com/neondatabase/website/blob/main/content/docs/introduction/plans.md), [Workers](https://github.com/cloudflare/cloudflare-docs/blob/production/src/content/docs/workers/platform/pricing.mdx), [Atlas](https://github.com/mongodb/docs/blob/main/content/atlas/source/reference/free-shared-limitations.txt)

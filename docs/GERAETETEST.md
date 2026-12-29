@@ -2,6 +2,18 @@
 
 [Produkt](../PRODUCT.md) · [Prototyp einrichten](../mobile-prototype/README.md) · [Testblatt](Scantest.pdf) · [Abnahmefälle](MVP.md)
 
+## Version 0.8.0 prüfen
+
+[ARM64-Testpaket](https://github.com/kai-franke/yummy-rater/raw/refs/heads/android-0.8.0/Yummy-Rater-0.8.0-ARM64.apk) · [Prüfprotokoll und Freigabecheckliste](PILOT.md)
+
+**Android-Build 10** hat die gleiche Paketkennung und das gleiche Zertifikat wie 0.6.2. Der erneute Download ergab HTTP 200 und 67.814.867 Bytes. SHA-256 `eec50200dc2932c21ef4ce8dcf6ee48f7921c0c2ff60e26d94d9e2d08aaf25a1`. Signaturen v2/v3 und 16-KiB-Ausrichtung geprüft. Den bisherigen Stand behalten und das Paket darüber installieren. Keine echten Produkt- oder Kontodaten verwenden.
+
+1. Vor dem Update synchronisieren. Danach im Flugmodus Sammlung, Einstellungen, Bilder und Warteschlange vergleichen. Google, GitHub und E-Mail auf getrennten kontrollierten Adressen prüfen. E-Mail-Link auch bei beendeter App auf dem anfordernden Telefon öffnen. Kein localhost. Apple erst nach Einrichtung.
+2. **A7.** A, B und C speichern Anzeigenamen. A erstellt eine Einladung, B nimmt den Link an. Erst dann C mit einem neuen QR einladen. Ein zweiter Link ersetzt den ersten. Ohne weitere Schritte darf niemand ein Urteil sehen. B erhält alle Bewertungen, C eine Auswahl. Notiz und Foto nur bei einem Produkt für B freigeben. Neues Produkt bewerten, Freigabevorschau und beide Empfänger prüfen.
+3. **A8 und A9.** B gibt derselben Packung eigene Sterne. Nach dem Abgleich B offline beenden, neu öffnen und mit Tippfehler, Kontakt, Marke und Sternen suchen. A entfernt erst Bild und Notiz, dann die Freigabe. B nach jedem Schritt verbinden, jeweils ins Regal zurückkehren und nach erneutem Offline-Start prüfen. Eigene Sterne bleiben, fremde Inhalte verschwinden. Kontakte in beide Richtungen prüfen.
+4. **A10 und A11.** Den Ablauf von 0.6.1 mit konkurrierenden Änderungen wiederholen. Auf einem Gerät offline löschen, am anderen zuerst eine neue Notiz abgleichen. Beim Wiederverbinden auf dem ersten Gerät die neue Fassung erhalten oder das Löschen bewusst bestätigen.
+5. **A12.** Nur mit einem eigens eingerichteten synthetischen Wegwerfkonto arbeiten. Vorher beide Geräte abgleichen. ZIP über den Systemdialog lokal sichern und CSV, JSON, Zahl der Einträge sowie Originale vergleichen. Keine fremden Notizen oder geteilten Fotos. B offline stellen. A löscht ausschließlich das Wegwerfkonto. Bei Unterbrechung fortsetzen. Nach erfolgreicher Löschung auf einem zweiten bereits eingerichteten Gerät von A die Quittung prüfen. B verbindet sich und öffnet das Regal, die Freigaben müssen verschwinden. B behält seine eigenen Daten. Externe Testkopien anschließend sicher entfernen.
+
 ## Version 0.6.1 prüfen
 
 Für den nativen Versuch die [Anleitung zum isolierten Supabase-Projekt](../supabase/README.md) verwenden. Zwei getrennte Installationen mit demselben Testkonto und ein unabhängiges Konto für die Zugriffskontrolle vorsehen. A1, A4, A6, A10 und A11 auf iOS und Android in beiden Sprachen durchführen. Insbesondere das Verhalten nach Entzug der Sitzung, die Rückkehr aus dem Systembrowser, die Zustellung von Einmalcodes und einen Neustart im Flugmodus prüfen.
