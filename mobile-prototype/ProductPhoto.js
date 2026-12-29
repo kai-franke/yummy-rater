@@ -4,11 +4,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, Check, Image as Gallery, RotateCcw, Trash2 } from 'lucide-react-native';
 import { c, Action, Label, Hit, Pack, PhotoContext } from './ui';
 import PhotoCamera from './PhotoCamera';
-import { auth } from './auth';
+import { PhotoAudience, PhotoSharingPanel } from './PhotoAudience';
 import { changeEdit } from './photoEditing.mjs';
 import { pickOnePhoto, preparePhoto, releaseTemp } from './editPhoto';
 
-function PhotoDialog({ item, t, close, choose, recipients, online }) {
+function PhotoDialog({ item, t, close, choose, recipients, online, renderPhotoSharing }) {
   const { discardPhoto, keepCapture } = React.useContext(PhotoContext);
   const { width, height } = useWindowDimensions();
   const size = Math.max(120, Math.min(400, width - 40, height - 315));
@@ -16,6 +16,7 @@ function PhotoDialog({ item, t, close, choose, recipients, online }) {
   const [active, setActive] = useState(true);
   const [candidate, preview] = useState(null);
   const [edit, setEdit] = useState({});
+  const [reviewing,review] = useState(false), [sharingBusy,onSharingBusy] = useState(false);
   const [failed, fail] = useState(null);
   const [busy, setBusy] = useState(false);
   const mounted = useRef(true), raw = useRef(null), pending = useRef(null), lock = useRef(false);
@@ -64,10 +65,12 @@ function PhotoDialog({ item, t, close, choose, recipients, online }) {
   }
   const editing = !!candidate;
   return (
-    <Modal visible animationType="none" onRequestClose={close}>
+    <Modal visible animationType="none" onRequestClose={() => { if (!reviewing) close(); else if (!sharingBusy) review(false); }}>
       <SafeAreaView style={{ flex:1, backgroundColor:c.paper }}>
         <ScrollView contentContainerStyle={{alignItems:'center',padding:20}}>
           <View style={{width:'100%',maxWidth:500,gap:12}}>
+            {reviewing && renderPhotoSharing ? <PhotoSharingPanel render={renderPhotoSharing} t={t}
+              back={() => review(false)} busy={sharingBusy} onBusy={onSharingBusy} /> : <>
             <Label strong size={24} accessibilityRole="header">{t('Produktfoto','Product photo')}</Label>
             {camera && !editing ? active && <PhotoCamera t={t} height={size}
               onCapture={uri => mounted.current ? locked(() => selected(uri)) : releaseTemp(uri)} /> : (
@@ -84,8 +87,7 @@ function PhotoDialog({ item, t, close, choose, recipients, online }) {
                       onPress={() => change(key)}>{t(de,en)}</Action>)}
                   </View>
                   <Action disabled={busy} onPress={() => change('reset')}>{t('Bearbeitung zurücksetzen','Reset edits')}</Action>
-                  {!!recipients && <Label>{t('Nach dem Speichern sichtbar für: ','Visible after saving to: ')+recipients}</Label>}
-                  {!online && <Label>{t('Offline: Freigaben können sich geändert haben. Weitere Kontakte könnten das Foto beim Abgleich sehen.','Offline: sharing may have changed. Other contacts could see this photo after sync.')}</Label>}
+                  {renderPhotoSharing && <PhotoAudience {...{recipients,online,t}} review={() => review(true)} />}
                   <Action disabled={busy} primary icon={Check} onPress={() => {pending.current=null;choose(candidate.ownPhoto);}}>
                     {t('Foto verwenden','Use photo')}
                   </Action>
@@ -105,9 +107,10 @@ function PhotoDialog({ item, t, close, choose, recipients, online }) {
               t('Die verarbeitete Datei ist größer als 10 MiB. Bitte wähle ein anderes Bild.','The processed file exceeds 10 MiB. Choose another image.') :
               t('Bild nicht verfügbar. Prüfe, ob es lokal geladen ist und Speicherplatz frei ist. Dein bisheriges Foto bleibt erhalten.','Photo unavailable. Check that it is downloaded and storage is available. Your previous photo is unchanged.')}</Label>}
             <Action onPress={close}>{t('Abbrechen','Cancel')}</Action>
-            <Label color={c.subtle} size={14}>{auth.demo ?
+            <Label color={c.subtle} size={14}>{!renderPhotoSharing ?
               t('Dein Foto bleibt auf diesem Gerät. Änderungen gelten erst nach „Speichern“.','Your photo stays on this device. Changes take effect when you save the product.') :
               t('Nur die bearbeitete Kopie wird privat abgeglichen. Die Originaldatei bleibt unverändert.','Only the edited copy is synced privately. The original is unchanged.')}</Label>
+            </>}
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -115,7 +118,7 @@ function PhotoDialog({ item, t, close, choose, recipients, online }) {
   );
 }
 
-export default function ProductPhoto({ item, size, t, onChange, recipients, online }) {
+export default function ProductPhoto({ item, size, t, onChange, recipients, online, renderPhotoSharing }) {
   const { discardPhoto } = React.useContext(PhotoContext);
   const [open, show] = useState(false);
   useEffect(() => () => discardPhoto(item.ownPhoto), [item.ownPhoto]);
@@ -142,6 +145,7 @@ export default function ProductPhoto({ item, size, t, onChange, recipients, onli
         <PhotoDialog
           item={item}
           recipients={recipients}
+          renderPhotoSharing={renderPhotoSharing}
           online={online}
           t={t}
           close={() => show(false)}

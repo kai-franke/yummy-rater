@@ -16,12 +16,14 @@ import {
   Verdict,
 } from './ui';
 import ProductPhoto from './ProductPhoto';
+import { PhotoAudience, PhotoSharingModal } from './PhotoAudience';
 import { enrich, queueLookup } from './food.mjs';
 import { FoodStatus, useFoodLookup } from './FoodLookup';
 import { codes, opinions, title, entryState, ratingFields } from './catalog.mjs';
 
 export default function Detail({
   contacts = [],
+  renderPhotoSharing,
   lookupEnabled,
   online,
   updateProduct,
@@ -34,6 +36,7 @@ export default function Detail({
   width,
 }) {
   const [p, set] = useState(item);
+  const [reviewPhoto, setReviewPhoto] = useState(false);
   const [editing, edit] = useState(!p.name && !p.de);
   const nameField = useRef(null);
   const [more, expand] = useState(!!(p.code || p.brand || p.description));
@@ -82,7 +85,7 @@ export default function Detail({
   return (
     <View style={{ gap: 18 }}>
       <View style={[row, { gap: 16 }]}>
-        <ProductPhoto online={online} recipients={viewers('photo')} item={p} size={compact ? 90 : 116} t={t} onChange={change} />
+        <ProductPhoto renderPhotoSharing={renderPhotoSharing} online={online} recipients={viewers('photo')} item={p} size={compact ? 90 : 116} t={t} onChange={change} />
         <View style={[grow, { gap: 4 }]}>
           {!p.code && (
             <Label size={14} color={c.subtle}>
@@ -102,12 +105,12 @@ export default function Detail({
       </View>
       {!!sharing.length && (
         <Label color={c.green}>
-          {t('Bewertete Produkte sichtbar für ', 'Rated products visible to ') +
+          {t('Bewertungen zuletzt freigegeben für: ', 'Ratings last shared with: ') +
             sharing.map((c) => c.name).join(', ')}
         </Label>
       )}
       {!!viewers('photo') && (
-        <Label>{t('Foto sichtbar für ', 'Photo visible to ') + viewers('photo')}</Label>
+        <Label>{t('Foto zuletzt freigegeben für: ', 'Photo last shared with: ') + viewers('photo')}</Label>
       )}
       {p.ownPhoto !== item.ownPhoto && (
         <Label color={c.green} accessibilityLiveRegion="polite">
@@ -118,6 +121,12 @@ export default function Detail({
                 'The photo will be removed when you save.',
               )}
         </Label>
+      )}
+      {renderPhotoSharing && !!p.ownPhoto && p.ownPhoto !== item.ownPhoto && (
+        <PhotoAudience recipients={viewers('photo')} {...{online,t}} review={() => setReviewPhoto(true)} />
+      )}
+      {reviewPhoto && renderPhotoSharing && (
+        <PhotoSharingModal render={renderPhotoSharing} t={t} back={() => setReviewPhoto(false)} />
       )}
       <FoodStatus {...lookup} p={p} t={t} />
       {!editing && !!p.description && <Label color={c.subtle}>{p.description}</Label>}
