@@ -11,9 +11,61 @@ const sum = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const inside = (base, file) => file === base || file.startsWith(base + sep);
 const root = realpathSync(fileURLToPath(new URL('../', import.meta.url)));
 
+function checkName(path) {
+  if (
+    typeof path !== 'string' ||
+    /[\\:\x00-\x1f]/.test(path) ||
+    path.split('/').some((name) => !name || name === '.' || name === '..')
+  )
+    throw Error('unsafe source name');
+}
+
+// Extract only into a new private directory. Verify the archive without access
+// to the original snapshot, then re-import the extracted files for comparison.
+export function recover(file, output) {
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    db.exec('pragma trusted_schema=off');
+    if (
+      db.prepare('pragma integrity_check').get().integrity_check !== 'ok' ||
+      db.prepare('pragma foreign_key_check').all().length
+    )
+      throw Error('damaged database');
+    const files = db.prepare('select name, bytes, digest from source_files').all();
+    for (const row of files) {
+      checkName(row.name);
+      if (sum(row.bytes) !== row.digest) throw Error('damaged file');
+    }
+    const dir = outputDirectory(output);
+    for (const row of files) {
+      const path = join(dir, row.name);
+      mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+      writeFileSync(path, row.bytes, { flag: 'wx', mode: 0o600 });
+    }
+    const { source, assets } = loadDirectory(dir);
+    if (files.length !== assets.size + 1) throw Error('unexpected files');
+    const fresh = new DatabaseSync(':memory:');
+    try {
+      prepare(fresh);
+      importSnapshot(fresh, source);
+      for (const table of ['accounts', 'entries']) {
+        const sql = 'select * from ' + table + ' order by id';
+        if (!isDeepStrictEqual(fresh.prepare(sql).all(), db.prepare(sql).all()))
+          throw Error('restore mismatch');
+      }
+    } finally {
+      fresh.close();
+    }
+    return { ...inventory(source), restored: true, productionApproved: false };
+  } finally {
+    db.close();
+  }
+}
+
 export function loadDirectory(folder) {
   const dir = realpathSync(folder);
   function read(path) {
+    checkName(path);
     const file = realpathSync(join(dir, path));
     if (!inside(dir, file)) throw Error('outside snapshot');
     return readFileSync(file);
@@ -167,7 +219,9 @@ if (import.meta.main) {
   process.umask(0o077);
   try {
     const [folder, output, previous] = process.argv.slice(2);
-    console.log(JSON.stringify(await stage(folder, output, previous)));
+    const result =
+      folder === '--restore' ? recover(output, previous) : await stage(folder, output, previous);
+    console.log(JSON.stringify(result));
   } catch {
     console.error(
       'Import gestoppt. Manifest, Nachweise, Mediendateien und neuen Zielordner außerhalb des Projekts prüfen.',

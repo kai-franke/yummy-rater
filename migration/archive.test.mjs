@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fixture } from './fixture.mjs';
-import { stage, delta, loadDirectory } from './archive.mjs';
+import { stage, delta, loadDirectory, recover } from './archive.mjs';
 import { prepare, importSnapshot } from './import.mjs';
 import { plan, returnCopy } from './transfer.mjs';
 
@@ -24,6 +24,7 @@ test('A13: frozen manifest, exact media restore, corrupt bytes and existing targ
   }
   source.users[0]._id = { $oid: 'A' };
   writeFileSync(join(folder, 'snapshot.json'), JSON.stringify(source));
+  const expected = loadDirectory(folder);
   const result = await stage(folder, join(dir, 'result'));
   assert.ok(result.restored);
   assert.equal(result.locked, 1);
@@ -33,6 +34,20 @@ test('A13: frozen manifest, exact media restore, corrupt bytes and existing targ
   await assert.rejects(stage(folder, join(dir, 'result')), /EEXIST/);
   writeFileSync(join(folder, 'preview'), 'corrupt');
   assert.throws(() => loadDirectory(folder), /integrity/);
+  const copy = join(dir, 'result', 'restore.sqlite');
+  const output = join(dir, 'recovered');
+  assert.equal(recover(copy, output).restored, true);
+  assert.deepEqual(loadDirectory(output), expected);
+  assert.throws(() => recover(copy, output), /EEXIST/);
+  const damaged = new DatabaseSync(copy);
+  try {
+    damaged.exec("update source_files set name='../outside' where name='original'");
+    assert.throws(() => recover(copy, join(dir, 'bad')), /unsafe/);
+    damaged.exec("update source_files set name='original', bytes=x'00' where name='../outside'");
+    assert.throws(() => recover(copy, join(dir, 'bad')), /damaged/);
+  } finally {
+    damaged.close();
+  }
 });
 
 test('A13: source delta detects replaced bytes, removed rows, new products and profile changes', () => {
