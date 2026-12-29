@@ -46,6 +46,10 @@ Im Pilotbetrieb dieselbe Packung zweimal einsetzen. Zu Hause bewerten, die App b
 | Was fehlt zum Pilotbetrieb? | [Release-Checkliste und Prüfprotokoll](docs/PILOT.md) |
 | Was müssen künftige Codex-Sitzungen wissen? | [Arbeitsanleitung](AGENTS.md) |
 
+## Nächste Erweiterungen
+
+[Galerie, Bildbearbeitung und mehrere Anmeldewege](docs/GALERIE-UND-ZUGAENGE.md) sind für die weitere Entwicklung geplant. Die [Produktentscheidungen Q47–Q54](docs/REQUIREMENTS.md) sind bestätigt.
+
 ## Stand 0.8.0
 
 Die native Testversion startet im Regal. Sie trennt persönliche Einträge und empfangene Bewertungen, synchronisiert eigene Änderungen und Fotos und bietet über das Zahnrad Kontakte, Freigaben, ZIP-Export und Kontolöschung. Der [Android-Teststand](docs/GERAETETEST.md) nutzt Supabase-Staging. Die HTML-Demo verwendet feste Testkonten. Einzelne Auth-, Storage- und Freigabeabläufe wurden mit synthetischen Konten am echten Backend geprüft. Für die [Pilotfreigabe](docs/PILOT.md) fehlen unter anderem die Tests auf beiden Plattformen, Apple, der Mailversand außerhalb des Projektteams und eine autorisierte Bestandsaufnahme. Die bisherige Web-App bleibt unverändert.

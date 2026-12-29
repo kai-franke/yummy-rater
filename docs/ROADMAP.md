@@ -2,9 +2,15 @@
 
 [Produkt](../PRODUCT.md) · [Umfang](MVP.md) · [Migration](MIGRATION.md)
 
-## Nächster Planungsentwurf
+## Übergabe für die nächste Entwicklung
 
-[Galerieauswahl und mehrere Anmeldewege](GALERIE-UND-ZUGAENGE.md) mit acht vorgeschlagenen Arbeitspaketen. Der Funktionsstand von 0.8.0 bleibt unverändert.
+Die acht Entscheidungen aus Runde 1 sind als [Q47–Q54](REQUIREMENTS.md) bestätigt. [Galerieauswahl und mehrere Anmeldewege](GALERIE-UND-ZUGAENGE.md) beschreibt die Arbeitspakete und Abhängigkeiten. [A14–A17](MVP.md) sind neue, noch ausstehende Abnahmefälle. Ausgangspunkt bleibt 0.8.0, Android Build 10.
+
+1. Zunächst Paket 1 mit A14 beginnen, danach Paket 2 mit privater Synchronisierung, Export und Widerruf prüfen. Vorgeschlagener Android-Teststand ist 0.8.1, Build 11.
+2. Paket 3 kann unabhängig starten. Vor jedem Entknüpfen die kaskadierende Löschung des Regals über die Anbieteridentität ablösen und den Updatepfad mit offenen Offline-Aufträgen prüfen. Danach Pakete 4–6 mit A15 und A16.
+3. Pakete 7–8 mit A17 nachrangig behandeln. Vor dem Zusammenführen die Regeln für widersprüchliche Freigaben und die Rückkehr bei Abbruch klären. Nur synthetische Konten verwenden.
+
+Noch zu klären sind insbesondere der Umgang mit verlorenen Anmeldewegen und der Austausch eines bereits freigegebenen Fotos im Offlinebetrieb. Die bisherigen Pilotprüfungen bleiben offen.
 
 ## 0.8.0 · Android Build 10
 

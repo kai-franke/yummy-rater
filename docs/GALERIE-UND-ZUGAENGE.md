@@ -1,6 +1,6 @@
 # Eigene Produktfotos und mehrere Anmeldewege
 
-**Planungsentwurf für die Zeit nach 0.8.0** · [Roadmap](ROADMAP.md) · [Anforderungen](REQUIREMENTS.md) · [Abnahme](MVP.md)
+**Produktentscheidungen der ersten Runde bestätigt · Umsetzung ausstehend** · [Roadmap](ROADMAP.md) · [Anforderungen](REQUIREMENTS.md) · [Abnahme](MVP.md)
 
 ## Problem und Ziel
 
@@ -23,20 +23,24 @@ Wer bereits ein Bild hat, muss das Produkt heute erneut fotografieren. Wer diese
 13. Als Nutzerin mit zwei bestehenden Sammlungen möchte ich beide getrennt prüfen und Konflikte entscheiden, bevor ich sie zusammenführe.
 14. Als Nutzer möchte ich nach einer Kontolöschung über keinen früheren Zugang mehr auf gelöschte Inhalte zugreifen können.
 
-## Vorgeschlagenes Verhalten
+## Bestätigte Grundlage
+
+[Q47–Q54](REQUIREMENTS.md) halten die acht Antworten fest. Die [Abnahmefälle A14–A17](MVP.md) ergänzen die bisherigen Prüfungen. Die technischen Ansätze und die Aufteilung in Pakete dienen als Umsetzungsvorschlag. Die erste Runde hat keine produktive Kontenzusammenführung freigegeben.
+
+## Verhalten bei der Anmeldung
 
 | Situation | Erwartetes Ergebnis |
 | --- | --- |
-| E-Mail-Link → Google mit derselben Gmail-Adresse oder umgekehrt | Bei derselben bestätigten Supabase-Benutzer-ID und eindeutiger Regalzuordnung öffnet sich dasselbe Regal. Der neue Zugang ist sichtbar. |
+| E-Mail-Link → Google mit derselben Gmail-Adresse oder umgekehrt | Bei derselben bestätigten Supabase-Benutzer-ID und eindeutiger Regalzuordnung öffnet sich dasselbe Regal. Die App weist ohne zusätzliche Rückfrage auf den neuen Zugang hin. |
 | Google → GitHub mit derselben bestätigten Adresse | Dieselbe Regel. Die Adresse allein entscheidet nie über den Zugriff. |
-| Unterschiedliche Adressen, getrennte Anmeldung | Getrennte Konten. Ein Wechsel darf keine wartenden Änderungen auf das andere Konto übertragen. |
+| Unterschiedliche Adressen, getrennte Anmeldung | Getrennte Konten. Nur ein aktives Konto pro Installation. Abmelden und erneut anmelden. Wartende Änderungen bleiben beim bisherigen Konto. |
 | Weiteren Weg aus dem geöffneten Konto verbinden | Aktuelles Konto erneut bestätigen, neuen Weg beim Anbieter nachweisen, Ergebnis mit der begonnenen Sitzung abgleichen. Abbruch lässt das Regal unverändert. |
 | Mehrere Regale, fremde Bindung oder unklarer Nachweis | Keine automatische Auswahl, Übertragung oder Löschung. Bisherigen Zugang und Hilfe zur Klärung anbieten. |
 | Offline | Bekannte Sammlung und lokale Bilder verfügbar. Änderungen an Anmeldewegen und Zusammenführung erfordern eine Verbindung. |
 
 ## Technische Entscheidungen und Grenzen
 
-**Bildverarbeitung.** Ein eigenes Foto je Eintrag bleibt der Standard. Den Systemdialog für Einzelbilder über Expo ImagePicker erproben. Kein pauschaler Galerie- oder Mikrofonzugriff. Kamera und Auswahl nutzen denselben Verarbeitungsschritt. Ausrichtung anwenden, begrenzt skalieren, JPEG neu erzeugen, GPS und andere Metadaten entfernen, maximal 10 MiB. Erst die geprüfte Kopie in die Vorschau übernehmen. Das Galerieoriginal niemals verschieben, verändern oder löschen. Cloud-Dateien, HEIC, knappen Speicher und einen durch Android beendeten Auswahlvorgang berücksichtigen. Temporäre Dateien bei Abbruch und Kontowechsel aufräumen. Vorhandene Bilder unverändert lassen. Vor dem Speichern auf bestehende bildbezogene Freigaben hinweisen. Bei unbekanntem Offline-Stand auf mögliche Empfänger hinweisen. Die bisherige Freigaberegel für aktualisierte Inhalte gilt weiter.
+**Bildverarbeitung.** Pro Eintrag ist höchstens ein eigenes Foto erlaubt. Die App legt keine Aufnahme automatisch in der Galerie ab. Den Systemdialog für Einzelbilder über Expo ImagePicker erproben. Kein pauschaler Galerie- oder Mikrofonzugriff. Kamera und Auswahl nutzen denselben Verarbeitungsschritt. Ausrichtung anwenden, Zuschneiden und Drehen anbieten. Nach Q53 als JPEG mit 80 % Qualität auf maximal 1.600 Pixel längste Seite verkleinern, Vorschau bis 400 Pixel erzeugen und GPS und EXIF aus beiden Kopien entfernen. 150–500 KB sind ein Optimierungsziel. Die bestehende Obergrenze von 10 MiB gilt für die verarbeitete Datei. Erst die geprüfte Kopie in die Vorschau übernehmen. Das Galerieoriginal niemals verschieben, verändern oder löschen. Cloud-Dateien, HEIC, knappen Speicher und einen durch Android beendeten Auswahlvorgang berücksichtigen. Temporäre Dateien bei Abbruch und Kontowechsel aufräumen. Vorhandene Bilder unverändert lassen. Vor dem Speichern auf bestehende bildbezogene Freigaben hinweisen. Bei unbekanntem Offline-Stand auf mögliche Empfänger hinweisen. Die bisherige Freigaberegel für aktualisierte Inhalte gilt weiter.
 
 **Kontobindung.** Heute verweist der Regalschlüssel mit kaskadierender Löschung auf eine einzelne Anbieteridentität. Vor dem ersten Entknüpfen die Abhängigkeit mit einer zusätzlichen Migration lösen. Bestehende Regal-UUIDs als stabile Schlüssel erhalten, je Regal die zugehörige Supabase-Benutzer-ID eindeutig hinterlegen. Neue Regale bekommen eine unabhängige UUID. Ausschließlich aus gültiger Sitzung und geprüfter Zuordnung auflösen. Unklare Bestandsfälle sperren und separat ausweisen. Keine Ratenzuordnung nach Adresse oder erstem Anbieter. Den alten Löschpfad erst nach vollständiger Prüfung ablösen. Kontolöschung samt privaten Dateien, Freigaben und Quittung erhalten.
 
@@ -50,7 +54,7 @@ Die Nummern stehen für Abhängigkeiten, nicht für eine zwingende Reihenfolge. 
 
 | Nr. | Ergebnis und Abnahme | Blockiert durch |
 | --- | --- | --- |
-| 1 | **Foto aus der Galerie übernehmen.** Ein lokales Foto offline auswählen, prüfen, speichern und nach Neustart öffnen. Abbruch, Fehler oder Kontowechsel lassen Original und bisheriges Foto unverändert. Metadatenprüfung für Kamera und Galerie. | Frei |
+| 1 | **Foto aus der Galerie übernehmen.** Ein lokales Foto offline auswählen, zuschneiden, drehen, prüfen, speichern und nach Neustart öffnen. Abbruch, Fehler oder Kontowechsel lassen Original und bisheriges Foto unverändert. Metadatenprüfung für Kamera und Galerie. | Frei |
 | 2 | **Foto auf dem zweiten Gerät prüfen.** Das neue Foto nach Wiederverbindung synchronisieren, exportieren, gezielt teilen und widerrufen. Nur die geprüfte Kopie erreicht Storage und ZIP. Eine unterbrochene Übertragung verliert kein Bild. | 1 |
 | 3 | **Bestehendes Regal beim Update erhalten.** Ein Testkonto aus 0.8.0 mit ausstehendem Auftrag und Foto aktualisieren. Über den bisherigen Weg erneut anmelden. Regal, Quittungen, Kontakte und Offline-Stand bleiben erhalten. Die Entfernung einer synthetischen Anbieteridentität löscht kein Regal. | Frei |
 | 4 | **Dasselbe Regal über einen zweiten bestätigten Weg öffnen.** E-Mail und Google sowie Google und GitHub in beiden Reihenfolgen prüfen. Verknüpfte Wege anzeigen. Getrennte Konten bleiben getrennt. Uneindeutige Zugriffe werden serverseitig abgelehnt. | 3 |
@@ -64,6 +68,6 @@ Die Nummern stehen für Abhängigkeiten, nicht für eine zwingende Reihenfolge. 
 - **Produktoberfläche** · Vorhandene Chromium-Abläufe für A4, A8 und A12 mit simuliertem Dateidialog ergänzen. Auf Android und iOS zusätzlich echte Systemauswahl, Kamera, Flugmodus, große Schrift sowie TalkBack und VoiceOver prüfen.
 - **Anmeldung und Abgleich** · Die vorhandenen Konto- und PostgreSQL-Proben für A1, A10–A13 um Mehrfachzugänge, verlorene Bestätigungen, Kontowechsel, Fremdzugriff und Rücksicherung erweitern. Entscheidend sind sichtbare Einträge und tatsächlich abrufbare Dateien, keine internen Aufrufzahlen.
 - **Staging** · Anbieterwechsel und Widerruf mit kontrollierten Adressen und zwei Geräten bestätigen. PGlite simuliert keine tatsächliche Anbieterbindung. Vor Aktivierung Löschen und Wiederherstellen ausschließlich mit synthetischen Konten proben.
-- **Reihenfolge** · 1 und 3 können sofort starten. Galerie nach 2 separat testen. Mehrere Zugänge nach 4–6 freigeben, sobald die Anbieterprüfung bestanden ist. 7 und 8 separat halten. Bei unklarer Bindung, Datenverlust oder unberechtigter Sicht stoppen.
+- **Reihenfolge** · 1 und 3 können sofort starten. Galerie nach 2 separat testen. Mehrere Zugänge nach 4–6 freigeben, sobald die Anbieterprüfung bestanden ist. 7 und 8 sind für den ersten Familienpilot nachrangig. Bei unklarer Bindung, Datenverlust oder unberechtigter Sicht stoppen.
 
 Nicht vorgesehen sind mehrere Bilder je Eintrag, ein öffentlicher Bildspeicher, eine automatische Vereinigung bestehender Konten oder ein produktiver Datenumzug. Die Planung ändert weder aktive Zugänge noch die Datenbank.

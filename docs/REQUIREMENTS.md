@@ -80,4 +80,19 @@ Die Nummern entsprechen den Antwortrunden. Q45 ergänzt Q37 um GitHub. Q46 präz
 | Q45 | GitHub bleibt dauerhaft als vierter Anmeldeweg verfügbar, auch nach der Migration. |
 | Q46 | Wenn ich Produkte mit abweichenden Angaben zusammenführe, wähle ich selbst, welche Angaben erhalten bleiben. |
 
+## Bestätigte Erweiterungen nach 0.8.0
+
+Die Fragen 1–8 der ersten Gesprächsrunde entsprechen in derselben Reihenfolge Q47–Q54. Diese Anforderungen gelten für die nächste Entwicklung.
+
+| Nr. | Vereinbartes Verhalten |
+| --- | --- |
+| Q47 | Ordnet der Anmeldedienst einen neuen bestätigten Zugang sicher demselben Konto mit genau einem Regal zu, öffnet sich dieses Regal automatisch. Ich erhalte einen Hinweis über den neuen Zugang. Eine weitere Bestätigung in der App entfällt. Eine gleiche Adresse allein reicht nie. |
+| Q48 | In den Einstellungen kann ich Zugänge mit unterschiedlichen E-Mail-Adressen verbinden. Beide Zugänge muss ich erfolgreich nachweisen. |
+| Q49 | Zwei bestehende Konten kann ich nach Nachweis beider Zugänge bewusst zusammenführen. Vorher gibt es Sicherung, Vorschau und Konfliktentscheidung. Für den ersten Familienpilot ist diese Funktion nachrangig. |
+| Q50 | Pro Installation ist höchstens ein Konto aktiv. Für einen Wechsel melde ich mich ab und erneut an. Es gibt keinen Schnellwechsel zwischen gespeicherten Sitzungen. |
+| Q51 | Je Produkt und Person gibt es höchstens ein eigenes Foto. Ich kann es aufnehmen, aus der Galerie wählen, ersetzen oder entfernen. |
+| Q52 | Vor dem Speichern kann ich Aufnahmen und ausgewählte Bilder zuschneiden, drehen und in der Vorschau prüfen. Filter sind nicht vorgesehen. |
+| Q53 | Neue Bilder werden automatisch optimiert und von GPS- und EXIF-Daten befreit. Ausgangswerte sind maximal 1.600 Pixel an der längsten Seite, JPEG-Qualität 80 %, Zielgröße 150–500 KB und eine Vorschau mit 400 Pixeln an der längsten Seite. Das Galerieoriginal bleibt unverändert. |
+| Q54 | Aufnahmen in der App werden nicht automatisch in die persönliche Galerie kopiert. Die private Synchronisierung bleibt erhalten. |
+
 Die [Abnahmeszenarien](MVP.md) verbinden mehrere Entscheidungen zu vollständigen Abläufen. Offene Detailfragen und vorgeschlagene Voreinstellungen stehen im [Umsetzungsplan](ROADMAP.md).

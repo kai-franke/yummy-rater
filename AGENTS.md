@@ -6,6 +6,8 @@
 - [Roadmap](docs/ROADMAP.md) und [Abnahmeszenarien](docs/MVP.md) helfen bei der Auswahl und Prüfung eines Ausbauschritts. [Design B · Regal](docs/DESIGN.md) ist als Startansicht festgelegt. Weitere Vorschläge in Architektur, Datenmodell und Gestaltung bleiben offen.
 - Der aktuelle Checkout enthält die bisherige Next.js-App. Verwende sie als Quelle für Fachverhalten, Bildmaterial und [Datenübernahme](docs/MIGRATION.md). Die neue App zielt auf React Native mit Expo, iOS und Android, Deutsch und Englisch.
 
+Für die nächste Entwicklung ab 0.8.0 zuerst die [Übergabe](docs/ROADMAP.md) und den [Arbeitsplan](docs/GALERIE-UND-ZUGAENGE.md) lesen. Q47–Q54 sind bestätigt. A14–A17 sind noch umzusetzen und zu prüfen.
+
 ## Bei der Entwicklung
 
 - Formuliere den betroffenen Nutzungsfall und prüfe beobachtbares Verhalten. Bei Änderungen am Scan auch manuelle Eingabe, fehlendes Netz und Wiederanlauf prüfen.

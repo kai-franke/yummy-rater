@@ -34,6 +34,17 @@ Die Abnahme auf physischen Geräten steht aus. Der [Gerätetest](GERAETETEST.md)
 | A12 · Konto | Eigene Daten exportieren, CSV und strukturierte Sicherung vergleichen. Danach das Testkonto löschen. | Export enthält die eigenen Angaben. Löschung beseitigt persönliche Daten, eigene Uploads, Verbindungen und Freigaben. Empfangende Geräte bereinigen sich beim Abgleich. Unabhängige Einträge bleiben. |
 | A13 · Umzug | Den [Probelauf](MIGRATION.md) mit Google, GitHub, uneindeutiger Kennung, führender Null, Nullwertung und fehlendem Bild zweimal durchführen. | Gleiche Zuordnung bei Wiederholung. Unklarheiten erscheinen im Prüfbericht. Keine fremden Daten, unbemerkten Verluste oder doppelten Einträge. |
 
+## Neue Abnahmefälle nach 0.8.0
+
+Geplant, noch nicht ausgeführt. Die bisherigen Ergebnisse für A1–A13 beziehen sich auf den bisherigen Funktionsumfang.
+
+| Fall | Ablauf | Erwartetes Ergebnis |
+| --- | --- | --- |
+| A14 · Foto wählen und bearbeiten (Q51–Q54) | Offline ein lokales Bild mit Test-GPS-Daten wählen, drehen, zuschneiden, abbrechen und dann speichern. Mit Kamera wiederholen. App neu starten, synchronisieren und exportieren. | Abbruch erhält das bisherige Bild. Genau ein eigenes Foto bleibt nach Speicherung. Original und Galerie bleiben unverändert. Lokale Kopie, Vorschau, Upload und Export sind korrekt ausgerichtet und frei von GPS und EXIF. Maße prüfen und Dateigrößen dokumentieren. 150–500 KB sind ein Zielbereich. |
+| A15 · Zweiter Anmeldeweg (Q47, Q50) | E-Mail und Google sowie Google und GitHub jeweils in beiden Reihenfolgen mit sicher zugeordnetem Testkonto prüfen. Danach abmelden und ein getrenntes Konto öffnen. | Bei eindeutiger Zuordnung öffnet sich das bisherige Regal ohne Rückfrage mit Hinweis zum neuen Zugang. Eine gleiche E-Mail-Adresse allein gewährt keinen Zugriff. Das zweite Konto sieht keine fremden Daten oder Aufträge. |
+| A16 · Unterschiedliche Adressen (Q48) | Aus dem angemeldeten Konto einen zweiten Anbieter mit anderer Adresse verbinden. Abbruch und fremde Bindung prüfen. Nach erfolgreicher Verknüpfung am zweiten Gerät anmelden. | Nur nach Nachweis beider Zugänge öffnet sich dasselbe Regal. Abbruch und belegte Zugänge ändern keine Sammlung. |
+| A17 · Zwei bestehende Regale (Q49) | Zwei synthetische Konten mit überschneidenden Produkten, unterschiedlichen Urteilen und Freigaben sichern. Vorschau abbrechen, anschließend Konflikte entscheiden, Zusammenführung unterbrechen und wiederholen. | Abbruch erhält beide Regale. Die bestätigte Fassung enthält alle gewählten Daten ohne Dubletten oder still erweiterte Rechte. Rücksicherung nachweisen. Nachrangig für den Familienpilot. |
+
 ## Wann wir die Umstellung anhalten
 
 Ein stiller Datenverlust, eine falsche Kontozuordnung, eine unberechtigte Offenlegung oder ein nicht reproduzierbarer Umzug stoppt die Umstellung. Fehlende Geräteprüfungen bleiben sichtbar offen.
