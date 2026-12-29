@@ -31,8 +31,8 @@ async function fixture(t, providers = ['email', 'email'], migrationCount = migra
     create role authenticated;
     create schema auth;
     create schema storage;
-    create table auth.users(id uuid primary key);
-    create table auth.identities(id uuid primary key, user_id uuid references auth.users on delete cascade, provider text);
+    create table auth.users(id uuid primary key, email_confirmed_at timestamptz default now());
+    create table auth.identities(id uuid primary key, user_id uuid references auth.users on delete cascade, provider text, identity_data jsonb default '{"email_verified":true}');
     create table auth.sessions(id uuid primary key, user_id uuid references auth.users on delete cascade, not_after timestamptz);
     create function auth.uid() returns uuid language sql as
       $$select current_setting('fixture.uid')::uuid$$;
@@ -584,3 +584,86 @@ test('0.8.0 cutover refuses two existing shelves for one Supabase user without m
     assert.equal((await exchangeOne(start(120+i, i), f.remote(i), photos())).rows[0].rating,i);
   }
 });
+
+test('A15: RPC allocates a stable shelf and opens it only for verified methods of its live user', async (t) => {
+  const { db,select } = await fixture(t);
+  const scope = async () => (await db.query('select public.yummy_shelf_context() as a')).rows[0].a;
+  const first = await scope();
+  assert.equal(first.subject, uid(1));
+  assert.equal(first.local_identity, identity(1));
+  assert.equal(first.local_provider, 'email');
+  assert.notEqual(first.shelf, identity(1));
+  assert.deepEqual(first.methods,['email']);
+  assert.deepEqual(await scope(), first);
+  await select(2);
+  assert.notEqual((await scope()).shelf, first.shelf);
+  await db.exec('reset role');
+  await db.query("insert into auth.identities(id,user_id,provider) values ($1,$2,'google')",[uid(80),uid(1)]);
+  await select(1);
+  await assert.rejects(scope(), /invalid session/);
+  await db.exec('reset role; update yummy_private.shelf_policy set allow_linked=true');
+  await select(1);
+  assert.deepEqual(await scope(), {...first,methods:['email','google']});
+  assert.equal((await db.query('select public.yummy_sync($1,$2,0,null,null) as a',
+    [first.shelf,uid(108)])).rows[0].a.identity, first.shelf);
+  await db.exec("reset role; update auth.identities set identity_data='{}' where provider='google'");
+  await select(1);
+  await assert.rejects(scope(), /invalid session/);
+  await db.exec("reset role; delete from auth.identities where provider='google'; delete from auth.sessions");
+  await select(1);
+  await assert.rejects(scope(), /invalid session/);
+});
+
+for (const [firstMethod, secondMethod] of [
+  ['email','google'], ['google','email'], ['google','github'], ['github','google'],
+]) {
+  test('A15: ' + firstMethod + ' → ' + secondMethod + ' opens the same saved rating on a new device', async (t) => {
+    const {db,select} = await fixture(t,[firstMethod,'email']);
+    const makeClient = () => {
+      let saved;
+      return supabaseAuth('exampleexample123456','sb_publishable_sample',{
+        stableShelves:true,
+        vault:{read:()=>saved,write:v=>(saved=v),clear:()=>{saved=undefined}},
+        pkce:async()=>({verifier:'fixture',challenge:'fixture'}),
+        authorize:async(url,callback)=>({type:'success',url:callback+'?code=ok'}),
+        request:async(url,opts)=>{
+          const path=new URL(url).pathname;
+          if (path.endsWith('/logout')) return new Response(null,{status:204});
+          if (path.endsWith('/token') || path.endsWith('/verify'))
+            return Response.json({access_token:'session',refresh_token:'fixture',expires_in:3600});
+          assert.equal(opts.headers.Authorization,'Bearer session');
+          if (path.endsWith('/user')) {
+            await db.exec('reset role');
+            const {rows}=await db.query('select id as identity_id,user_id,provider from auth.identities where user_id=$1',[uid(1)]);
+            return Response.json({id:uid(1),identities:rows});
+          }
+          await select(1);
+          if (path.endsWith('/yummy_shelf_context'))
+            return Response.json((await db.query('select public.yummy_shelf_context() as a')).rows[0].a);
+          assert.equal(path,'/rest/v1/rpc/yummy_sync');
+          const a=JSON.parse(opts.body);
+          return Response.json((await db.query('select public.yummy_sync($1,$2,$3,$4,$5) as a',
+            [a.p_identity,a.p_device,a.p_version,a.p_command,a.p_updates])).rows[0].a);
+        },
+      });
+    };
+    const source=makeClient();
+    const first=await source.signIn(firstMethod,'a@example.invalid','123456');
+    const original=setupSync({rows:[]},first.id,false,()=>uid(150));
+    const pending=edit(original,{...lookup([], '036000291452'),rating:4,name:'Mein Regal'});
+    const stored=await exchangeOne(pending,source.remote(first.id),photos());
+    assert.equal(stored.sync.queue.length,0);
+    // Simulated provider callback, never a real login/link or an email match in the app.
+    await db.exec('reset role; update yummy_private.shelf_policy set allow_linked=true');
+    await db.query('insert into auth.identities(id,user_id,provider) values ($1,$2,$3)',[uid(84),uid(1),secondMethod]);
+    const target=makeClient();
+    const second=await target.signIn(secondMethod,'a@example.invalid','123456');
+    assert.equal(second.shelf,first.shelf);
+    assert.equal(second.id,first.id);
+    assert.deepEqual(second.methods,[firstMethod,secondMethod].sort());
+    const reopened=await exchangeOne(setupSync({rows:[]},second.id,false,()=>uid(151)),
+      target.remote(second.id),photos());
+    assert.equal(reopened.rows[0].rating,4);
+    assert.equal(reopened.rows[0].name,'Mein Regal');
+  });
+}

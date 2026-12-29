@@ -9,7 +9,7 @@ const maxBytes = 10 * 1024 * 1024;
 export function supabaseAuth(
   project,
   key,
-  { request, pkce, authorize, vault, emailProof, now = Date.now },
+  { request, pkce, authorize, vault, emailProof, now = Date.now, stableShelves = false },
 ) {
   const configured = /^[a-z0-9]{20}$/.test(project) && /^sb_publishable_[\w-]+$/.test(key);
   const base = 'https://' + project + '.supabase.co';
@@ -22,6 +22,12 @@ export function supabaseAuth(
     const suffix = id.slice(prefix.length);
     const provider = providers.find((p) => suffix.startsWith(p + '-'));
     if (!provider || !uuid.test(suffix.slice(provider.length + 1))) return null;
+    const saved = stableShelves && vault.read?.();
+    if (saved?.id === id && providers.includes(saved.method) && Array.isArray(saved.methods) &&
+      saved.methods.includes(saved.method) && saved.methods.every(p => providers.includes(p)) &&
+      uuid.test(saved.subject) && uuid.test(saved.shelf))
+      return { id, provider: saved.method, localProvider: provider,
+        methods: saved.methods, subject: saved.subject, shelf: saved.shelf };
     return { id, provider };
   }
 
@@ -105,7 +111,28 @@ export function supabaseAuth(
     try {
       const user = await api('/user', undefined, token);
       const identity = user.identities?.[0];
-      if (
+      let binding;
+      if (stableShelves) {
+        const identities = user.identities;
+        if (!uuid.test(user.id) || !Array.isArray(identities) || !identities.length ||
+          identities.some(i => i.user_id !== user.id || !providers.includes(i.provider) || !uuid.test(i.identity_id)) ||
+          !identities.some(i => i.provider === provider)) throw Error('identity');
+        if (epoch !== generation) throw Error('cancel');
+        const ctx = await send('/rest/v1/rpc/yummy_shelf_context', {}, token).catch(error => {
+          if (error.message === 'reauth') throw Error('identity');
+          throw error;
+        });
+        const methods = identities.map(i => i.provider).sort();
+        if (ctx?.subject !== user.id || !uuid.test(ctx.shelf) || !uuid.test(ctx.local_identity) ||
+          !providers.includes(ctx.local_provider) || !Array.isArray(ctx.methods) ||
+          new Set(methods).size !== methods.length || JSON.stringify(methods) !== JSON.stringify([...ctx.methods].sort()))
+          throw Error('identity');
+        binding = { id: prefix + ctx.local_provider + '-' + ctx.local_identity,
+          subject: ctx.subject, shelf: ctx.shelf, methods, method: provider };
+        const prior = expected && vault.read?.();
+        if (prior?.shelf && (prior.subject !== binding.subject || prior.shelf !== binding.shelf))
+          throw Error('identity');
+      } else if (
         user.identities?.length !== 1 ||
         identity?.provider !== provider ||
         identity.user_id !== user.id ||
@@ -113,12 +140,12 @@ export function supabaseAuth(
         !uuid.test(identity.identity_id)
       )
         throw Error('identity');
-      const id = prefix + provider + '-' + identity.identity_id;
+      const id = binding?.id ?? prefix + provider + '-' + identity.identity_id;
       if (expected && id !== expected) throw Error('identity');
       if (epoch !== generation) throw Error('cancel');
       if (!session.refresh_token || !(session.expires_in > 0)) throw Error('auth');
-      vault.write({ id, refresh: session.refresh_token });
-      access = { id, token, until: now() + session.expires_in * 1000 };
+      vault.write({ ...binding, id, refresh: session.refresh_token });
+      access = { id, token, shelf: binding?.shelf, until: now() + session.expires_in * 1000 };
       return restore(id);
     } catch (error) {
       if (!expected || ['identity', 'cancel', 'reauth'].includes(error.message)) void revoke(token);
@@ -136,7 +163,7 @@ export function supabaseAuth(
       });
       // Save the rotated token before the extra identity request, even if the network drops.
       if (epoch === generation && session?.refresh_token)
-        vault.write({ id, refresh: session.refresh_token });
+        vault.write({ ...saved, id, refresh: session.refresh_token });
       await accept(session, account.provider, epoch, id);
     } catch (error) {
       if (epoch === generation && ['reauth', 'identity'].includes(error.message)) {
@@ -152,11 +179,11 @@ export function supabaseAuth(
   function remote(id) {
     if (!restore(id)) throw Error('identity');
     const epoch = generation;
-    const identity = id.slice(-36);
+    const legacy = id.slice(-36);
     function check() {
       if (epoch !== generation || (access && access.id !== id)) throw Error('cancel');
     }
-    async function authorized(path, body, binary, retry = true) {
+    async function ensureAccess() {
       check();
       if (!access || access.until <= now() + 30000) {
         refreshing ??= refresh(id, epoch).finally(() => {
@@ -166,6 +193,20 @@ export function supabaseAuth(
       }
       check();
       if (access?.id !== id) throw Error('reauth');
+    }
+    // A cold 0.8.0 installation may have a rotated refresh token and no cached
+    // stable shelf yet. Resolve before constructing even a first Storage path.
+    function bound(action) {
+      if (!stableShelves) return action(legacy);
+      return ensureAccess().then(() => {
+        check();
+        if (!uuid.test(access?.shelf)) throw Error('identity');
+        return action(access.shelf);
+      });
+    }
+    async function authorized(path, body, binary, retry = true) {
+      await ensureAccess();
+      check();
       const current = access;
       try {
         const value = await send(path, body, current.token, binary);
@@ -181,38 +222,36 @@ export function supabaseAuth(
     function photo(name, bytes) {
       if (!photoName.test(name) || bytes?.length > maxBytes) throw Error('photo');
       const path = bytes ? '/storage/v1/object/' : '/storage/v1/object/authenticated/';
-      return authorized(path + 'yummy-photos/' + identity + '/' + name, bytes, true);
+      return bound(identity => authorized(path + 'yummy-photos/' + identity + '/' + name, bytes, true));
     }
     return {
       async exchange(args) {
         if (args.p_command && args.p_command.account !== id) throw Error('identity');
-        const reply = await authorized('/rest/v1/rpc/yummy_sync', {
-          ...args,
-          p_identity: identity,
+        return bound(async identity => {
+          const reply = await authorized('/rest/v1/rpc/yummy_sync', { ...args, p_identity: identity });
+          if (reply?.identity !== identity) throw Error('identity');
+          return reply;
         });
-        if (reply?.identity !== identity) throw Error('identity');
-        return reply;
       },
       account: (op, confirmation = null) =>
-        authorized('/rest/v1/rpc/yummy_account', { who: identity, op, confirmation }),
+        bound(identity => authorized('/rest/v1/rpc/yummy_account', { who: identity, op, confirmation })),
       erased: (ticket) => send('/rest/v1/rpc/yummy_erased', { ticket }),
       removeFiles(prefixes) {
-        if (
-          !prefixes.length ||
-          prefixes.some((p) => !p.startsWith(identity + '/') || !photoName.test(p.slice(37)))
-        )
-          throw Error('photo');
-        return authorized('/storage/v1/object/yummy-photos', { prefixes });
+        if (!prefixes.length || prefixes.some(p => !photoName.test(p.slice(37)))) throw Error('photo');
+        return bound(identity => {
+          if (prefixes.some(p => !p.startsWith(identity + '/'))) throw Error('photo');
+          return authorized('/storage/v1/object/yummy-photos', { prefixes });
+        });
       },
       social: (op, args = {}) =>
-        authorized('/rest/v1/rpc/yummy_social', { who: identity, op, args }),
+        bound(identity => authorized('/rest/v1/rpc/yummy_social', { who: identity, op, args })),
       sharedPhoto(owner, photo) {
         if (!uuid.test(owner) || !photoName.test(photo)) throw Error('photo');
-        return authorized(
+        return bound(identity => authorized(
           '/functions/v1/shared-photo?who=' + identity + '&owner=' + owner + '&photo=' + photo,
           undefined,
           true,
-        );
+        ));
       },
       download: (name) => photo(name),
       async upload(name, bytes) {

@@ -12,7 +12,7 @@ export function backup(data, account, consent) {
   return {
     format: 'yummy-rater/1',
     created: new Date().toISOString(),
-    account: { id: account.id, provider: account.provider, name },
+    account: { id: account.id, provider: account.provider, ...(account.shelf && { shelf: account.shelf }), name },
     preferences: { language: data.lang, sort: data.sort, openFoodFacts: consent },
     contacts: contacts.map(({ peer, all, items }) => ({ peer, all, items })),
     entries: data.rows.filter((p) => p.saved).map(stripIncoming),

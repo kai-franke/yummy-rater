@@ -42,8 +42,8 @@ export default function SignIn({ lang, onLanguage, onLogin, failed }) {
       'Invalid or expired link. Request a new email.',
     ),
     identity: t(
-      'Zugang nicht eindeutig. Die Sammlung bleibt gesperrt.',
-      'Ambiguous identity. The collection stays locked.',
+      'Zugang nicht eindeutig. Dein Regal bleibt unverändert. Versuche deinen bisherigen Anmeldeweg oder bitte um Hilfe.',
+      'This sign-in could not be linked to one shelf. Your shelf is unchanged. Try your previous sign-in method or ask for help.',
     ),
     config: t('Die Anmeldung ist noch nicht eingerichtet.', 'Sign-in has not been configured.'),
     storage: t(

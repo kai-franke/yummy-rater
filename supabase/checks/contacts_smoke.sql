@@ -8,7 +8,7 @@ declare
   item jsonb := '{"id":"00036000291452","code":"036000291452","saved":true,"rating":4,"wish":false,"again":null,"note":"Demo","brand":"","order":1}'::jsonb;
   command jsonb; updates jsonb; result jsonb;
 begin
-  insert into auth.users(id) values(user_a),(user_b);
+  insert into auth.users(id,email_confirmed_at) values(user_a,now()),(user_b,now());
   insert into auth.identities(id,provider_id,user_id,identity_data,provider)
     values(account_a,user_a::text,user_a,jsonb_build_object('sub',user_a),'email'),
           (account_b,user_b::text,user_b,jsonb_build_object('sub',user_b),'email');

@@ -108,6 +108,12 @@ export default function Preferences({
       </Label>
       {devices}
       <View style={s.panel}>
+        {account.methods && (
+          <Label>
+            {t('Bestätigte Anmeldewege: ', 'Verified sign-in methods: ')}
+            {account.methods.map(method => providerName(method, t)).join(', ')}
+          </Label>
+        )}
         <Label strong>
           {(account.name ? t('Testkonto ', 'Test account ') + account.name + ' · ' : '') +
             providerName(account.provider, t)}

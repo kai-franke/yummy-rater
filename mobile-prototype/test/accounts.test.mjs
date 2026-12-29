@@ -394,3 +394,80 @@ test('A7–A12: REST binds grants to the current identity and a revoked image ne
   await remote.removeFiles([identityId + '/pack-test.jpg']);
   assert.equal(calls.filter((p) => p.endsWith('/token')).length, 1);
 });
+
+test('A15: an upgraded client opens the original SQLite/photo namespace via a second login and uses the server shelf for transport', async () => {
+  const alt = '00000000-0000-4000-8000-000000000033';
+  const shelf = '00000000-0000-4000-8000-000000000044';
+  const identities = [
+    { provider:'email', user_id:userId, identity_id:identityId },
+    { provider:'google', user_id:userId, identity_id:alt },
+  ];
+  let saved; let reply = {subject:userId, shelf, local_identity:identityId, local_provider:'email', methods:['email','google']};
+  const calls = [];
+  const auth = supabaseAuth(project,key,{
+    stableShelves:true, vault:{read:()=>saved,write:v=>(saved=v),clear:()=>{saved=null}},
+    pkce:async()=>({verifier:'fixture',challenge:'fixture'}),
+    authorize:async()=>({type:'success',url:redirect+'?code=ok'}),
+    request:async(url,opt)=>{
+      const path=new URL(url).pathname;
+      calls.push(path);
+      if (path.endsWith('/user')) return Response.json({id:userId,identities});
+      if (path.endsWith('/yummy_shelf_context')) return Response.json(reply);
+      if (path.endsWith('/yummy_sync')){
+        assert.equal(JSON.parse(opt.body).p_identity,shelf);
+        return Response.json({identity:shelf});
+      }
+      if (path.includes('/storage/')) return new Response(new Uint8Array([255,216,255,217]));
+      if (path.endsWith('/logout')) return new Response(null,{status:204});
+      return Response.json({access_token:'token',refresh_token:'refresh',expires_in:3600});
+    },
+  });
+  const a=await auth.signIn('google');
+  assert.equal(a.id,'pilot-'+project+'-email-'+identityId);
+  assert.equal(a.provider,'google');
+  assert.deepEqual(a.methods,['email','google']);
+  assert.deepEqual(auth.restore(a.id),a);
+  const remote=auth.remote(a.id);
+  await remote.exchange({});
+  await remote.download('pack-test.jpg');
+  assert.equal(calls.at(-1),'/storage/v1/object/authenticated/yummy-photos/'+shelf+'/pack-test.jpg');
+  auth.signOut();
+  await assert.rejects(remote.exchange({}),/cancel/);
+  reply={...reply,subject:alt};
+  await assert.rejects(auth.signIn('google'),/identity/);
+});
+
+test('A15: a second method reuses the 0.8 SQLite queue and file namespace; changed binding does not unlock it', async (t) => {
+  const first = { id:'pilot-'+project+'-email-'+identityId, provider:'email' };
+  const path = mkdtempSync(join(tmpdir(), 'yummy-bound-'));
+  t.after(() => rmSync(path,{recursive:true,force:true}));
+  let selected, identity=first;
+  const device={
+    newDevice:()=>userId,selected:()=>selected,select:v=>{selected=v},
+    open(names) {
+      const db=new DatabaseSync(join(path,names.database));
+      return {...openCollection({execSync:s=>db.exec(s),runSync:(s,...v)=>db.prepare(s).run(...v),
+        getAllSync:(s,...v)=>db.prepare(s).all(...v)}), names,close:()=>db.close()};
+    },
+  };
+  const sessions=accountSessions({ restore:id=>id===first.id?identity:null },device);
+  const old=sessions.activate(first,'de');
+  const { enqueue }=await import('../sync.mjs');
+  const pending=enqueue(old.data,{...old.data,rows:[{id:'one',saved:true,name:'offline',ownPhoto:'pack-local.jpg'}]});
+  old.store.persist(pending);
+  const names=old.store.names;
+  old.store.close();
+  identity={...first,provider:'google',localProvider:'email',subject:userId,shelf:identityId,methods:['email','google']};
+  const next=sessions.activate(identity,'en');
+  assert.deepEqual(next.store.names,names);
+  assert.deepEqual(next.data.sync.queue,pending.sync.queue);
+  assert.deepEqual(next.addedMethods,['google']);
+  assert.equal(next.data.rows[0].ownPhoto,'pack-local.jpg');
+  next.store.close();
+  const resumed=sessions.restore();
+  assert.deepEqual(resumed.addedMethods,[]);
+  assert.equal(resumed.data.lang,'de');
+  resumed.store.close();
+  identity={...identity,subject:'00000000-0000-4000-8000-000000000022'};
+  assert.throws(()=>sessions.activate(identity,'en'),/identity/);
+});
