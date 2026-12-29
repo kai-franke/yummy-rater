@@ -59,11 +59,27 @@ export function accountSessions(auth, device) {
         data = firstCollection(account, lang);
       }
       if (!Array.isArray(data.rows) || !['en', 'de'].includes(data.lang)) throw Error('storage');
-      const prepared = setupSync(data, account.id, !!auth.demo, device.newDevice);
+      let prepared = setupSync(data, account.id, !!auth.demo, device.newDevice);
+      let addedMethods = [];
+      if (account.shelf) {
+        const old = prepared.sync.binding;
+        if (old && (old.subject !== account.subject || old.shelf !== account.shelf))
+          throw Error('identity');
+        const methods = account.methods;
+        const known = old?.methods ?? [account.localProvider];
+        if (!resume) addedMethods = methods.filter(method => !known.includes(method));
+        if (!old || JSON.stringify(old.methods) !== JSON.stringify(methods)) {
+          prepared = { ...prepared, sync: { ...prepared.sync,
+            binding: { subject: account.subject, shelf: account.shelf, methods } } };
+        }
+      } else if (prepared.sync.binding) {
+        // Never reopen an already bound store from an unverified legacy namespace.
+        throw Error('identity');
+      }
       if (prepared !== data) store.persist(prepared);
       data = prepared;
       if (!resume) device.select(account.id);
-      return { account, store, data, remote: auth.remote?.(account.id) };
+      return { account, store, data, addedMethods, remote: auth.remote?.(account.id) };
     } catch (error) {
       store.close?.();
       throw error;

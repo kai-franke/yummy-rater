@@ -62,6 +62,9 @@ export const auth =
   project !== undefined || key !== undefined
     ? supabaseAuth(project, key, {
         request: fetch,
+        // A test build may opt in after both SQL migrations are deployed to its
+        // isolated project. The independent database gate still defaults to off.
+        stableShelves: process.env.EXPO_PUBLIC_STABLE_SHELVES === 'true',
         pkce,
         vault,
         emailProof,

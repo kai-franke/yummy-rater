@@ -14,7 +14,7 @@ import { useFonts } from 'expo-font';
 import { ArrowLeft, ScanBarcode } from 'lucide-react-native';
 import { lookup, saveEntry, removeEntry, withoutBarcode } from './catalog.mjs';
 import { sessions, watchSession } from './store';
-import SignIn from './SignIn';
+import SignIn, { providerName } from './SignIn';
 import { c, common as s, row, grow, Action, Label, Hit, PhotoContext } from './ui';
 import Collection from './Collection';
 import Ownership from './Ownership';
@@ -202,6 +202,12 @@ function Demo({ session, onLogout, invitation, clearInvite }) {
         }}
       >
         <View style={{ maxWidth: max, width: '100%', gap: 12 }}>
+          {home && session.addedMethods?.length > 0 && (
+            <Label accessibilityLiveRegion="polite">
+              {t('Weitere bestätigte Zugänge für dieses Regal: ', 'Additional verified sign-in methods for this shelf: ')}
+              {session.addedMethods.map(method => providerName(method, t)).join(', ')}
+            </Label>
+          )}
           {!home && !firstUse && !busy && (
             <View style={s.spread}>
               <Hit

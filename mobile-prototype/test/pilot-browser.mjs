@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import puppeteer from 'puppeteer-core';
 
-test('A7–A8, A12: synthetic native account screens in a separate web build', async (t) => {
+test('A7–A8, A12, A15: synthetic native account screens in a separate web build', async (t) => {
   mkdirSync('.expo', { recursive: true });
   const dir = mkdtempSync(resolve('.expo', 'private-ui-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -36,7 +36,7 @@ test('A7–A8, A12: synthetic native account screens in a separate web build', a
   import {lookup,saveEntry} from './catalog.mjs';
   const identity='00000000-0000-4000-8000-000000000001';
   const peer='00000000-0000-4000-8000-000000000002';
-  const account={id:'pilot-example-email-'+identity,provider:'email'};
+  const account={id:'pilot-example-email-'+identity,provider:'email',methods:['email','google']};
   const rows=saveEntry([],{...lookup([],'036000291452'),rating:5,note:'Mild',name:'Kakao'});
   let social={identity,etag:'1',name:null,contacts:[],incoming:[]};
   const store={load(){},lookupPreference:()=>'no',persist(){},photos:{has:()=>false,discardPhoto(){}},destroy(){window.destroyed=true}};
@@ -53,7 +53,7 @@ test('A7–A8, A12: synthetic native account screens in a separate web build', a
       return JSON.parse(JSON.stringify(social));
     }};
   const data={rows,lang:'de',sort:'latest',sync:{account:account.id,queue:[],device:'a',version:1,ticket:'x'}};
-  export const sessions={restore:()=>({account,store,remote,data}),signOut(){}};
+  export const sessions={restore:()=>({account,store,remote,data,addedMethods:['google']}),signOut(){}};
   export function watchSession(){}
   `,
   );
@@ -98,7 +98,9 @@ test('A7–A8, A12: synthetic native account screens in a separate web build', a
     page.waitForFunction((value) => document.body.innerText.includes(value), {}, text);
   try {
     await visible('Synchronisiert');
+    await visible('Weitere bestätigte Zugänge für dieses Regal: Google');
     await press('Persönliche Einstellungen');
+    await visible('Bestätigte Anmeldewege: E-Mail, Google');
     await press('Kontakte und Freigaben');
     await page.type('input[aria-label="Dein Anzeigename"]', 'Mia');
     await press('Anzeigenamen speichern');
