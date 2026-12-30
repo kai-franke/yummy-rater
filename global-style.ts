@@ -1,9 +1,12 @@
 import { css } from "@emotion/react";
-import { Roboto } from "next/font/google";
+import localFont from "next/font/local";
 
-const roboto = Roboto({
-  subsets: ["latin"],
-  weight: ["100", "300", "400", "500"],
+// The same Latin Roboto family, served locally so production builds do not
+// depend on the availability or CSS format of Google Fonts. See fonts/Roboto-OFL.txt.
+const roboto = localFont({
+  src: "./fonts/roboto-latin.woff2",
+  weight: "100 500",
+  display: "swap",
 });
 
 export const global = css`
