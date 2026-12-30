@@ -71,6 +71,7 @@ jobs:
           node-version: '24.24.0'
           package-manager-cache: false
       - run: npm ci --include=dev --no-audit --no-fund
+      - run: npm test
       - run: npm run lint
       - name: Next build and TypeScript (no MongoDB or font service)
         run: npm run build

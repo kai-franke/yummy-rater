@@ -20,6 +20,7 @@ export default function ProductForm({
   initialData = { ean: "" },
 }: ProductFormProps) {
   const [userRating, setUserRating] = useState(initialData.user_rating || 0);
+  const [uploadFailed, setUploadFailed] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imageSource, setImageSource] = useState<string | undefined>(
     initialData.image || undefined,
@@ -29,34 +30,23 @@ export default function ProductForm({
     event.preventDefault();
     const formData = new FormData(event.target as HTMLFormElement);
     const data = Object.fromEntries(formData.entries());
-    // image must be deleted either if there was an initial one that was deleted or if there was an initial one and a new image was chosen from filesystem
-    if (
-      (initialData.image && !imageSource) ||
-      (initialData.image && imageFile)
-    ) {
-      const response = await fetch(`/api/images/delete`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(initialData.public_id),
-      });
-      if (!response.ok) {
-        console.error("Failed to delete image on cloudinary");
-      }
-    }
+    setUploadFailed(false);
     if (imageFile) {
-      const response = await fetch("/api/images/upload", {
-        method: "POST",
-        body: formData,
-      });
-      if (!response.ok) {
-        console.error("Failed to upload image");
-      } else {
-        const result = await response.json();
-        data.image = result.url; // Assuming the API returns the image URL
-        data.public_id = result.public_id;
+      try {
+        const response = await fetch("/api/images/upload", {
+          method: "POST",
+          body: formData,
+        });
+        if (!response.ok) throw new Error("Upload failed");
+        const { url } = await response.json();
+        if (typeof url !== "string" || !url) throw new Error("Missing image URL");
+        data.image = url;
+      } catch {
+        setUploadFailed(true);
+        return; // Do not save an incomplete replacement over the existing image.
       }
     } else {
-      data.image = imageSource || ""; // Use the initial image if no file is provided
+      data.image = imageSource || "";
     }
     onSubmit(data);
   }
@@ -148,9 +138,14 @@ export default function ProductForm({
             Image
           </Box>
 
+          {uploadFailed && (
+            <Typography role="alert" color="error">
+              Image upload failed. Your product was not saved.
+            </Typography>
+          )}
           {imageSource && (
             <Box sx={{ position: "relative" }}>
-              <Tooltip title="Delete Image" placement="top">
+              <Tooltip title="Remove image from product" placement="top">
                 <CancelIcon
                   onClick={handleDeleteImage}
                   sx={{
