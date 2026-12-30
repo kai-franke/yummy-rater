@@ -19,6 +19,9 @@ function tests(dir) {
   run(dir, '--test', '--test-isolation=none', ...files.map((name) => 'test/' + name));
 }
 const mobile = 'mobile-prototype';
+const [expectedMode = 'demo', ...extra] = process.argv.slice(2);
+if (!['demo', 'configured', 'configured-stable'].includes(expectedMode) || extra.length)
+  throw Error('Expected demo | configured | configured-stable');
 run(
   '.',
   '--test',
@@ -33,6 +36,7 @@ tests(mobile);
 run(mobile, 'scripts/benchmark.mjs');
 run(mobile, 'node_modules/expo/bin/cli', 'export', '--platform', 'all', '--max-workers', '2');
 run(mobile, 'standalone.mjs');
-run(mobile, '--env-file-if-exists=.env.local', 'scripts/verify-build.mjs');
+run(mobile, ...(process.env.EXPO_NO_DOTENV === '1' ? [] : ['--env-file-if-exists=.env.local']),
+  'scripts/verify-build.mjs', expectedMode);
 run(mobile, '--test', '--test-isolation=none', 'test/camera.mjs');
 run(mobile, 'test/pilot-browser.mjs');

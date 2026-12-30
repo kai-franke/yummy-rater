@@ -35,7 +35,7 @@ Die Nummern entsprechen den Antwortrunden. Q45 ergänzt Q37 um GitHub. Q46 präz
 | Q15 | Scan und manuelle Codeeingabe öffnen direkt dieselbe Produktansicht. Sie zeigt das eigene Urteil, verfügbare Kontakturteile oder die Erfassung. Speichern geschieht bewusst. |
 | Q16 | Unterschiedliche Barcodes bleiben zunächst getrennt. Ich kann mehrere Codes manuell demselben Produkt zuordnen. |
 | Q17 | Ohne Barcode genügt ein Produktname. Marke, Beschreibung und Bild sind optional. |
-| Q18 | Beim ersten Start entscheide ich einmalig, ob Open Food Facts automatisch Vorschläge und fehlende Bilder beim Öffnen sowie im eigenen Regal liefern darf. Beide Antworten werden persönlich gespeichert und lassen sich in den Einstellungen ändern. Ohne Zustimmung bleibt der Abruf aus. Ich kann Angaben ergänzen und korrigieren. |
+| Q18 | Ich entscheide getrennt, ob Open Food Facts (1) beim Öffnen und für dabei offline vorgemerkte Produkte fehlende Angaben/Bilder abrufen und (2) für alle eigenen gespeicherten Produkte automatisch fehlende Regalbilder laden darf. Die zweite Wahl betrifft auch importierte, nie geöffnete Produkte. Bei jeder Anfrage erhält Open Food Facts Barcode und IP-Adresse. Beide Entscheidungen gelten je Konto und Gerät, sind änderbar und werden nicht voneinander abgeleitet. Ich kann Angaben ergänzen und korrigieren. |
 | Q19 | Einen unbekannten Code kann ich offline mit optionalem Foto und Urteil speichern. Später eintreffende Vorschläge füllen fehlende Angaben und bewahren eigene Eingaben. |
 | Q20 | Zulässig sind ein bis fünf ganze Sterne. Fehlende Sterne sind keine Nullwertung. |
 | Q21 | Meine neue Bewertung ersetzt die bisherige. Es gibt keinen persönlichen Bewertungsverlauf. |

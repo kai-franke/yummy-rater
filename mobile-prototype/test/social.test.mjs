@@ -70,13 +70,12 @@ test('A8: offline copy survives failure and is evicted with the full view before
   const library = photoLibrary({ list: () => [...names], remove: (n) => names.delete(n) });
   library.restore(data);
   await assert.rejects(
-    refreshSharing(data, { social: async () => ({ identity, etag: 'two' }) }, {}, () => true),
+    refreshSharing(data, { social: async () => ({ identity, etag: 'two' }) }, () => true),
   );
   assert.equal(shelfRows(data)[0].shared.note, 'Zimt');
   const next = await refreshSharing(
     data,
     { social: async () => ({ ...reply, etag: 'two', incoming: [] }) },
-    {},
     () => true,
   );
   library.persist(next, () => {});
@@ -140,4 +139,50 @@ test('A7: offline QR round trip with the bundled ZXing decoder', async () => {
     }
   const [result] = await readBarcodes({ width, height: width, data }, { formats: ['QRCode'] });
   assert.equal(inviteToken(result.text), identity + owner);
+});
+
+test('An open detail follows fresh opinions without keeping private received fields in its selection', async () => {
+  const { openDetail, detailItem } = await import('../social.mjs');
+  for (const rows of [[], saveEntry([], {...lookup([], review.code), rating:1, note:'Mine'})]) {
+    const allowed = installSocial({...start, rows}, reply);
+    const selection = openDetail(allowed, shelfRows(allowed)[0]);
+    assert.doesNotMatch(JSON.stringify(selection), /Zimt|pack-a|Alex|Farm|Apfel/);
+    const current = data => detailItem(selection, shelfRows(data));
+    assert.deepEqual(opinions(current(allowed)).map(o => o.shared.note), ['Zimt']);
+    const revoked = installSocial(allowed, {...reply, etag:'revoked', incoming:[]});
+    assert.deepEqual(opinions(current(revoked)), []);
+    assert.equal(current(revoked).note, rows.length ? 'Mine' : '');
+    const restored = installSocial(revoked, {...reply, etag:'new', incoming:[{...review,note:'Anders'}]});
+    assert.deepEqual(opinions(current(restored)).map(o => o.shared.note), ['Anders']);
+  }
+});
+
+test('Photo review changes only the confirmed target permission despite unrelated unsent work', async () => {
+  const { photoGrant } = await import('../social.mjs');
+  const contact={peer:owner,stamp:'stamp',all:false,items:[{id:'p',note:true,photo:true},{id:'other',note:false,photo:true}]};
+  const data={rows:[{id:'p',saved:true,rating:3}],sync:{version:7,queue:[{changes:[{id:'other'}]}],social:{etag:'fresh',contacts:[contact]}}};
+  const revoke=photoGrant(data,{etag:'fresh',version:7},contact,'p',false);
+  assert.deepEqual(revoke,{peer:owner,stamp:'stamp',revision:7,all:false,items:[{id:'p',note:true,photo:false},{id:'other',note:false,photo:true}]});
+  const next={...contact, stamp:'new-stamp', items:revoke.items};
+  const fresh={...data,sync:{...data.sync,social:{etag:'again',contacts:[next]}}};
+  assert.deepEqual(photoGrant(fresh,{etag:'again',version:7},next,'p',true).items, contact.items);
+  assert.throws(()=>photoGrant(fresh,{etag:'fresh',version:7},contact,'p',true));
+  const pending={...fresh,sync:{...fresh.sync,queue:[{changes:[{id:'p'}]}]}};
+  assert.equal(photoGrant(data,{etag:'fresh',version:8},contact,'p',false).revision,8);
+  assert.throws(()=>photoGrant(fresh,{etag:'again',version:8},next,'p',true));
+  assert.throws(()=>photoGrant(pending,{etag:'again',version:7},next,'p',true));
+  assert.throws(()=>photoGrant(fresh,{etag:'again',version:7},next,'not-saved',true));
+  const none={...contact,stamp:'none',items:[]};
+  const privateShelf={...data,sync:{...data.sync,social:{etag:'new',contacts:[none]}}};
+  assert.deepEqual(photoGrant(privateShelf,{etag:'new',version:7},none,'p',true).items,[{id:'p',note:false,photo:true}]);
+});
+
+test('Photo review cannot rewrite a malformed or ambiguous grant', async () => {
+  const { photoGrant } = await import('../social.mjs');
+  const first={id:'p',note:false,photo:true};
+  for (const bad of [[first,{...first,photo:false}],[first,{id:'q',photo:'false',note:true}],[first,{id:'q',photo:false}]]) {
+    const contact={peer:owner,stamp:'stamp',all:false,items:bad};
+    const data={rows:[],sync:{version:7,queue:[],social:{etag:'read',contacts:[contact]}}};
+    assert.throws(()=>photoGrant(data,{etag:'read',version:7},contact,'p',false));
+  }
 });

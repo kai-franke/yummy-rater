@@ -18,7 +18,7 @@ test('A1: same email and subject never collapse two providers into one local or 
   assert.equal(old.database, 'yummy-prototype.sqlite');
   assert.equal(old.directory, 'product-photos');
   assert.equal(old.choice, 'off-enabled');
-  for (const field of ['database', 'directory', 'choice', 'web'])
+  for (const field of ['database', 'directory', 'choice', 'shelfChoice', 'web'])
     assert.notEqual(old[field], storageNames(b.id)[field]);
   assert.throws(() => storageNames('../demo-mia'));
 });

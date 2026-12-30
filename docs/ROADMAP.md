@@ -2,17 +2,23 @@
 
 [Produkt](../PRODUCT.md) · [Umfang](MVP.md) · [Migration](MIGRATION.md)
 
+## 0.8.3 · Android Build 13 · Review-Korrekturen
+
+Quellstand nach dem Komplettreview vom 30.12.2026: unabhängige Änderungen bei Konflikt und übersprungenem Abgleich erhalten; die bestätigte Regalbindung für Kontaktansichten und Export verwenden (A15 bleibt gesperrt); Widerrufe auch bei offener Detailansicht beachten; Fotoempfänger vor dem Speichern ausdrücklich prüfen und ändern; fehlerhafte Medien getrennt vom Textregal wiederholen. Der automatische Bildabruf hat eine eigene kontobezogene Zustimmung, getrennte Text-/Bildfristen und begrenzte Wiederholungen mit echter JPEG-Prüfung. Keine produktive Datenmigration, keine Kontoverknüpfung. Siehe [Regalbilder](REGALBILDER.md) und [Pilotfreigabe](PILOT.md).
+
+Build 13 ist zunächst ein Quellstand. Für ein installierbares Update muss die ARM64-APK im passenden Android-Buildumfeld mit bisherigem Testschlüssel erstellt und separat mit Prüfsumme veröffentlicht werden. Physische Abnahme auf zwei Telefonen und echte Anbietertests bleiben offen. Die letzte verifizierte signierte Datei ist [0.8.2 Build 12](https://github.com/kai-franke/yummy-rater/tree/d869bc7b04f389318b343dd20ce1beb81595deea).
+
 ## 0.8.2 · Android Build 12 · API-Bilder im Regal
 
 Der Fehlerbericht zu 0.8.1 Build 11: Nach dem Abgleich waren eigene Fotos sichtbar, fehlende API-Bilder erschienen jedoch erst nach Aufruf einer Detailansicht. Der bisherige Regalabruf berücksichtigte nur lokal vorgemerkte Offline-Abfragen und reagierte nicht auf neu synchronisierte Zeilen. Der neue Ablauf lädt bei Zustimmung fehlende Vorschauen für eigene gespeicherte GTINs in Regalsortierung seriell nach, schreibt ausschließlich die Bildvorschau und den Quellenstatus und lässt Textfelder, persönliche Bilder und Bewertungen bestehen. Ein zuvor offline vorgemerkter Abruf ergänzt weiterhin fehlende Angaben. Keine Änderung des Serverschemas oder des migrierten Bestands.
 
-[A18](MVP.md) prüft den verbundenen Regalstart nach einem synthetischen Abgleich, die Einwilligung und den Offline-Neustart. Die signierte 0.8.2-APK muss mit dem bisherigen Testschlüssel im autorisierten Android-Buildumfeld erstellt und separat veröffentlicht werden. Physische Abnahme offen; [0.8.1 Build 11](https://github.com/kai-franke/yummy-rater/tree/android-0.8.1) bleibt das bisherige installierbare Testpaket.
+[A18](MVP.md) prüft den verbundenen Regalstart nach einem synthetischen Abgleich, die Einwilligung und den Offline-Neustart. Die signierte [0.8.2-APK](https://github.com/kai-franke/yummy-rater/tree/d869bc7b04f389318b343dd20ce1beb81595deea) wurde mit bisherigem Testschlüssel veröffentlicht; Prüfsumme und Signatur sind unabhängig bestätigt. Physische Abnahme offen.
 
 ## Übergabe für die nächste Entwicklung
 
 Die acht Entscheidungen aus Runde 1 sind als [Q47–Q54](REQUIREMENTS.md) bestätigt. [Galerieauswahl und mehrere Anmeldewege](GALERIE-UND-ZUGAENGE.md) beschreibt die Arbeitspakete und Abhängigkeiten. Für [A14–A17](MVP.md) stehen lokale Proben und physische Abnahme getrennt. Ausgangsbasis für die Updateprobe ist die veröffentlichte 0.8.0, Android Build 10.
 
-1. Pakete 1–2: Galerie, Bearbeitung und private Weitergabe sind lokal implementiert. A14 ist im Chromium-Produktablauf einschließlich simuliertem Zweitgerät und ZIP geprüft. Als Nächstes auf zwei echten Telefonen testen. Der Quellstand für 0.8.1, Build 11 ist vorbereitet; signierte ARM64-APK und physische A14-Abnahme stehen aus.
+1. Pakete 1–2: Galerie, Bearbeitung und private Weitergabe sind lokal implementiert. A14 ist im Chromium-Produktablauf einschließlich simuliertem Zweitgerät und ZIP geprüft. Als Nächstes auf zwei echten Telefonen testen. Die signierte ARM64-APK 0.8.1 Build 11 wurde später veröffentlicht; die physische A14-Abnahme steht aus.
 2. Kontobindung und Mehrfachzugänge: Die [Regalbindungsproben](REGALBINDUNG.md) dokumentieren die lokale Updateprobe, den Nur-Lese-Status und den Hinweis zu bestätigten Anmeldewegen. Hinzufügen und Entfernen nicht aktivieren, bevor isolierte Anbietertests und Sitzungsnachweise bestanden sind.
 3. A17: Vorschau, Sicherungen und bewusste Konfliktwahl wurden mit synthetischen Konten bis zu einer getrennten privaten Testkopie erprobt. Das ist keine echte Kontozusammenführung. Geräteinventar, Anbietertransfer, Rechteentscheidung und Wiederanmeldung bleiben offen.
 

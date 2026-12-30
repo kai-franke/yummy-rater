@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { syntheticJpeg } from './fixtures/synthetic-jpeg.mjs';
 import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -113,7 +114,7 @@ for (const { index, code, product, denied } of [
           await page.goto(origin);
           if (firstUse) {
             await press('Mit Google anmelden');
-            await press('Ohne Abruf nutzen');
+            await press('Keine Detailabrufe');
           }
           await visible('Meine Sammlung');
           await page.setOfflineMode(true);
@@ -208,7 +209,7 @@ test('Opt-in lookup during manual edits, quick save and offline restart', async 
         return request.respond({
           headers,
           contentType: 'image/jpeg',
-          body: readFileSync('assets/no_product_image.jpg'),
+          body: syntheticJpeg,
         });
       if (
         !url.startsWith('https://world.openfoodfacts.org/api/v2/product/' + code + '.json?fields=')
@@ -244,7 +245,7 @@ test('Opt-in lookup during manual edits, quick save and offline restart', async 
     await press('Mit Google anmelden');
     await visible('Produktdaten automatisch laden?');
     assert.deepEqual(requests, []);
-    await press('Automatisch laden');
+    await press('Detailabrufe erlauben');
     await visible('Meine Sammlung');
     await page.reload();
     await visible('Meine Sammlung');
@@ -329,7 +330,7 @@ test('Offline English entry can be enriched later without saving the next edit',
     await page.goto(origin);
     await press('Mit Google anmelden');
     await press('Switch to English');
-    await press('Download automatically');
+    await press('Allow product detail lookups');
     await open();
     await visible('Open Food Facts unavailable');
     await page.type('input[aria-label="Product name"]', 'My drink');
@@ -393,7 +394,7 @@ test('First-use choice and later changes persist without switches in the scanner
     await press('Mit Google anmelden');
     await visible('Produktdaten automatisch laden?');
     await page.setOfflineMode(true);
-    await press('Ohne Abruf nutzen');
+    await press('Keine Detailabrufe');
     await visible('Meine Sammlung');
     await page.setOfflineMode(false);
     await page.reload();
@@ -405,7 +406,7 @@ test('First-use choice and later changes persist without switches in the scanner
     assert.deepEqual(requests, []);
     await press('Zur Sammlung');
     await press('Persönliche Einstellungen');
-    await press('Automatisch laden');
+    await press('Detailabrufe erlauben');
     await page.reload();
     await visible('Testglas');
     await open();
@@ -413,7 +414,7 @@ test('First-use choice and later changes persist without switches in the scanner
     assert.equal(requests.length, 1);
     await press('Zur Sammlung');
     await press('Persönliche Einstellungen');
-    await press('Ohne Abruf nutzen');
+    await press('Keine Detailabrufe');
     await page.reload();
     await visible('Meine Sammlung');
     await open();
@@ -431,8 +432,8 @@ test('Existing explicit preferences skip first use, including a previous opt-out
   });
   try {
     for (const [value, expected] of [
-      ['yes', 'Automatisch laden'],
-      ['no', 'Ohne Abruf nutzen'],
+      ['yes', 'Detailabrufe erlauben'],
+      ['no', 'Keine Detailabrufe'],
     ]) {
       const context = await browser.createBrowserContext();
       const page = await context.newPage();
@@ -500,7 +501,7 @@ for (const denied of [false, true]) {
           await page.goto(origin);
           if (first) {
             await press('Mit Google anmelden');
-            await press('Ohne Abruf nutzen');
+            await press('Keine Detailabrufe');
           }
           await page.setOfflineMode(true);
           await press('Scannen');
@@ -622,7 +623,7 @@ test('A1: sign in, switch, resume offline and sign out across all four test iden
   await page.setOfflineMode(false);
   await press('Sign in with Google');
   await press('Zu Deutsch wechseln');
-  await press('Ohne Abruf nutzen');
+  await press('Keine Detailabrufe');
   await press('Scannen');
   await page.type('input', '2000000000091');
   await press('Öffnen');
@@ -637,7 +638,7 @@ test('A1: sign in, switch, resume offline and sign out across all four test iden
   await visible('Nur bei Mia');
   await signOut();
   await press('Mit GitHub anmelden');
-  await press('Automatisch laden');
+  await press('Detailabrufe erlauben');
   await visible('1 Produkt');
   await page.setOfflineMode(true);
   await page.reload();
@@ -653,7 +654,7 @@ test('A1: sign in, switch, resume offline and sign out across all four test iden
   await visible('Du bist offline');
   await page.setOfflineMode(false);
   await press('Mit Apple anmelden');
-  await press('Ohne Abruf nutzen');
+  await press('Keine Detailabrufe');
   await visible('Dein Regal ist noch leer');
   await signOut();
   await press('Mit E-Mail anmelden');
@@ -664,14 +665,14 @@ test('A1: sign in, switch, resume offline and sign out across all four test iden
   await press('Mit E-Mail anmelden');
   await page.type('input', '246810');
   await press('Anmelden');
-  await press('Ohne Abruf nutzen');
+  await press('Keine Detailabrufe');
   await visible('Dein Regal ist noch leer');
   await signOut();
   await press('Mit Google anmelden');
   await visible('Nur bei Mia');
   await press('Persönliche Einstellungen');
   assert.equal(
-    await page.$eval('[aria-label="Ohne Abruf nutzen"]', (e) => e.getAttribute('aria-pressed')),
+    await page.$eval('[aria-label="Keine Detailabrufe"]', (e) => e.getAttribute('aria-pressed')),
     'true',
   );
   assert.deepEqual(errors, []);
@@ -733,7 +734,7 @@ async function offlineShelf(t, width, product, images = new Map(), syntheticNetw
     page.evaluate((k) => JSON.parse(localStorage.getItem(k)).rows, key);
   await page.goto(origin);
   await press('Mit Google anmelden');
-  await press('Automatisch laden');
+  await press('Detailabrufe erlauben');
   await setOffline(true);
   await page.waitForFunction(() => navigator.onLine === false);
   return { page, visible, press, rows, errors, requests, setOffline };
@@ -763,7 +764,7 @@ test('A5: switch from wish to unrated to stars offline in two independent accoun
       await page.setViewport({ width: 320, height: 844 });
       await press('Switch to English');
       await press('Sign in with GitHub');
-      await press('Download automatically');
+      await press('Allow product detail lookups');
       await page.setOfflineMode(true);
     }
     await choose('Ohne Barcode hinzufügen', 'Add without barcode');
@@ -842,7 +843,7 @@ for (const revoke of [false, true]) {
       assert.deepEqual(requests, []);
       if (revoke) {
         await press('Persönliche Einstellungen');
-        await press('Ohne Abruf nutzen');
+        await press('Keine Detailabrufe');
         await press('Zur Sammlung');
         await visible('Mein Glas');
         assert.equal((await product()).pendingLookup, undefined);
@@ -906,14 +907,15 @@ for (const consent of [true, false]) {
     await visible('Privates Foto');
     assert.deepEqual(requests, []);
     assert.equal((await rows()).find(p => p.id === cached.id).preview, undefined);
-    if (!consent) {
-      await press('Persönliche Einstellungen');
-      await press('Ohne Abruf nutzen');
-      await press('Zur Sammlung');
-    }
+    // The pre-A18 detail preference is already persisted in the original key.
+    // Even newly pulled records must wait for the separate shelf decision.
+    await visible('Fehlende Regalbilder automatisch laden?');
     await setOffline(false);
     await visible('Import-B');
     await visible('Meine Sammlung');
+    assert.deepEqual(requests, []);
+    if (consent) await press('Regalbilder erlauben');
+    else await press('Keine Regalbilder abrufen');
     if (consent) {
       await page.waitForFunction((uri) => [...document.images].filter(img => img.src === uri && img.naturalWidth === 64).length >= 2, {}, image);
     } else {
@@ -1074,7 +1076,7 @@ test('A9: combine brand, contact and stars offline, keep sort and reach the last
   await page.setViewport({ width: 320, height: 680 });
   await page.goto(origin);
   await press('Mit Google anmelden');
-  await press('Ohne Abruf nutzen');
+  await press('Keine Detailabrufe');
   await visible('9 Produkte');
   await page.setOfflineMode(true);
   await page.type('input[aria-label="Produkte suchen"]', 'haferdrnk');
@@ -1174,4 +1176,81 @@ test('A14: choose one offline gallery image, preview edits, cancel replacement, 
   assert.deepEqual(readFileSync(fixture),original);
   assert.deepEqual(requests, []);
   assert.deepEqual(errors, []);
+});
+
+test('A18: truncated transfer retries on the open shelf and stops while backgrounded or revoked', async t => {
+  const code = '036000291452';
+  const image = 'https://images.openfoodfacts.org/images/products/036000291452/front_de.1.200.jpg';
+  const images = new Map([[image, syntheticJpeg.subarray(0,100)]]);
+  const { page, visible, press, rows, requests, errors, setOffline } = await offlineShelf(t,390,
+    { code, image_front_small_url:image },images,true);
+  await page.evaluateOnNewDocument(() => {
+    // Real subscription, timers, fetch, decoder and commit. Compress just the
+    // minute-long retry interval and feed OS foreground events at the boundary.
+    const real = Date.now, set = window.setTimeout.bind(window);
+    let offset = 0, hidden = false;
+    Date.now = () => real() + offset;
+    Object.defineProperty(document,'visibilityState',{get:() => hidden ? 'hidden' : 'visible'});
+    window.testBackground = value => { hidden = value; document.dispatchEvent(new Event('visibilitychange')); };
+    window.setTimeout = (f,ms,...args) => {
+      if (ms > 59000 && ms < 61000) {
+        window.retryScheduled = true;
+        return set(() => { offset += ms; f(...args); },1200);
+      }
+      return set(f,ms,...args);
+    };
+  });
+  const inject = item => page.evaluate(item => {
+    const key = 'yummy-prototype-v1', data = JSON.parse(localStorage.getItem(key));
+    data.rows.push(item); data.trial.server.rows.push(item); localStorage.setItem(key,JSON.stringify(data));
+  },item);
+  await inject({ ...lookup([],code), saved:true, name:'Testvorschau', rating:4, order:99 });
+  await page.reload();
+  await visible('Testvorschau');
+  await press('Regalbilder erlauben');
+  await page.evaluate(() => window.testBackground(true));
+  await setOffline(false);
+  assert.deepEqual(requests,[]);
+  await page.evaluate(() => window.testBackground(false));
+  await page.waitForFunction(() => window.retryScheduled);
+  assert.equal((await rows()).find(p => p.code === code).preview, undefined);
+  images.set(image, syntheticJpeg);
+  // No navigation, reconnect or manual retry: expiry alone must recover.
+  await page.waitForFunction(() => [...document.images].some(img => img.src.startsWith('data:image/jpeg') && img.naturalWidth === 8));
+  assert.equal(requests.length,4);
+  await press('Persönliche Einstellungen');
+  await press('Keine Regalbilder abrufen');
+  await press('Zur Sammlung');
+  await inject({ ...lookup([],'3017620422003'),saved:true,name:'Nach Widerruf',rating:4,order:100 });
+  await page.reload(); await visible('Nach Widerruf');
+  assert.equal(requests.length,4);
+  assert.deepEqual(errors,[]);
+});
+
+test('A18: shelf consent and the prior detail preference stay with the selected account', async t => {
+  const { page, press, visible, requests, errors, setOffline } = await offlineShelf(t,390,null,new Map(),true);
+  await setOffline(false);
+  await press('Regalbilder erlauben');
+  async function switchTo(provider) {
+    await press('Persönliche Einstellungen');
+    await press('Konto wechseln oder abmelden');
+    await press('Jetzt abmelden');
+    await press('Mit ' + provider + ' anmelden');
+  }
+  await switchTo('GitHub');
+  await visible('Produktdaten automatisch laden?');
+  await press('Keine Detailabrufe');
+  await press('Persönliche Einstellungen');
+  // A grant for Mia (Google) must not be shown as a grant for Alex.
+  const selected = label => page.evaluate(label => [...document.querySelectorAll('[role=button]')]
+    .some(b => b.innerText === label && b.getAttribute('aria-pressed') === 'true'),label);
+  assert.equal(await selected('Regalbilder erlauben'),false);
+  await press('Keine Regalbilder abrufen');
+  await press('Zur Sammlung');
+  await switchTo('Google');
+  await visible('Meine Sammlung');
+  await press('Persönliche Einstellungen');
+  assert.equal(await selected('Regalbilder erlauben'),true);
+  assert.equal(await selected('Detailabrufe erlauben'),true);
+  assert.deepEqual(requests,[]); assert.deepEqual(errors,[]);
 });

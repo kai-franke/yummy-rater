@@ -1,3 +1,4 @@
+import { collectMissingPhotos, setPendingPhotos } from './pendingPhotos.mjs';
 import { validateCodes } from './catalog.mjs';
 import { apply, consumeReceipt } from './sync.mjs';
 
@@ -37,14 +38,22 @@ function validate(reply, version, sync) {
   validateCodes(reply.rows);
 }
 
-async function obtainPhotos(rows, remote, files, active) {
-  for (const { ownPhoto } of rows) {
-    if (!ownPhoto || files.has(ownPhoto)) continue;
-    const bytes = await remote.download(ownPhoto);
-    if (!active()) throw Error('cancel');
-    await files.install(ownPhoto, bytes, active);
-    if (!active()) throw Error('cancel');
-  }
+// Read only the compare-and-set basis for a permission change. Never submit
+// an outbox command, or install a shelf over a draft during this review.
+export async function readShelfRevision({sync}, remote) {
+  const reply = await remote.exchange({ p_device:sync.device, p_version:sync.version,
+    p_command:null, p_updates:null });
+  validate(reply, sync.version, { ...sync, queue:[] });
+  if (reply.version !== sync.version && !reply.rows) throw Error('incomplete');
+  return reply.version;
+}
+
+export async function restoreOwnPhotos(data, remote, files, active) {
+  const {conflict} = data.sync;
+  const rows = [...data.rows, ...(conflict ? [conflict.left, conflict.right] : [])];
+  const missing = await collectMissingPhotos(rows.map(p => p.ownPhoto), files,
+    remote && (name => remote.download(name)), active);
+  return setPendingPhotos(data, 'own', missing);
 }
 
 // Consume at most one receipt per durable local write. If interrupted after the
@@ -68,16 +77,15 @@ export async function exchangeOne(data, remote, files, active = () => true) {
   if (!active()) throw Error('cancel');
   if (!command && reply.version === sync.version && reply.rows === undefined) {
     // Restore a lost local file even if the server revision did not change.
-    await obtainPhotos(data.rows, remote, files, active);
-    return data;
+    return restoreOwnPhotos(data, remote, files, active);
   }
   if (!reply.rows) throw Error('incomplete');
   for (let attempt = 0; command && !reply.ack; attempt++) {
     if (attempt === 3) throw Error('busy');
     const { server, conflict, skipped } = apply(reply, command);
     if (conflict) {
-      await obtainPhotos([conflict.left, conflict.right], remote, files, active);
-      return { ...data, sync: { ...sync, conflict: { ...conflict, version: reply.version } } };
+      return restoreOwnPhotos({ ...data, sync: { ...sync, conflict: { ...conflict, version: reply.version } } },
+        null, files, active);
     }
     const updates = {};
     if (!skipped) {
@@ -101,8 +109,9 @@ export async function exchangeOne(data, remote, files, active = () => true) {
   const next = consumeReceipt(sync, reply);
   // Preserve all optimistic edits until the last command is acknowledged.
   if (next.queue.length) return { ...data, sync: next };
-  await obtainPhotos(reply.rows, remote, files, active);
   const pending = new Set(data.rows.filter((p) => p.pendingLookup).map((p) => p.id));
   const rows = reply.rows.map((p) => (pending.has(p.id) ? { ...p, pendingLookup: true } : p));
-  return { ...data, rows, sync: { ...next, version: reply.version } };
+  // Commit a verified shelf and any genuine receipt before image IO.
+  return restoreOwnPhotos({ ...data, rows, sync: { ...next, version: reply.version } },
+    !command && reply.version === sync.version ? remote : null, files, active);
 }

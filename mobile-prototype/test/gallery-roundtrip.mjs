@@ -4,7 +4,7 @@ import { archive, backup } from '../ownership.mjs';
 import { saveEntry, withoutBarcode } from '../catalog.mjs';
 import { enqueue, setupSync } from '../sync.mjs';
 import { exchangeOne } from '../remote.mjs';
-import { refreshSharing, sharedFile } from '../social.mjs';
+import { refreshSharing, restoreOneSharedPhoto, sharedFile } from '../social.mjs';
 import { photoLibrary } from '../photoLibrary.mjs';
 
 // Receives the actual pixels saved via the offline browser editor. The server
@@ -48,7 +48,9 @@ export async function assertGalleryRoundTrip(jpeg, thumbnail) {
   assert.deepEqual([...objects.keys()],[name]);
   assert.deepEqual(objects.get(name),jpeg);
   const other=disk();
-  const restored=await exchangeOne(ios,remote,other);
+  const readable=await exchangeOne(ios,remote,other);
+  assert.deepEqual(readable.sync.pendingPhotos.own,[name]);
+  const restored=await exchangeOne(readable,remote,other);
   assert.deepEqual(restored.rows.map(p=>p.ownPhoto),[name]);
   assert.deepEqual(other.read(name),jpeg);
   const files=await exported(restored,other);
@@ -63,13 +65,13 @@ export async function assertGalleryRoundTrip(jpeg, thumbnail) {
     async social() {return {identity:peer,etag:grant?'yes':'no',contacts:[{peer:owner}],incoming:grant?[incoming]:[]};},
     async sharedPhoto(who,n) {assert.equal(who,owner);assert.ok(grant);return objects.get(n);},
   };
-  const received=await refreshSharing(device(peer,'device-c'),sharing,target,()=>true);
+  const received=await refreshSharing(device(peer,'device-c'),sharing,()=>true);
   library.persist(received,()=>{});
-  await refreshSharing(received,sharing,target,()=>true);
+  await restoreOneSharedPhoto(received,sharing,target,()=>true,new Set());
   assert.deepEqual(target.read(sharedFile(incoming)),jpeg);
   assert.deepEqual(Object.keys(await exported(received,target)).sort(),['backup.json','entries.csv']);
   grant=false;
-  const revoked=await refreshSharing(received,sharing,target,()=>true);
+  const revoked=await refreshSharing(received,sharing,()=>true);
   library.persist(revoked,()=>{});
   assert.equal(target.bytes.size,0);
   assert.deepEqual(other.read(name),jpeg);

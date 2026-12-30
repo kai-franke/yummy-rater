@@ -2,7 +2,7 @@
   "expo": {
     "name": "Yummy Rater – Prototyp",
     "slug": "yummy-rater-prototype",
-    "version": "0.8.2",
+    "version": "0.8.3",
     "scheme": "app.yummyrater.prototype",
     "icon": "./assets/icon.png",
     "locales": {
@@ -38,14 +38,14 @@
     ],
     "ios": {
       "bundleIdentifier": "app.yummyrater.prototype",
-      "buildNumber": "12",
+      "buildNumber": "13",
       "infoPlist": {
         "CFBundleAllowMixedLocalizations": true
       },
       "supportsTablet": true
     },
     "android": {
-      "versionCode": 12,
+      "versionCode": 13,
       "package": "app.yummyrater.prototype",
       "allowBackup": false,
       "blockedPermissions": [

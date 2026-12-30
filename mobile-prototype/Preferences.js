@@ -55,8 +55,8 @@ export default function Preferences({
         </Label>
         <Label>
           {t(
-            'Open Food Facts kann beim Öffnen eines Produkts fehlende Angaben und Bilder ergänzen. Für eigene Produkte lädt das Regal fehlende Bilder bei Verbindung automatisch nach. Auch offline vorgemerkte Abrufe werden nachgeholt. Deine Eingaben haben Vorrang.',
-            'Open Food Facts can fill in missing details and images when you open a product. The shelf also downloads missing images for your own products when online, and resumes lookups queued offline. Your entries take priority.',
+            'Open Food Facts kann beim Öffnen eines Produkts fehlende Angaben und Bilder ergänzen. Beim Öffnen offline vorgemerkte Abrufe werden später nachgeholt. Dies erlaubt keine Abrufe für ungeöffnete Regalprodukte. Deine Eingaben haben Vorrang.',
+            'Open Food Facts can fill in missing details and images when you open a product. Lookups queued while offline resume later. This does not allow lookups for unopened shelf products. Your entries take priority.',
           )}
         </Label>
         <Label color={c.subtle} size={15}>
@@ -66,38 +66,10 @@ export default function Preferences({
           )}
         </Label>
       </View>
-      <View style={s.section}>
-        {[true, false].map((value) => {
-          const selected = setting.enabled === value;
-          const label = value
-            ? t('Automatisch laden', 'Download automatically')
-            : t('Ohne Abruf nutzen', 'Use without downloads');
-          return (
-            <Hit
-              key={String(value)}
-              label={label}
-              active={firstUse ? undefined : selected}
-              aria-pressed={firstUse ? undefined : selected}
-              onPress={() => setting.toggle(value)}
-              style={[
-                row,
-                {
-                  padding: 15,
-                  borderRadius: 16,
-                  borderWidth: 1,
-                  backgroundColor: selected ? c.mint : c.white,
-                  borderColor: selected ? c.green : c.field,
-                },
-              ]}
-            >
-              <Label strong style={grow} color={selected ? c.green : c.ink}>
-                {label}
-              </Label>
-              {selected && <Check aria-hidden size={22} color={c.green} />}
-            </Hit>
-          );
-        })}
-      </View>
+      <ConsentButtons choice={setting.enabled} toggle={setting.toggle} firstUse={firstUse}
+        yes={t('Detailabrufe erlauben', 'Allow product detail lookups')}
+        no={t('Keine Detailabrufe', 'No product detail lookups')} />
+      {!firstUse && <ShelfImageChoice setting={setting} t={t} />}
       <Label color={c.subtle} size={14}>
         {firstUse
           ? t(
@@ -188,6 +160,58 @@ export default function Preferences({
           </Action>
         )}
       </View>
+    </View>
+  );
+}
+
+function ConsentButtons({ choice, toggle, yes, no, firstUse }) {
+  return (
+      <View style={s.section}>
+        {[true, false].map((value) => {
+          const selected = choice === value;
+          const label = value ? yes : no;
+          return (
+            <Hit
+              key={String(value)}
+              label={label}
+              active={firstUse ? undefined : selected}
+              aria-pressed={firstUse ? undefined : selected}
+              onPress={() => toggle(value)}
+              style={[
+                row,
+                {
+                  padding: 15,
+                  borderRadius: 16,
+                  borderWidth: 1,
+                  backgroundColor: selected ? c.mint : c.white,
+                  borderColor: selected ? c.green : c.field,
+                },
+              ]}
+            >
+              <Label strong style={grow} color={selected ? c.green : c.ink}>
+                {label}
+              </Label>
+              {selected && <Check aria-hidden size={22} color={c.green} />}
+            </Hit>
+          );
+        })}
+      </View>
+  );
+}
+
+export function ShelfImageChoice({ setting, t }) {
+  return (
+    <View style={s.section}>
+      <Label strong size={21} accessibilityRole="header">
+        {t('Fehlende Regalbilder automatisch laden?', 'Automatically download missing shelf images?')}
+      </Label>
+      <Label>{t(
+        'Für eigene gespeicherte Produkte ohne Bild erhält Open Food Facts bei Verbindung den Barcode und deine IP-Adresse – auch für importierte Produkte, die du nie geöffnet hast. Bewertungen, Notizen und eigene Fotos werden nicht gesendet.',
+        'When online, Open Food Facts receives the barcode and your IP address for saved products missing images, including imported products you have never opened. No ratings, notes or personal photos are sent.',
+      )}</Label>
+      <ConsentButtons choice={setting.shelf} toggle={value => setting.toggle(value, 'shelf')}
+        yes={t('Regalbilder erlauben', 'Allow shelf images')}
+        no={t('Keine Regalbilder abrufen', 'Do not fetch shelf images')} />
     </View>
   );
 }

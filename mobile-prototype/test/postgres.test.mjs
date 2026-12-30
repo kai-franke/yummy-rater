@@ -230,20 +230,12 @@ test('PostgreSQL: two devices, lost receipt, concurrent writes, link, tombstone 
   const lost = await exchangeOne(pending, store, files);
   assert.equal(lost.sync.version, 1);
   const copies = photos();
-  await assert.rejects(
-    exchangeOne(
-      start(101),
-      {
-        ...store,
-        download: async () => {
-          throw Error('interrupted');
-        },
-      },
-      copies,
-    ),
-    /interrupted/,
-  );
+  // The text shelf commits first; failed media remains independently pending.
   let b = await exchangeOne(start(101), store, copies);
+  assert.equal(b.rows[0].name, 'Test');
+  b = await exchangeOne(b, {...store, download:async () => { throw Error('interrupted'); }}, copies);
+  assert.deepEqual(b.sync.pendingPhotos.own,[p.ownPhoto]);
+  b = await exchangeOne(b, store, copies);
   assert.deepEqual(copies.read(p.ownPhoto), files.read(p.ownPhoto));
   b = await exchangeOne(edit(b, { ...b.rows[0], note: 'Mild' }), store, copies);
   const a = await exchangeOne(pending, store, files);
@@ -739,7 +731,7 @@ test('A15: contacts open on a fresh stable shelf, not its provider namespace', a
   const session = await openShelfSession(await fixture(t), 1);
   assert.notEqual(session.account.shelf, identity(1));
   assert.equal(session.data.sync.account, account(1));
-  const next = await refreshSharing(session.data, session.remote, photos(), () => true);
+  const next = await refreshSharing(session.data, session.remote, () => true);
   assert.deepEqual(next.sync.social.contacts, []);
 });
 
@@ -774,7 +766,7 @@ test('A15: a fresh shelf grants and revokes a review to a migrated shelf without
   await contact(peer, 'profile', { name: 'Peer' });
   const { token } = await contact(owner, 'invite');
   await contact(peer, 'accept', { token });
-  owner.data = await refreshSharing(owner.data, owner.remote, photos(), () => true);
+  owner.data = await refreshSharing(owner.data, owner.remote, () => true);
   const product = { ...lookup([], '036000291452'), rating: 5, note: 'Only by permission' };
   owner.data = await exchangeOne(edit(owner.data, product), owner.remote, photos());
   assert.deepEqual(owner.data.sync.social.contacts.map(c => c.peer), [peer.account.shelf]);
@@ -782,7 +774,7 @@ test('A15: a fresh shelf grants and revokes a review to a migrated shelf without
     ...sender.data.sync.social.contacts[0], all: false, revision: sender.data.sync.version, items,
   });
   await grant(owner, [{ id: product.id, note: true, photo: false }]);
-  peer.data = await refreshSharing(peer.data, peer.remote, photos(), () => true);
+  peer.data = await refreshSharing(peer.data, peer.remote, () => true);
   const [shared] = peer.data.sync.social.incoming;
   assert.equal(shared.owner, owner.account.shelf);
   assert.equal(shared.note, 'Only by permission');
@@ -794,16 +786,16 @@ test('A15: a fresh shelf grants and revokes a review to a migrated shelf without
   assert.throws(() => installSocial(owner.data, { ...foreign, identity: identity(1) }), /identity/);
 
   await grant(owner, []);
-  peer.data = await refreshSharing(peer.data, peer.remote, photos(), () => true);
+  peer.data = await refreshSharing(peer.data, peer.remote, () => true);
   assert.deepEqual(peer.data.sync.social.incoming, []);
   assert.equal(peer.data.rows[0].rating, 2);
 
   // The fresh shelf also consumes inbound grants and removals (not just its own writes).
   await grant(peer, [{ id: peer.data.rows[0].id, note: false, photo: false }]);
-  owner.data = await refreshSharing(owner.data, owner.remote, photos(), () => true);
+  owner.data = await refreshSharing(owner.data, owner.remote, () => true);
   assert.deepEqual(owner.data.sync.social.incoming.map(p => p.rating), [2]);
   await grant(peer, []);
-  owner.data = await refreshSharing(owner.data, owner.remote, photos(), () => true);
+  owner.data = await refreshSharing(owner.data, owner.remote, () => true);
   assert.deepEqual(owner.data.sync.social.incoming, []);
 });
 
@@ -954,4 +946,39 @@ test('A17: two independently bound synthetic shelves can preview conflicts and c
   let observations=0;
   const changed={...sources[1],observe:async()=>({...await sources[1].observe(),etag:String(++observations)})};
   await assert.rejects(previewShelves(sources[0],changed),/changed/);
+});
+
+test('A18: a confirmed image miss resets old failures through a receipt without replacing another device’s text deadline', async t => {
+  const { remote } = await fixture(t);
+  const api = remote(), files = photos();
+  const exchange = state => exchangeOne(state, api, files);
+  const code = '036000291452', now = Date.now(), old = now - 10 * 86400000;
+  const p = { ...lookup([],code), off:{status:'partial',until:old,imageUntil:old,imageFailures:6} };
+  const owner = await exchange(edit(start(201),p));
+  const other = await exchange(start(202));
+  const consent = { shelf:true, detail:false };
+  const collect = async (data,client) => {
+    const { answers } = await collectShelfLookups(data.rows,'de',client,() => true,consent);
+    assert.equal(answers.size,1);
+    return enqueue(data, { ...data, rows:applyShelfLookups(data.rows,answers,consent) });
+  };
+  // Rehearse an older successful metadata response: no public thumbnail exists.
+  const miss = foodClient(async () => Response.json({status:1,product:{code}}), () => old);
+  const local = await collect(owner,miss);
+  const textUntil = now + 86400000;
+  await exchange(edit(other,{ ...other.rows[0],off:{ ...other.rows[0].off,until:textUntil } }));
+  const committed = await exchange(local);
+  assert.deepEqual(committed.sync.queue,[]);
+  const fresh = await exchange(start(203));
+  assert.equal(fresh.rows[0].off.until,textUntil);
+  // The missing-image TTL has now expired. A new transient failure must start
+  // at one minute, not inherit the six-hour backoff from the historic entry.
+  const unavailable = foodClient(async url => url.startsWith('https://images.') ?
+    new Response(null,{status:503}) : Response.json({status:1,product:{code,
+      image_front_small_url:'https://images.openfoodfacts.org/images/products/036000291452/front_de.1.200.jpg'}}),
+  () => now);
+  const retry = await exchange(await collect(fresh,unavailable));
+  assert.equal(retry.rows[0].off.imageUntil,now + 60000);
+  assert.equal(retry.rows[0].off.imageFailures,1);
+  assert.equal(retry.rows[0].off.until,textUntil);
 });

@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { randomUUID } from 'expo-crypto';
-import { thumbnailForDownload } from './editPhoto';
+import { privateJpeg } from './privateJpeg.mjs';
+import { preparePhoto, thumbnailForDownload } from './editPhoto';
 import { photoLibrary } from './photoLibrary.mjs';
 
 export function openPhotos(folder) {
@@ -8,25 +9,29 @@ export function openPhotos(folder) {
   const valid = (name) => typeof name === 'string' && /^(?:shared-[a-f0-9-]{36}-)?pack-[a-z0-9-]+\.jpg$/.test(name);
   const file = (name) => new File(directory, name);
 
+  const stages = /^stage-(?:full|thumb)-[a-z0-9-]+\.jpg$/;
+  function clean(target) { if (target.exists) target.delete(); }
+
   const library = photoLibrary({
     list: () =>
       directory.exists
         ? directory
             .list()
             .filter((entry) => entry instanceof File)
-            .map((entry) => entry.name.replace(/^thumb-(?=(?:shared-|pack-))/, ''))
+            .map((entry) => entry.name.replace(/^(?:thumb-|installing-)(?=(?:shared-|pack-))/, ''))
         : [],
-    exists: (name) => valid(name) && file(name).size > 0,
+    exists: has,
     remove(name) {
+      if (stages.test(name)) return clean(file(name));
       if (!valid(name)) return;
-      for (const owned of [file(name), file('thumb-' + name)]) if (owned.exists) owned.delete();
+      for (const owned of [name, 'thumb-' + name, 'installing-' + name]) clean(file(owned));
     },
   });
 
   const photoUri = (name, small = false) => {
-    if (!valid(name)) return null;
+    if (!has(name)) return null;
     const thumb = file('thumb-' + name);
-    return small && thumb.exists && has(name) ? thumb.uri : file(name).uri;
+    return small && thumb.exists ? thumb.uri : file(name).uri;
   };
   const discardPhoto = library.discard;
 
@@ -46,7 +51,7 @@ export function openPhotos(folder) {
     } catch (error) { library.discard(name); throw error; }
   }
   function has(name) {
-    return valid(name) && file(name).size > 0;
+    return valid(name) && !file('installing-' + name).exists && file(name).size > 0;
   }
   async function read(name) {
     if (!has(name)) throw Error('photo');
@@ -58,30 +63,44 @@ export function openPhotos(folder) {
     if (has(name)) return;
     directory.create({ idempotent: true });
     const suffix = randomUUID() + '.jpg';
-    const temp = file('pack-download-' + suffix);
-    const small = file('pack-download-thumb-' + suffix);
-    let placedPreview = false;
+    const fullStage = 'stage-full-' + suffix, thumbStage = 'stage-thumb-' + suffix;
+    const temp = file(fullStage), small = file(thumbStage);
+    const marker = file('installing-' + name);
+    let installing = false;
     try {
+      const metadata = privateJpeg(bytes).length !== bytes.length;
       temp.create(); temp.write(bytes);
       if (temp.size !== bytes.length) throw Error('photo');
-      const thumbnail = await thumbnailForDownload(temp.uri);
+      // Keep clean immutable bytes verbatim. For a legacy image, let the
+      // native decoder apply EXIF orientation, then use only encoded pixels.
+      const copies = metadata ? await preparePhoto(temp.uri) :
+        { full:bytes, thumbnail:await thumbnailForDownload(temp.uri) };
       if (!active()) throw Error('cancel');
       if (has(name)) return;
-      small.create(); small.write(thumbnail);
-      if (small.size !== thumbnail.length) throw Error('photo');
-      small.moveSync(file('thumb-' + name), { overwrite:true });
-      placedPreview = true;
-      temp.moveSync(file(name), { overwrite:true });
+      if (metadata) temp.write(copies.full);
+      if (temp.size !== copies.full.length || !temp.size) throw Error('photo');
+      small.create(); small.write(copies.thumbnail);
+      if (small.size !== copies.thumbnail.length || !small.size) throw Error('photo');
+
+      // moveSync changes the receiver's URI. The marker also guards an OS
+      // kill between either move and verification: a partial destination is
+      // neither readable nor considered installed on the next launch.
+      if (!marker.exists) marker.create();
+      installing = true;
+      small.moveSync(file('thumb-' + name), {overwrite:true});
+      temp.moveSync(file(name), {overwrite:true});
+      if (file(name).size !== copies.full.length || file('thumb-' + name).size !== copies.thumbnail.length)
+        throw Error('photo');
+      marker.delete();
+      installing = false;
     } finally {
-      if (placedPreview && !has(name)) {
-        const orphan = file('thumb-' + name);
-        if (orphan.exists) orphan.delete();
+      if (installing) {
+        try {
+          clean(file(name)); clean(file('thumb-' + name)); clean(marker);
+        } catch { /* Leave marker in place if incomplete destinations remain. */ }
       }
-      // File.moveSync changes this object's URI: clean only the original
-      // staging paths, never the installed private file.
-      for (const prefix of ['pack-download-', 'pack-download-thumb-']) {
-        const leftover = file(prefix + suffix);
-        if (leftover.exists) leftover.delete();
+      for (const stage of [fullStage, thumbStage]) {
+        try { clean(file(stage)); } catch { /* Sweep on the next restore. */ }
       }
     }
   }

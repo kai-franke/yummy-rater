@@ -66,6 +66,7 @@ export function storageNames(id) {
     directory: legacy ? 'product-photos' : 'photos-' + id,
     web: legacy ? 'yummy-prototype-v1' : 'yummy-collection-' + id,
     choice: legacy ? 'off-enabled' : 'off-enabled-' + id,
+    shelfChoice: 'off-shelf-v1-' + id,
   };
 }
 

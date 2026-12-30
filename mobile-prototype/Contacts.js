@@ -4,7 +4,8 @@ import { Camera, CameraView } from 'expo-camera';
 import Svg, { Path } from 'react-native-svg';
 import qr from 'qrcode-generator';
 import { Action, Field, Label, Pack, common as s, c, repeatLabel } from './ui';
-import { installSocial, invitePrefix, inviteToken } from './social.mjs';
+import { installSocial, invitePrefix, inviteToken, photoGrant } from './social.mjs';
+import { readShelfRevision } from './remote.mjs';
 import { title } from './catalog.mjs';
 
 function Invitation({ link, t }) {
@@ -41,6 +42,42 @@ function Invitation({ link, t }) {
       </Action>
     </View>
   );
+}
+
+function PhotoPermission({ data, contact, photoItem, read, busy, online, t, run, close }) {
+  const grant = contact.items.find(i => i.id === photoItem);
+  const old = !!grant?.photo;
+  const [enabled, set] = useState(old);
+  const [acceptCurrent, confirmCurrent] = useState(false);
+  const [preview, review] = useState(false);
+  let args;
+  try { args = photoGrant(data, read, contact, photoItem, !old); } catch {}
+  return <View style={s.section}>
+    <Action disabled={busy} onPress={close}>{t('Alle Kontakte', 'All contacts')}</Action>
+    <Label strong>{contact.name}</Label>
+    {preview
+      ? <Label>{enabled ? t('Das bereits gespeicherte Foto kann sofort sichtbar werden, sobald du die Freigabe speicherst – auch wenn du den Fotoentwurf verwirfst. Die Freigabe gilt auch für künftig gespeicherte Fotos.',
+          'Saving this permission can immediately reveal the current saved photo, even if you discard your draft. Future saved photos will also be shared.') :
+          t('Dieser Kontakt darf das Foto nach dem Abgleich nicht mehr sehen.',
+          'This contact will no longer see the photo after sync.')}</Label>
+      : <Action active={enabled} disabled={busy || !online || !args} onPress={() => { confirmCurrent(false); set(!enabled); }}>
+          {(enabled ? '✓ ' : '') + t('Foto teilen','Share photo')}
+        </Action>}
+    {preview && enabled && !contact.all && !grant && <Label>{t(
+      'Damit gibst du auch deine Bewertung und Wiederkaufentscheidung frei, nicht deine Notiz.',
+      'This also shares your rating and buy-again choice, not your note.')}</Label>}
+    {!args && <Label>{t('Freigaben aktualisieren. Neue Fotofreigaben brauchen eine abgeglichene Bewertung.',
+      'Refresh sharing. New photo access requires a synced rating.')}</Label>}
+    {preview && enabled && <Action active={acceptCurrent} aria-pressed={acceptCurrent}
+      disabled={busy || !online || !args} onPress={() => confirmCurrent(!acceptCurrent)}>
+      {(acceptCurrent ? '✓ ' : '') + t('Aktuelles Foto ausdrücklich mitfreigeben', 'Also allow access to the current photo')}
+    </Action>}
+    {preview && <Action primary disabled={busy || !online || !args || enabled === old || (enabled && !acceptCurrent)}
+      onPress={() => run('grant', args, close)}>{t('Freigabe speichern','Save sharing')}</Action>}
+    <Action disabled={busy || !online || !args || enabled === old} onPress={() => { confirmCurrent(false); review(!preview); }}>
+      {preview ? t('Zurück zur Auswahl','Edit selection') : t('Freigabe prüfen','Preview sharing')}
+    </Action>
+  </View>;
 }
 
 function Permissions({ contact, data, t, online, busy, run, close, allowRemove = true }) {
@@ -204,16 +241,18 @@ function Permissions({ contact, data, t, online, busy, run, close, allowRemove =
   );
 }
 
-export default function Contacts({ data, session, online, t, write, initial, reviewOnly = false, onBusy }) {
+export default function Contacts({ data, session, online, t, write, initial, reviewOnly = false, photoItem, onBusy }) {
   const social = data.sync.social;
   const [name, rename] = useState(social?.name ?? '');
   const [link, set] = useState('');
   const [input, enter] = useState(initial || '');
   const [scanning, scan] = useState(false);
   const [error, warn] = useState('');
-  const [selected, select] = useState(null);
+  const [selectedPeer, select] = useState(null);
+  const selected = social?.contacts.find(c => c.peer === selectedPeer);
   const [busy, wait] = useState(false);
-  const [reviewRead, markRead] = useState(false);
+  const inFlight = useRef(false);
+  const [reviewRead, markRead] = useState(null);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -225,21 +264,28 @@ export default function Contacts({ data, session, online, t, write, initial, rev
     if (initial) enter(initial);
   }, [initial]);
   async function run(op, args = {}, done) {
-    if (busy || !online) return;
+    if (inFlight.current || !online) return;
+    inFlight.current = true;
     warn('');
     wait(true); onBusy?.(true);
     try {
       const reply = await session.remote.social(op, args);
       if (!alive.current) return;
-      if (!write(() => installSocial(data, reply))) throw Error();
-      markRead(true);
+      if (!write(current => installSocial(current, reply))) throw Error();
+      // Install revocations even when the subsequent shelf revision read
+      // fails. Reviewing never flushes the outbox or uploads draft photos.
+      if (reviewOnly) {
+        const version = op === 'grant' ? args.revision : await readShelfRevision(data, session.remote);
+        if (!alive.current) return;
+        markRead({etag:reply.etag, version});
+      }
       if (op === 'invite') set(invitePrefix + reply.token);
       if (op === 'cancel') set('');
       if (op === 'accept') enter('');
       rename(reply.name ?? '');
       done?.();
     } catch {
-      markRead(false);
+      markRead(null);
       warn(
         op === 'accept'
           ? t(
@@ -252,6 +298,7 @@ export default function Contacts({ data, session, online, t, write, initial, rev
             ),
       );
     } finally {
+      inFlight.current = false;
       wait(false);
       if (alive.current) onBusy?.(false);
     }
@@ -259,11 +306,14 @@ export default function Contacts({ data, session, online, t, write, initial, rev
   // A product can remain open while another installation changes grants.
   // Refresh only on explicit entry into the review panel, never on photo save.
   useEffect(() => {
-    if (reviewOnly && online) run('read');
+    if (reviewOnly) {
+      markRead(null);
+      if (online) run('read');
+    }
   }, [reviewOnly, online]);
   const disabled = busy || !online;
   const contactButtons = (social?.contacts ?? []).map((contact) => (
-                <Action key={contact.peer} disabled={busy || (reviewOnly && online && !reviewRead)} onPress={() => select(contact)}>
+                <Action key={contact.peer} disabled={busy || (reviewOnly && online && reviewRead?.etag !== social.etag)} onPress={() => select(contact.peer)}>
                   {contact.name +
                     ' · ' +
                     contact.peer.slice(-6) +
@@ -289,8 +339,11 @@ export default function Contacts({ data, session, online, t, write, initial, rev
           {error}
         </Label>
       )}
-      {selected ? (
-        <Permissions
+      {selected && reviewOnly ? (
+        <PhotoPermission key={selected.peer + selected.stamp} contact={selected} read={reviewRead}
+          {...{data,photoItem,busy,online,t,run}} close={() => select(null)} />
+      ) : selected ? (
+        <Permissions key={selected.peer + selected.stamp}
           allowRemove={!reviewOnly}
           contact={selected}
           {...{ data, t, online, busy, run }}

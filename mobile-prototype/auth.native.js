@@ -9,6 +9,12 @@ import { supabaseAuth } from './supabase.mjs';
 
 const project = process.env.EXPO_PUBLIC_SUPABASE_PROJECT;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+// Expo inlines these three public inputs. Only the selected profile should
+// survive Hermes compilation; the verifier checks the actual native bytes.
+const localDemo = project === undefined && key === undefined;
+const buildProfile = localDemo ? 'YUMMY-NATIVE-V1:demo!'
+  : process.env.EXPO_PUBLIC_STABLE_SHELVES === 'true' ? 'YUMMY-NATIVE-V1:configured-stable!'
+  : 'YUMMY-NATIVE-V1:configured!';
 const urlSafe = (value) => value.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 async function pkce() {
@@ -58,16 +64,18 @@ export function watchEmailLink(receive) {
   };
 }
 
-export const auth =
-  project !== undefined || key !== undefined
+const adapter =
+  !localDemo
     ? supabaseAuth(project, key, {
         request: fetch,
         // A test build may opt in after both SQL migrations are deployed to its
         // isolated project. The independent database gate still defaults to off.
-        stableShelves: process.env.EXPO_PUBLIC_STABLE_SHELVES === 'true',
+        stableShelves: buildProfile.endsWith(':configured-stable!'),
         pkce,
         vault,
         emailProof,
         authorize: openAuthSessionAsync,
       })
     : demoAuth;
+
+export const auth = { ...adapter, buildProfile };

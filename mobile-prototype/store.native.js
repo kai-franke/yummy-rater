@@ -16,7 +16,7 @@ export const sessions = accountSessions(auth, {
     SecureStore.setItem(key, id, {
       keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
     }),
-  open({ database, directory, choice, legacy }) {
+  open({ database, directory, choice, shelfChoice, legacy }) {
     const db = openDatabaseSync(database);
     try {
       const collection = openCollection(
@@ -39,14 +39,15 @@ export const sessions = accountSessions(auth, {
           return state;
         },
         persist: (state) => photos.library.persist(state, collection.persist),
-        lookupPreference: () => Storage.getItemSync(choice),
-        setLookupEnabled: (value) => Storage.setItemSync(choice, value ? 'yes' : 'no'),
+        lookupPreference: (scope) => Storage.getItemSync((scope === 'shelf' ? shelfChoice : choice)),
+        setLookupEnabled: (value, scope) => Storage.setItemSync((scope === 'shelf' ? shelfChoice : choice), value ? 'yes' : 'no'),
         close,
         destroy() {
           if (auth.demo) throw Error('demo');
           photos.destroy();
           if (archive.exists) archive.delete();
           Storage.removeItemSync(choice);
+          Storage.removeItemSync(shelfChoice);
           close();
           deleteDatabaseSync(database);
         },

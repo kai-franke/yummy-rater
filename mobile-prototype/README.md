@@ -30,7 +30,7 @@ Beide Testgeräte und die Gegenstelle liegen im selben Browser oder auf demselbe
 
 **Ohne Barcode.** Im Regal **+** wählen und einen Namen eingeben. Marke und Beschreibung lassen sich bei Bedarf einblenden. „Möchte ich probieren“, „Unbewertet“ oder einen bis fünf Sterne wählen und speichern. Sterne lösen die Vormerkung ab. Über „Unbewertet“ lassen sie sich wieder entfernen. Notiz, Foto und Wiederkaufantwort bleiben beim Wechsel erhalten.
 
-**Mit Barcode im Flugmodus.** Wer „Automatisch laden“ gewählt hat, kann eine unbekannte Packung sofort speichern. Sobald das Regal wieder eine Verbindung hat, fragt es fehlende Angaben bei Open Food Facts ab. Das funktioniert auch nach einem Neustart. „Ohne Abruf nutzen“ verwirft ausstehende Anfragen. [Prüfablauf A4 und A5](../docs/GERAETETEST.md#version-050-prüfen).
+**Mit Barcode im Flugmodus.** Wer „Detailabrufe erlauben“ gewählt hat, kann eine unbekannte Packung sofort speichern. Sobald das Regal wieder eine Verbindung hat, fragt es fehlende Angaben bei Open Food Facts ab. Das funktioniert auch nach einem Neustart. „Keine Detailabrufe“ verwirft ausstehende Anfragen. [Prüfablauf A4 und A5](../docs/GERAETETEST.md#version-050-prüfen).
 
 ## Ein eigenes Regal pro Konto
 
@@ -51,7 +51,7 @@ Der [Ablauf für A1](../docs/GERAETETEST.md#version-040-prüfen) beschreibt die 
 
 **Eigenes Foto aufnehmen.** Im Produkt auf das Bild mit dem Kamerasymbol tippen. Bei einem vorhandenen Bild „Foto aufnehmen“ wählen. Auslösen, Vorschau prüfen und „Foto verwenden“ antippen. Erst **Speichern** übernimmt die Änderung ins Regal. Das gilt auch beim Ersetzen oder Entfernen. In der Demo bleibt das eigene Foto lokal. Nach dem Entfernen erscheint wieder das bisherige Produktbild oder der Platzhalter. Bei gesperrter Kamera lässt sich das Produkt weiterhin ohne Foto bewerten.
 
-Beim ersten Öffnen eines Kontos zwischen **Automatisch laden** und **Ohne Abruf nutzen** wählen. Beides funktioniert im Flugmodus. Die App merkt sich die Entscheidung und öffnet danach direkt das Regal. Das Zahnrad oben im Regal öffnet die **Persönlichen Einstellungen**. Dort lässt sich die Wahl jederzeit ändern. Eine im vorigen Build ausdrücklich gespeicherte Wahl bleibt erhalten.
+Beim ersten Öffnen eines Kontos zwischen **Detailabrufe erlauben** und **Keine Detailabrufe** wählen. Beides funktioniert im Flugmodus. Die App merkt sich die Entscheidung und öffnet danach direkt das Regal. Das Zahnrad oben im Regal öffnet die **Persönlichen Einstellungen**. Dort lässt sich die Wahl jederzeit ändern. Eine im vorigen Build ausdrücklich gespeicherte Wahl gilt nur für die Detailansicht und offline vorgemerkte Abrufe. **Regalbilder erlauben** ist eine zweite, unabhängige Wahl pro Konto und Gerät. Sie betrifft auch importierte, nie geöffnete Produkte. Ohne ausdrückliche Zustimmung kein automatischer Bildabruf. [Grenzen und Größenprobe A18](../docs/REGALBILDER.md).
 
 Für automatische Angaben eine echte Lebensmittelpackung scannen oder ihren Code eingeben. Nur Testdaten verwenden. Die zehn Nummern der Demo bleiben lokal.
 

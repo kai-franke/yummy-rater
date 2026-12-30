@@ -20,8 +20,8 @@ import { c, common as s, row, grow, Action, Label, Hit, PhotoContext } from './u
 import Collection from './Collection';
 import Ownership from './Ownership';
 import Contacts from './Contacts';
-import { inviteToken, personalDraft, shelfRows, stripIncoming } from './social.mjs';
-import Preferences from './Preferences';
+import { detailItem, inviteToken, openDetail, shelfRows, stripIncoming } from './social.mjs';
+import Preferences, { ShelfImageChoice } from './Preferences';
 import { useNetworkState } from 'expo-network';
 import { clearLookup } from './food.mjs';
 import { useFoodSetting, useShelfLookups } from './FoodLookup';
@@ -93,6 +93,7 @@ function Demo({ session, onLogout, invitation, clearInvite }) {
   const setting = useFoodSetting(store);
   useEffect(() => () => store.close?.(), [store]);
   const [data, setData] = useState(session.data);
+  const latest = useRef(data);
   const [failed, fail] = useState(false);
   const [busy, lock] = useState(false);
   const [selectedScreen, navigate] = useState('collection');
@@ -141,10 +142,14 @@ function Demo({ session, onLogout, invitation, clearInvite }) {
     return write(() => enqueue(data, next));
   }
   function write(prepare) {
+    return data === latest.current && writeLatest(prepare);
+  }
+  function writeLatest(prepare) {
     try {
-      const next = prepare();
-      if (next === data) return true;
+      const next = prepare(latest.current);
+      if (next === latest.current) return true;
       store.persist(next);
+      latest.current = next;
       setData(next);
       fail(false);
       return true;
@@ -154,7 +159,7 @@ function Demo({ session, onLogout, invitation, clearInvite }) {
     }
   }
   function open(p) {
-    select(personalDraft(data, p));
+    select(openDetail(data, p));
     navigate('detail');
   }
   const onLanguage = () => commit({ ...data, lang: data.lang === 'de' ? 'en' : 'de' });
@@ -169,7 +174,7 @@ function Demo({ session, onLogout, invitation, clearInvite }) {
     onLogout(data.lang);
   }
   const cloud = useCloudSync(session, data, home && online, write, destroy);
-  const current = item && (rows.find((row) => row.id === item.id && row.saved) ?? item);
+  const current = item && detailItem(item, rows);
   const own = (p) => (session.remote ? stripIncoming(p) : p);
   useEffect(() => {
     if (home) select(null);
@@ -177,10 +182,10 @@ function Demo({ session, onLogout, invitation, clearInvite }) {
   const cancel = () => navigate('collection');
   const pulling =
     data.trial && !data.sync.paused && data.trial.server.version !== data.sync.version;
-  useShelfLookups(data, home && setting.enabled && online && !pulling, commit);
-  function toggle(enabled) {
-    setting.toggle(enabled);
-    if (!enabled) {
+  useShelfLookups(data, home && setting.active && online && !pulling, { detail: setting.enabled, shelf: setting.shelf }, commit);
+  function toggle(enabled, scope) {
+    setting.toggle(enabled, scope);
+    if (!enabled && scope !== 'shelf') {
       const trial = data.trial;
       const other = trial?.other;
       commit({
@@ -204,6 +209,9 @@ function Demo({ session, onLogout, invitation, clearInvite }) {
         }}
       >
         <View style={{ maxWidth: max, width: '100%', gap: 12 }}>
+          {home && setting.enabled && setting.shelf === null && (
+            <ShelfImageChoice setting={setting} t={t} />
+          )}
           {home && methodNotice.length > 0 && (
             <View style={s.panel}>
               <Label accessibilityLiveRegion="polite">
@@ -263,7 +271,7 @@ function Demo({ session, onLogout, invitation, clearInvite }) {
             </Action>
           )}
           {screen === 'contacts' && session.remote && (
-            <Contacts {...{ data, session, online, t, write }} initial={linkInput} />
+            <Contacts {...{ data, session, online, t }} write={writeLatest} initial={linkInput} />
           )}
           {screen === 'preferences' && !firstUse && session.remote && (
             <Action
@@ -378,12 +386,13 @@ function Demo({ session, onLogout, invitation, clearInvite }) {
           )}
           {screen === 'detail' && (
             <Detail
-              key={item.id}
-              {...{ lookupEnabled: setting.enabled, online, t, width, lang: data.lang }}
+              key={item.own.id}
+              {...{ lookupEnabled: setting.enabled && setting.active, online, t, width, lang: data.lang }}
               item={current}
+              pendingPhotos={data.sync.pendingPhotos}
               contacts={data.sync.social?.contacts}
               renderPhotoSharing={session.remote ? (onBusy) => (
-                <Contacts {...{ data, session, online, t, write }} reviewOnly onBusy={onBusy} />
+                <Contacts {...{ data, session, online, t }} write={writeLatest} reviewOnly photoItem={current.id} onBusy={onBusy} />
               ) : null}
               link={
                 current.saved &&

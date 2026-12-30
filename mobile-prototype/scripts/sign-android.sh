@@ -6,6 +6,12 @@ umask 077
 : "${ANDROID_HOME:?}" "${YUMMY_KEYSTORE:?}" "${YUMMY_PASSWORD_FILE:?}" "${YUMMY_KEY_ALIAS:?}"
 tools="$ANDROID_HOME/build-tools/36.0.0"
 out=${1:?Supply an empty directory outside this repository}
+# Require a positive choice; a staged configured build must never silently sign as demo.
+expected=${2:?Specify demo, configured or configured-stable}
+[[ $# -eq 2 ]] || exit 1
+unsigned=android/app/build/outputs/apk/release/app-release.apk
+unzip -p "$unsigned" assets/index.android.bundle |
+  node --env-file-if-exists=.env.local scripts/verify-build.mjs "$expected" --android-stdin
 version=$(node -p "require('./app.json').expo.version")
 code=$(node -p "require('./app.json').expo.android.versionCode")
 base="Yummy-Rater-$version-ARM64.apk"
@@ -14,7 +20,7 @@ test -d "$out" && test ! -e "$apk" || exit 1
 case "$(realpath "$out")/" in "$(git rev-parse --show-toplevel)"/*) exit 1;; esac
 "$tools/apksigner" sign --ks "$YUMMY_KEYSTORE" --ks-key-alias "$YUMMY_KEY_ALIAS" \
   --ks-pass "file:$YUMMY_PASSWORD_FILE" --v4-signing-enabled false --out "$apk" \
-  android/app/build/outputs/apk/release/app-release.apk
+  "$unsigned"
 verified=$("$tools/apksigner" verify --verbose --print-certs "$apk")
 grep -q 'v2 scheme .*: true' <<< "$verified"
 grep -q 'v3 scheme .*: true' <<< "$verified"

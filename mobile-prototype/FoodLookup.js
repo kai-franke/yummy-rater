@@ -1,120 +1,115 @@
-import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
+import React, { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { AppState, Linking, View } from 'react-native';
 import { fetch } from 'expo/fetch';
 import { c, common as s, Action, Label, Hit } from './ui';
 import { results } from './catalog.mjs';
-import { foodClient, needsLookup, needsImageLookup, shelfLookupKey, collectShelfLookups, applyShelfLookups } from './food.mjs';
+import { offClock } from './offClock';
+import { foodClient, needsLookup, needsImageLookup, shelfLookupKey, nextShelfWake, collectShelfLookups, applyShelfLookups } from './food.mjs';
 
-const client = foodClient(fetch);
+const foreground = () => AppState.currentState === 'active';
+const client = foodClient(fetch, Date.now, foreground, offClock);
 
 export function useFoodSetting({ lookupPreference, setLookupEnabled }) {
-  useEffect(() => () => client.disable(), []);
-  const [enabled, set] = useState(() => {
+  const [active, setActive] = useState(foreground);
+  useLayoutEffect(() => {
+    const changed = state => {
+      if (state !== 'active') client.disable();
+      setActive(state === 'active');
+    };
+    const sub = AppState.addEventListener('change', changed);
+    changed(AppState.currentState);
+    return () => { sub?.remove(); client.disable(); };
+  }, []);
+  function read(scope) {
     try {
-      const value = lookupPreference();
+      const value = lookupPreference(scope);
       return value === 'yes' ? true : value === 'no' ? false : null;
-    } catch {
-      return null;
-    }
-  });
-  const [failed, fail] = useState(false);
-  function toggle(value) {
-    if (!value) client.disable();
-    try {
-      setLookupEnabled(value);
-      fail(false);
-    } catch {
-      fail(true);
-    }
-    set(value);
+    } catch { return null; }
   }
-  return { enabled, toggle, failed };
+  const [enabled, setDetail] = useState(() => read('detail'));
+  const [shelf, setShelf] = useState(() => read('shelf'));
+  const [failed, fail] = useState(false);
+  function toggle(value, scope = 'detail') {
+    if (!value) client.disable();
+    try { setLookupEnabled(value, scope); fail(false); } catch { fail(true); }
+    (scope === 'shelf' ? setShelf : setDetail)(value);
+  }
+  return { active, enabled, shelf, toggle, failed };
 }
 
-export function useShelfLookups(data, active, commit) {
-  const stopped = useRef(false);
+export function useShelfLookups(data, active, consent, commit) {
   const [attempt, retry] = useState(0);
-  const device = data.sync.device;
-  // Use the shelf ordering for the first thumbnails and re-run when new rows
-  // arrive from sync, even if the collection has never been left.
-  const ordered = React.useMemo(() => results(data, '', {}), [data.rows, data.sort, data.lang]);
-  const key = shelfLookupKey(ordered);
-  const pending = useEffectEvent(() => ordered);
-  const apply = useEffectEvent((answers, sourceDevice) => {
-    if (!active || device !== sourceDevice || !answers.size) return;
-    const rows = applyShelfLookups(data.rows, answers);
-    if (rows !== data.rows && !commit({ ...data, rows })) stopped.current = true;
+  const pause = useRef({ until: 0, after: null });
+  const { device, account } = data.sync, { lang } = data;
+  const { detail, shelf } = consent;
+  const ordered = React.useMemo(() => results(data, '', {}), [data.rows, data.sort, lang]);
+  const now = Date.now();
+  const key = shelfLookupKey(ordered, consent, now);
+  const nextWake = nextShelfWake(ordered, consent, now);
+  const stillOnShelf = useEffectEvent(source =>
+    active && foreground() && device === source.device && account === source.account &&
+    lang === source.lang && detail === source.detail && shelf === source.shelf && key === source.key);
+  const apply = useEffectEvent(answers => {
+    if (!answers.size) return true;
+    const rows = applyShelfLookups(data.rows, answers, consent);
+    return rows === data.rows || commit({ ...data, rows });
+  });
+  const orderedAfter = useEffectEvent(id => {
+    const n = ordered.findIndex(p => p.id === id);
+    return n === -1 ? ordered : [...ordered.slice(n + 1), ...ordered.slice(0, n + 1)];
   });
   useEffect(() => {
-    stopped.current = false;
-    if (!active) return;
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        stopped.current = false;
-        retry(n => n + 1);
-      }
-    });
-    return () => sub.remove();
-  }, [active, data.lang, device]);
-  useEffect(() => {
-    if (!active || stopped.current || key === '[]') return;
-    let current = true;
-    let timer;
-    collectShelfLookups(pending(), data.lang, client, () => current).then(({ answers, retryAt, stopped: pause }) => {
-      if (!current) return;
-      stopped.current = pause;
-      apply(answers, device);
-      // Normally the next batch is triggered by the changed candidate key.
-      // Resume at the end of our local budget window, without a busy loop.
-      if (retryAt !== null && !stopped.current) {
-        timer = setTimeout(() => retry(n => n + 1), Math.max(100, retryAt - Date.now() + 50));
-      }
-    }).catch(() => {
-      if (current) stopped.current = true;
-    });
+    if (!active || !(detail || shelf)) return;
+    let live = true, running = false, timer;
+    const source = { device, account, lang, detail, shelf, key };
+    const current = () => live && stillOnShelf(source);
+    function wake(at) {
+      // Large Retry-After deadlines exceed JS timer range: check tomorrow,
+      // never send early. Backgrounding or leaving the shelf cancels the timer.
+      if (at != null) timer = setTimeout(() => retry(n => n + 1),
+        Math.max(50, Math.min(86400000, at - Date.now() + 10)));
+    }
+    if (key === '[]') wake(nextWake);
+    else if (Date.now() < pause.current.until) wake(pause.current.until);
+    else {
+      running = true;
+      collectShelfLookups(orderedAfter(pause.current.after), lang, client, current, { detail, shelf }).then(result => {
+        running = false;
+        if (!current()) return;
+        pause.current = { until: result.retryAt || 0, after: result.resumeAfter };
+        if (apply(result.answers)) wake(result.retryAt);
+      }).catch(() => { running = false; });
+    }
     return () => {
-      current = false;
-      clearTimeout(timer);
+      live = false; clearTimeout(timer);
+      if (running) client.disable();
     };
-  }, [active, data.lang, device, key, attempt]);
+  }, [active, lang, device, account, detail, shelf, key, nextWake, attempt]);
 }
 
 export function useFoodLookup(item, lang, enabled, online, receive) {
   const [status, set] = useState('');
   const [attempt, retry] = useState(0);
   const accept = useEffectEvent(receive);
-  const start = useEffectEvent((respond) => {
-    if (!enabled || !needsLookup(item)) {
-      set('');
-      return;
-    }
-    if (!online) {
-      set('offline');
-      return;
-    }
+  const start = useEffectEvent((current, respond) => {
+    if (!enabled || !foreground() || !needsLookup(item)) { set(''); return false; }
+    if (!online) { set('offline'); return false; }
     set('loading');
-    client.lookup(item.code, lang, needsImageLookup(item)).then(respond);
+    client.lookup(item.code, lang, needsImageLookup(item), 'detail', current).then(respond);
+    return true;
   });
   useEffect(() => {
-    let current = true;
-    start((result) => {
-      if (!current) return;
+    let live = true, running = false;
+    const current = () => live && foreground();
+    running = start(current, result => {
+      running = false;
+      if (!current() || result.status === 'skipped') return;
       set(result.status);
-      if (result.fields || (item.pendingLookup && result.status === 'unknown')) accept(result);
+      if (result.fields || result.status === 'unknown') accept(result);
     });
-    return () => {
-      current = false;
-    };
-  }, [enabled, online, item.id, lang, attempt]);
-
-  useEffect(() => {
-    if (status !== 'unavailable') return;
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') retry((n) => n + 1);
-    });
-    return () => sub.remove();
-  }, [status]);
-  return { status, retry: () => retry((n) => n + 1) };
+    return () => { live = false; if (running) client.disable(); };
+  }, [enabled, online, item.id, item.code, lang, attempt]);
+  return { status, retry: () => retry(n => n + 1) };
 }
 
 export function FoodStatus({ p, status, retry, t }) {

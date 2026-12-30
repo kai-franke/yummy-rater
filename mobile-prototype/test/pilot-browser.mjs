@@ -16,6 +16,8 @@ import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import puppeteer from 'puppeteer-core';
+import { privateJpeg } from '../privateJpeg.mjs';
+import { readFileSync as fixtureBytes } from 'node:fs';
 
 test('A7–A8, A12, A14–A15: synthetic account access and stale online photo grants in a separate web build', async (t) => {
   mkdirSync('.expo', { recursive: true });
@@ -37,25 +39,36 @@ test('A7–A8, A12, A14–A15: synthetic account access and stale online photo g
   import * as photos from './photos';
   const identity='00000000-0000-4000-8000-000000000001';
   const peer='00000000-0000-4000-8000-000000000002';
-  const account={id:'pilot-example-email-'+identity,provider:'email',methods:['email','google']};
-  const rows=saveEntry([],{...lookup([],'036000291452'),rating:5,note:'Mild',name:'Kakao'});
-  let social={identity,etag:'1',name:null,contacts:[],incoming:[]};
-  const store={load(){},lookupPreference:()=>'no',persist(data){window.lastPersisted=data;},photos:{...photos,has:()=>false},destroy(){window.destroyed=true}};
-  window.sharePhotoElsewhere=()=>{social={...social,etag:social.etag+'x',contacts:social.contacts.map(c=>({...c,items:c.items.map(i=>({...i,photo:true}))}))};};
+  const subject='00000000-0000-4000-8000-000000000003';
+  const shelf='00000000-0000-4000-8000-000000000004';
+  const account={id:'pilot-exampleexample123456-email-'+identity,provider:'email',localProvider:'email',subject,shelf,methods:['email','google']};
+  const other=saveEntry([], {id:'other',name:'Keks',rating:3});
+  const rows=saveEntry(other,{...lookup([],'036000291452'),rating:5,note:'Mild',name:'Kakao',ownPhoto:'pack-current.jpg'});
+  let social={identity:shelf,etag:'1',name:null,contacts:[],incoming:[]};
+  const guestFile='shared-'+peer+'-pack-guest.jpg';
+  window.guestUri='data:image/jpeg;base64,${Buffer.from(privateJpeg(fixtureBytes('test/fixtures/gallery-gps.jpg'))).toString('base64')}';
+  const store={load(){},lookupPreference:()=>'no',persist(data){window.lastPersisted=data;},photos:{...photos,has:n=>n===guestFile || n==='pack-current.jpg',photoUri:(name,small)=>name===guestFile?window.guestUri:name==='pack-current.jpg'?window.guestUri+'#own':photos.photoUri(name,small)},destroy(){window.destroyed=true}};
+  window.sharePhotoElsewhere=()=>{social={...social,incoming:[],etag:social.etag+'x',contacts:social.contacts.map(c=>({...c,items:c.items.map(i=>({...i,photo:true}))}))};};
   const remote={
     accessStatus:async()=>['email','google'],
     account:async op=>op==='finish'?{erased:true}:{receipt:'x',objects:[],closing:op==='close'},
-    exchange:async()=>({version:1,device:'a',operation:null,ack:false,skipped:false}),
+    exchange:async({p_command})=>{
+      if(p_command)throw Error('offline fixture');
+      return {version:1,device:'a',operation:null,ack:false,skipped:false};
+    },
     social:async(op,args)=>{
       if(op==='profile')social.name=args.name;
-      if(op==='accept')social.contacts=[{peer,name:'Lisa',all:false,stamp:'stamp',items:[]}];
-      if(op==='invite')return {...social,token:identity+peer};
+      if(op==='accept'){
+        social.contacts=[{peer,name:'Lisa',all:false,stamp:'stamp',items:[]}];
+        social.incoming=[{owner:peer,item:'peer-pack',code:'036000291452',product:'Gastprodukt',name:'Lisa',rating:2,note:'Fremdnotiz',photo:'pack-guest.jpg'}];
+      }
+      if(op==='invite')return {...social,token:shelf+peer};
       if(op==='grant'){social.contacts=[{...social.contacts[0],...args}];window.granted=args;}
       if(op==='remove')social.contacts=[];
       if(op!=='read') social.etag+='a';
       return JSON.parse(JSON.stringify(social));
     }};
-  const data={rows,lang:'de',sort:'latest',sync:{account:account.id,queue:[],device:'a',version:1,ticket:'x',binding:{methods:['email','google'],notice:['google']}}};
+  const data={rows,lang:'de',sort:'latest',sync:{account:account.id,queue:[],device:'a',version:1,ticket:'x',binding:{subject,shelf,methods:['email','google'],notice:['google']}}};
   export const sessions={restore:()=>({account,store,remote,data}),signOut(){}};
   export function watchSession(){}
   `,
@@ -131,9 +144,17 @@ test('A7–A8, A12, A14–A15: synthetic account access and stale online photo g
     assert.equal(grant.items[0].note, true);
     assert.equal(grant.items[0].photo, false);
     await press('Zur Sammlung');
+    await page.locator('::-p-text(Keks)').click();
+    await page.type('textarea[aria-label="Deine Notiz (optional)"]','Wartet');
+    await press('Speichern');
+    await press('Zur Sammlung');
     await page.locator('::-p-text(Kakao)').click();
     // The device is online, but grant changes elsewhere have not reached this
     // open detail screen. The edit must not promise its cached list is current.
+    await visible('Fremdnotiz');
+    await page.waitForFunction(()=>[...document.images].some(img=>img.src===window.guestUri && img.naturalWidth>0));
+    await page.type('textarea[aria-label="Deine Notiz (optional)"]',' + Entwurf');
+    const beforeReview=await page.$eval('textarea[aria-label="Deine Notiz (optional)"]',n=>n.value);
     await page.evaluate(() => window.sharePhotoElsewhere());
     await press('Produktfoto');
     const [chooser]=await Promise.all([page.waitForFileChooser(),press('Aus Galerie wählen')]);
@@ -149,15 +170,38 @@ test('A7–A8, A12, A14–A15: synthetic account access and stale online photo g
     await press('Freigabe speichern');
     await visible('Lisa · 000002 · Alle');
     assert.equal(await page.evaluate(() => window.granted.items[0].photo),false);
+    assert.deepEqual(await page.evaluate(() => window.lastPersisted.sync.queue.map(op=>op.changes.map(c=>c.id))), [['other']]);
+    // Preview is not a grant. Re-enable, then revoke while the draft and
+    // unrelated queued review stay on this device.
+    await press('Lisa · 000002 · Alle');
+    await press('Foto teilen');
+    await press('Freigabe prüfen');
+    await visible('Das bereits gespeicherte Foto kann sofort sichtbar werden');
+    const savedPhoto=()=>page.evaluate(()=>window.lastPersisted.rows.find(p=>p.name==='Kakao').ownPhoto);
+    assert.equal(await savedPhoto(),'pack-current.jpg');
+    assert.equal(await page.evaluate(()=>document.querySelector('[aria-label="Freigabe speichern"]')?.getAttribute('aria-disabled') ??
+      [...document.querySelectorAll('[role=button]')].find(el=>el.innerText==='Freigabe speichern')?.getAttribute('aria-disabled')), 'true');
+    await press('Aktuelles Foto ausdrücklich mitfreigeben');
+    assert.equal(await page.evaluate(()=>window.granted.items[0].photo),false);
+    await press('Freigabe speichern');
+    await press('Lisa · 000002 · Alle');
+    await press('✓ Foto teilen');
+    await press('Freigabe prüfen');
+    await press('Freigabe speichern');
+    await visible('Lisa · 000002 · Alle');
     await press('Zurück zum Fotoentwurf');
     await visible('Foto verwenden');
-    assert.ok(!await page.evaluate(() => window.lastPersisted.rows[0].ownPhoto));
+    assert.equal(await savedPhoto(),'pack-current.jpg');
     await press('Foto verwenden');
     await visible('Auch online können beim Abgleich andere Kontakte das Foto sehen.');
+    assert.doesNotMatch(await page.evaluate(() => document.body.innerText),/Fremdnotiz|Gastprodukt|Mit mir geteilt/);
+    assert.equal(await page.$eval('textarea[aria-label="Deine Notiz (optional)"]',n=>n.value),beforeReview);
+    assert.equal(await page.evaluate(()=>[...document.images].some(img=>img.src===window.guestUri)),false);
+    assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(window.lastPersisted.sync.queue)),/pack-guest|Fremdnotiz|Gastprodukt/);
     // Leave without saving the product. Only the deliberately confirmed
     // permission change was persisted; the draft pixels never entered sync.
     await press('Zur Sammlung');
-    assert.ok(!await page.evaluate(() => window.lastPersisted.rows[0].ownPhoto));
+    assert.equal(await savedPhoto(),'pack-current.jpg');
     await press('Persönliche Einstellungen');
     await press('Kontakte und Freigaben');
     await press('Lisa · 000002 · Alle');
@@ -167,8 +211,9 @@ test('A7–A8, A12, A14–A15: synthetic account access and stale online photo g
     await press('Zur Sammlung');
     await press('Persönliche Einstellungen');
     await press('Export und Kontolöschung');
+    await visible('Standort- oder EXIF-Daten enthalten.');
     await press('CSV, JSON und Fotos exportieren');
-    assert.equal(await page.evaluate(() => window.exported.entries[0].note), 'Mild');
+    assert.equal(await page.evaluate(() => window.exported.entries.find(p=>p.name==='Kakao').note), 'Mild');
     await press('Konto löschen');
     await page.type('input[aria-label="LÖSCHEN"]', 'LÖSCHEN');
     await press('Konto endgültig löschen');

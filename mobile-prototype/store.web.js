@@ -6,12 +6,12 @@ const key = 'yummy-active-demo';
 export const sessions = accountSessions(auth, {
   selected: () => localStorage.getItem(key),
   select: (id) => localStorage.setItem(key, id),
-  open: ({ web, choice }) => ({
+  open: ({ web, choice, shelfChoice }) => ({
     photos,
     load: () => JSON.parse(localStorage.getItem(web)),
     persist: (state) => localStorage.setItem(web, JSON.stringify(state)),
-    lookupPreference: () => localStorage.getItem('yummy-' + choice),
-    setLookupEnabled: (value) => localStorage.setItem('yummy-' + choice, value ? 'yes' : 'no'),
+    lookupPreference: (scope) => localStorage.getItem('yummy-' + (scope === 'shelf' ? shelfChoice : choice)),
+    setLookupEnabled: (value, scope) => localStorage.setItem('yummy-' + (scope === 'shelf' ? shelfChoice : choice), value ? 'yes' : 'no'),
   }),
 });
 

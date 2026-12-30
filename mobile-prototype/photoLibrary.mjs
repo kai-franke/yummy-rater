@@ -34,8 +34,9 @@ export function photoLibrary(files) {
   }
   function persist(state, write) {
     const next = names(state);
+    const pending = new Set(state.sync?.pendingPhotos?.own);
     for (const name of next) {
-      if (!name.startsWith('shared-') && !saved.has(name) && !files.exists(name)) throw Error('Photo unavailable');
+      if (!name.startsWith('shared-') && !saved.has(name) && !pending.has(name) && !files.exists(name)) throw Error('Photo unavailable');
     }
     write(state);
     const previous = saved;

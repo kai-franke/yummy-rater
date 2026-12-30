@@ -47,6 +47,12 @@ export default function Ownership({ data, session, t, online, consent, destroy, 
           'This device’s export includes private notes and photos. Store the unencrypted ZIP securely.',
         )}
       </Label>
+      {data.rows.some(p => p.saved && p.ownPhoto) && (
+        <Label>{t(
+          'Bereits vor diesem Update gespeicherte Fotos können im ZIP noch Standort- oder EXIF-Daten enthalten. Vor einer Weitergabe die Fotos in einer separaten Kopie prüfen, bereinigen oder weglassen. Das Originalarchiv privat aufbewahren.',
+          'Photos already on this device before the update may still contain location or EXIF data in the ZIP. Before sharing it, inspect, clean or omit the photos in a separate copy. Keep the original archive private.',
+        )}</Label>
+      )}
       {(!online || !!data.sync.queue.length || !!data.sync.conflict) && (
         <Label>
           {t(

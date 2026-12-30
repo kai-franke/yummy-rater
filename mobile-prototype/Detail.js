@@ -17,12 +17,14 @@ import {
 } from './ui';
 import ProductPhoto from './ProductPhoto';
 import { PhotoAudience, PhotoSharingModal } from './PhotoAudience';
+import { sharedFile } from './social.mjs';
 import { enrich, queueLookup } from './food.mjs';
 import { FoodStatus, useFoodLookup } from './FoodLookup';
 import { codes, opinions, title, entryState, ratingFields } from './catalog.mjs';
 
 export default function Detail({
   contacts = [],
+  pendingPhotos,
   renderPhotoSharing,
   lookupEnabled,
   online,
@@ -35,7 +37,8 @@ export default function Detail({
   link,
   width,
 }) {
-  const [p, set] = useState(item);
+  const [edits, setEdits] = useState({});
+  const p = { ...item, ...edits };
   const [reviewPhoto, setReviewPhoto] = useState(false);
   const [editing, edit] = useState(!p.name && !p.de);
   const nameField = useRef(null);
@@ -47,11 +50,18 @@ export default function Detail({
   const lookup = useFoodLookup(item, lang, lookupEnabled, online, (result) => {
     // Update the draft and the last saved entry independently. A pending
     // edit must never be saved as a side effect of a network response.
-    set((current) => enrich(current, result));
     if (item.saved) updateProduct(enrich(item, result));
+    else setEdits(current => {
+      const before = { ...item, ...current };
+      const after = enrich(before, result);
+      const changes = { ...current };
+      for (const key of new Set([...Object.keys(before), ...Object.keys(after)]))
+        if (after[key] !== before[key]) changes[key] = after[key];
+      return changes;
+    });
   });
   const change = (fields) => {
-    set((current) => ({ ...current, ...fields }));
+    setEdits((current) => ({ ...current, ...fields }));
     setDirty(true);
     mark(false);
     if (fields.name?.trim()) warn(false);
@@ -68,7 +78,7 @@ export default function Detail({
     }
     const next = queueLookup({ ...p, name: p.name?.trim(), saved: true }, lookupEnabled, !online);
     if (save(next)) {
-      set(next);
+      setEdits({});
       setDirty(false);
       mark(true);
       edit(false);
@@ -103,6 +113,9 @@ export default function Detail({
           )}
         </View>
       </View>
+      {p.ownPhoto && pendingPhotos?.own?.includes(p.ownPhoto) && (
+        <Label>{t('Foto ausstehend · im Regal erneut abgleichen.','Photo pending · retry sync from the shelf.')}</Label>
+      )}
       {!!sharing.length && (
         <Label color={c.green}>
           {t('Bewertungen zuletzt freigegeben für: ', 'Ratings last shared with: ') +
@@ -300,6 +313,9 @@ export default function Detail({
             <Label>{[shared.brand, shared.product].filter(Boolean).join(' · ')}</Label>
           )}
           {!!shared.photo && <Pack item={{ shared }} size={128} />}
+          {shared.owner && shared.photo && pendingPhotos?.shared?.includes(sharedFile(shared)) && (
+            <Label>{t('Geteiltes Foto ausstehend.', 'Shared photo pending.')}</Label>
+          )}
           {!!shared.note && <Label>{shared.note}</Label>}
         </View>
       ))}

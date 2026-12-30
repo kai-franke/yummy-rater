@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openCollection } from '../offline.mjs';
 import { exchangeOne } from '../remote.mjs';
-import { refreshSharing } from '../social.mjs';
+import { refreshSharing, restoreOneSharedPhoto } from '../social.mjs';
 
 const identity='00000000-0000-4000-8000-000000000001';
 const owner='00000000-0000-4000-8000-000000000002';
@@ -14,23 +19,62 @@ const remote={
   social:async()=>({identity,etag:'stamp'}),
   sharedPhoto:async()=>binary,
 };
-test('An interrupted second-device preview write is retried rather than acknowledged as installed', async () => {
-  const err=Promise.reject(Error('storage full'));
-  err.catch(()=>{}); // The fixture can be used against a client that wrongly ignores the result.
-  let saved=null;
-  const files={has:()=>!!saved,install:()=>err};
-  await assert.rejects(exchangeOne(base,remote,files), /storage full/);
-  assert.equal(saved,null);
-  await exchangeOne(base,remote,{...files,async install(name,bytes) {
-    await Promise.resolve(); saved={name,bytes};
-  }});
-  assert.equal(saved.name,photo);
-  assert.deepEqual(saved.bytes,binary);
+test('A fresh device can read text and ratings before decoding: one failing photo does not starve others or enter the outbox', async t => {
+  const { photoLibrary } = await import('../photoLibrary.mjs');
+  const second='pack-next.jpg';
+  const rows=[{id:'p',saved:true,ownPhoto:photo,rating:3,note:'Mild'}, {id:'q',saved:true,ownPhoto:second,rating:4}];
+  const disk=new Map(), files={has:n=>disk.has(n),install:async(n,b)=>{
+    if(n===photo) throw Error('storage full');
+    disk.set(n,b);
+  }};
+  const storage = photoLibrary({exists:files.has,list:()=>[...disk.keys()],remove:n=>disk.delete(n)});
+  const reply={device:'device-a',operation:null,version:2,rows,deleted:{},ack:false,skipped:false};
+  const source={...remote,exchange:async args => args.p_version===1 ? reply : {...reply,rows:undefined}};
+  const directory=mkdtempSync(join(tmpdir(),'yummy-photo-'));
+  let connection;
+  const open = () => {
+    connection?.close();
+    const db=connection=new DatabaseSync(join(directory,'shelf.sqlite'));
+    return openCollection({execSync:sql=>db.exec(sql),runSync:(sql,...a)=>db.prepare(sql).run(...a),
+      getAllSync:(sql,...a)=>db.prepare(sql).all(...a)});
+  };
+  t.after(()=>{connection?.close();rmSync(directory,{recursive:true,force:true});});
+  let db=open();
+  const empty={...base,lang:'en',sort:'latest',rows:[]}; storage.restore(empty);
+  const shelf=await exchangeOne(empty,source,files);
+  const persist=state=>storage.persist(state, db.persist);
+  persist(shelf);
+  assert.deepEqual(shelf.rows,rows);
+  assert.deepEqual(shelf.sync.pendingPhotos?.own, [photo,second]);
+  const partial=await exchangeOne(db.load(),source,files);
+  persist(partial);
+  assert.deepEqual(partial.sync.pendingPhotos.own,[photo]);
+  assert.deepEqual(partial.sync.queue,[]);
+  assert.equal(disk.has(second),true);
+  assert.equal(disk.has(photo),false);
+  db=open();
+  const restarted=db.load();
+  storage.restore(restarted);
+  const healed=await exchangeOne(restarted,source,{...files, install:async(n,b)=>disk.set(n,b)});
+  persist(healed);
+  assert.deepEqual(healed.sync.pendingPhotos?.own ?? [],[]);
+  assert.deepEqual(disk.get(photo),binary);
 });
-test('A contact view is not declared ready before its private photo cache write succeeds', async () => {
-  const err=Promise.reject(Error('storage full')); err.catch(()=>{});
-  const data={...base,sync:{...base.sync,social:{etag:'stamp',incoming:[{owner,photo}]}}};
-  await assert.rejects(refreshSharing(data,remote,{has:()=>false,install:()=>err},()=>true), /storage full/);
+
+test('Failed shared photo writes stay pending only while authorized and do not block healthy images', async () => {
+  const shared='shared-'+owner+'-'+photo;
+  const data={...base,sync:{...base.sync,social:{etag:'stamp',contacts:[{peer:owner}],incoming:[{owner,photo},{owner,photo:'pack-ok.jpg'}]}}};
+  const files=new Set();
+  const failed=new Set();
+  const retry=(d)=>restoreOneSharedPhoto(d,remote,{has:n=>files.has(n),install:async n=>{
+    if(n===shared)throw Error('storage full');files.add(n);
+  }},()=>true,failed);
+  const first=await retry(data);
+  const {data:partial}=await retry(first.data);
+  assert.deepEqual(partial.sync.pendingPhotos.shared,[shared]);
+  assert.equal(files.size,1);
+  const revoked=await refreshSharing(partial,{social:async()=>({identity,etag:'revoked',contacts:[],incoming:[]})},()=>true);
+  assert.doesNotMatch(JSON.stringify(revoked.sync),/pack-ok|pack-picked/);
 });
 
 test('Changing the active account while a local photo is loading stops the pending upload', async () => {

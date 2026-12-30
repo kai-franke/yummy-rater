@@ -14,6 +14,12 @@ Kamera und Galerie nutzen denselben Decoder und JPEG-Encoder (Qualität 0,80; l�
 
 Die effektive Expo-Konfiguration wurde mit `expo config --type introspect` geprüft: Android Kamera vorhanden, Audio und Medien-Vollzugriffe explizit entfernt; iOS Kamera-Beschreibung vorhanden, keine allgemeine Foto- oder Mikrofonabfrage. Das ersetzt keine Manifestprüfung einer signierten APK.
 
+**Freigabe vor einem Fotoersatz.** Das Bestätigen einer Fotofreigabe ist unabhängig vom Speichern des Entwurfs: Ein bereits abgeglichenes Foto kann für den Kontakt sofort sichtbar werden, auch wenn der Entwurf danach verworfen wird. Die Fotoansicht lässt deshalb das aktuelle Foto vor dem Erteilen gesondert bestätigen. Ein Widerruf erfordert keine Zustimmung zur Weitergabe.
+
+**Abgleichreihenfolge und Grenze.** Ein neuer Berechtigungsstand wird vor jedem Medienabruf übernommen. Beim Öffnen eines frischen Regals folgen die bestätigten eigenen Texte und Bewertungen, bevor geteilte Bilddateien geladen werden. Pro Durchlauf wird höchstens ein geteiltes Foto geholt; nach einer langsamen Übertragung prüft die App die Freigabe nochmals. Fehlerhafte Dateien bleiben einzeln vorgemerkt. Davon zu unterscheiden ist ein bereits ausgehender eigener Speicherauftrag: Kann sein Foto nicht hochgeladen werden, können spätere eigene Textänderungen in derselben geordneten Warteschlange auf diesem Gerät warten. Es gibt keine fingierte Quittung und kein automatisches Entfernen des Fotos. Als separaten Schritt eine ausdrückliche Reparatur- oder Ersatzwahl mit erhaltener unveränderter Auftragsidentität bei unklarer Serverquittung planen; vorhandene Aufträge nicht still umschreiben.
+
+**Altbestand beim Update und ZIP.** Neu erzeugte Kopien und neu geladene Bilder mit Metadaten durchlaufen die Bereinigung. Bereits im App-Speicher vorhandene Bilddateien werden jedoch nicht rückwirkend konvertiert; auch das ZIP kann bei solchen Altdateien weiterhin EXIF/GPS enthalten. Der Export weist darauf hin. Ein vorhandenes Archiv nicht ungeprüft weitergeben: Gewünschte Bilder für die Weitergabe in einer separaten Kopie überprüfen, bereinigen oder weglassen. Quellbilder, Serverobjekte und das eigene Originalarchiv werden dabei nicht von der App überschrieben.
+
 **Noch physisch prüfen:** Systemdialog, Kamera, HEIC/iCloud, Android-Aktivitätsneustart, wenig Speicher, Bildschirmleser, zwei echte Telefone und bestehende Installation mit gleicher Testsignatur. Ein erfolgreicher Expo-Bundle-Export ist keine APK und kein Gerätetest.
 
 ## Problem und Ziel

@@ -1,14 +1,15 @@
 import { inspect } from './ownership.mjs';
 import { rememberMethods } from './accounts.mjs';
-import { refreshSharing } from './social.mjs';
+import { syncShelfPass } from './cloudPass.mjs';
 import React, { useEffect, useRef, useState, useEffectEvent } from 'react';
 import { AppState, View } from 'react-native';
 import { Action, Label, c, common as s } from './ui';
-import { exchangeOne } from './remote.mjs';
 
 export function useCloudSync(session, data, active, write, destroy) {
   const [status, set] = useState('');
   const [attempt, retry] = useState(0);
+  const [slice, advance] = useState(0);
+  const failedShared = React.useMemo(() => new Set(), [attempt, active, data.sync.social?.etag]);
   const { remote, store } = session;
   const failures = useRef(0);
   const running = useRef(Promise.resolve());
@@ -39,18 +40,17 @@ export function useCloudSync(session, data, active, write, destroy) {
           if (!accept(data, next)) set('error');
           return;
         }
-        let unavailable = false;
-        // A conflict or failed upload must never delay revocation.
-        try {
-          next = await refreshSharing(data, remote, store.photos, () => current);
-        } catch (error) {
-          if (error.message === 'reauth') throw error;
-          unavailable = true;
-        }
+        const pass = await syncShelfPass(data, remote, store.photos, () => current, failedShared);
         if (!current) return;
-        if (next === data && !data.sync.conflict)
-          next = await exchangeOne(data, remote, store.photos, () => current);
-        if (next === data && unavailable) throw Error('unavailable');
+        next = pass.data;
+        // A failed file may leave the durable list unchanged. Keep going
+        // through unattempted files without retrying this failure immediately.
+        if (next === data && pass.more) {
+          advance(n => n + 1);
+          return;
+        }
+        if (next === data && Object.values(data.sync.pendingPhotos ?? {}).some(names => names.length))
+          throw Error('media');
         if (!current) return;
         if (!accept(data, next)) return set('error');
         failures.current = 0;
@@ -67,19 +67,20 @@ export function useCloudSync(session, data, active, write, destroy) {
         if (current && error.message === 'closing') return set('closing');
         if (current && error.message !== 'reauth' && failures.current < 3)
           timer = setTimeout(again, [3000, 15000, 60000][failures.current++]);
-        if (current) set(error.message === 'reauth' ? 'reauth' : 'error');
+        if (current) set(error.message === 'reauth' ? 'reauth' : error.message === 'media' ? 'media' : 'error');
       }
     });
     return () => {
       clearTimeout(timer);
       current = false;
     };
-  }, [active, data, remote, store, attempt]);
+  }, [active, data, remote, store, attempt, failedShared, slice]);
   return { status, again };
 }
 
 export function CloudStatus({ cloud, data, online, t, signOut }) {
   const count = data.sync.queue.length;
+  const media = Object.values(data.sync.pendingPhotos ?? {}).reduce((n,names) => n + names.length, 0);
   const expired = cloud.status === 'reauth';
   const failed = cloud.status === 'error';
   const message = !online
@@ -88,6 +89,8 @@ export function CloudStatus({ cloud, data, online, t, signOut }) {
       ? t('Löschung über Einstellungen fortsetzen.', 'Resume deletion in settings.')
       : expired
         ? t('Zum Abgleichen erneut anmelden.', 'Sign in again to sync.')
+        : cloud.status === 'media'
+          ? t('Fotos noch nicht verfügbar.', 'Photos not yet available.')
         : failed
           ? t(
               'Abgleich fehlgeschlagen. Lokale Daten bleiben erhalten.',
@@ -95,7 +98,7 @@ export function CloudStatus({ cloud, data, online, t, signOut }) {
             )
           : data.sync.conflict
             ? t('Auswahl erforderlich', 'Choice needed')
-            : cloud.status === 'done' && !count
+            : cloud.status === 'done' && !count && !media
               ? t('Synchronisiert', 'Synced')
               : t('Abgleich läuft …', 'Syncing…');
   return (
@@ -106,12 +109,13 @@ export function CloudStatus({ cloud, data, online, t, signOut }) {
         color={failed || expired ? c.red : c.subtle}
       >
         {message}
+        {!!media && t(' · Ausstehende Fotos ', ' · Pending photos ') + media}
         {!!count && t(' · Ausstehend ', ' · Pending ') + count}
       </Label>
       {online && expired && (
         <Action onPress={signOut}>{t('Erneut anmelden', 'Sign in again')}</Action>
       )}
-      {online && failed && (
+      {online && (failed || cloud.status === 'media') && (
         <Action onPress={cloud.again}>{t('Abgleich wiederholen', 'Retry sync')}</Action>
       )}
     </View>

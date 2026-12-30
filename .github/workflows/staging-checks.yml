@@ -1,0 +1,91 @@
+name: Staging checks
+
+on:
+  push:
+    branches: [staging]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: '1'
+  EXPO_NO_TELEMETRY: '1'
+  EXPO_NO_DOTENV: '1'
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  pilot:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Install the three locked dependency trees
+        run: |
+          npm ci --include=dev --no-audit --no-fund
+          npm ci --prefix mobile-prototype --include=dev --no-audit --no-fund
+          npm ci --prefix sync-pilot --include=dev --no-audit --no-fund
+      - name: Install Poppler and the Chromium build pinned by Puppeteer
+        working-directory: mobile-prototype
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install --no-install-recommends poppler-utils
+          revision=$(node -p "require('puppeteer-core').PUPPETEER_REVISIONS.chrome")
+          chrome=$(node_modules/.bin/browsers install "chrome@$revision" --path "$RUNNER_TEMP/chrome" --format '{{path}}')
+          test -x "$chrome"
+          "$chrome" --version
+          echo "CHROMIUM=$chrome" >> "$GITHUB_ENV"
+          pdftoppm -v
+      - name: Full local pilot, including demo exports, camera and offline browser checks
+        run: npm run test:pilot -- demo
+      - name: Verify configured native exports with fake public settings (no service calls)
+        working-directory: mobile-prototype
+        env:
+          EXPO_PUBLIC_SUPABASE_PROJECT: syntheticproject0001
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_synthetic_no_access_12345678
+        run: |
+          npm run bundle
+          node scripts/verify-build.mjs configured
+          EXPO_PUBLIC_STABLE_SHELVES=true npm run bundle
+          EXPO_PUBLIC_STABLE_SHELVES=true node scripts/verify-build.mjs configured-stable
+
+  legacy-web:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - run: npm ci --include=dev --no-audit --no-fund
+      - run: npm run lint
+      - name: Next build and TypeScript (no MongoDB or font service)
+        run: npm run build
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/ci
+          NEXT_FONT_GOOGLE_MOCKED_RESPONSES: ${{ github.workspace }}/.github/ci/next-font.cjs
+
+  edge-typecheck:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.10
+      - run: deno check --no-config --cached-only supabase/functions/shared-photo/index.ts

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { syntheticJpeg } from './fixtures/synthetic-jpeg.mjs';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, unlinkSync } from 'node:fs';
@@ -107,7 +108,7 @@ test('0.1.0 collection and subsequent enrichment survive reopening without reord
               'https://images.openfoodfacts.org/images/products/036/000/291/452/front_en.1.200.jpg',
           },
         })
-      : new Response(new Uint8Array([255, 216, 255, 217]), {
+      : new Response(syntheticJpeg, {
           headers: { 'content-type': 'image/jpeg' },
         }),
   ).lookup(code, 'en');
@@ -217,7 +218,7 @@ test('A5: a named product retains its ID, state, photo and note after each offli
 });
 
 test('A4: offline lookup survives a SQLite restart and a failed attempt, then completes once', async (t) => {
-  const { queueLookup, collectLookups, enrich, foodClient } = await import('../food.mjs');
+  const { queueLookup, collectShelfLookups, applyShelfLookups, foodClient } = await import('../food.mjs');
   const start = localDevice(t);
   const code = '036000291452';
   const draft = {
@@ -229,17 +230,19 @@ test('A4: offline lookup survives a SQLite restart and a failed attempt, then co
   };
   const rows = saveEntry(initial.rows, queueLookup(draft, true, true));
   start().persist({ ...initial, rows });
-  let calls = 0;
+  let calls = 0, time = Date.now();
   const client = foodClient(async () => {
     if (++calls === 1) return new Response(null, { status: 503 });
     return Response.json({ status: 1, product: { code, brands: 'Testmarke' } });
-  });
+  }, () => time);
   for (const expected of [0, 1, 0]) {
     const db = start();
     const data = db.load();
-    const answers = await collectLookups(data.rows, data.lang, client, () => true);
+    const consent = { detail: true, shelf: false };
+    const { answers } = await collectShelfLookups(data.rows, data.lang, client, () => true, consent);
     assert.equal(answers.size, expected);
-    db.persist({ ...data, rows: data.rows.map((row) => enrich(row, answers.get(row.id))) });
+    time += 60000;
+    db.persist({ ...data, rows: applyShelfLookups(data.rows, answers, consent) });
   }
   assert.equal(calls, 2);
   const result = start().load();
