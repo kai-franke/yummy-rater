@@ -3,7 +3,6 @@ import dbConnect from "@/lib/db/dbconnect";
 import { getToken } from "next-auth/jwt";
 import User from "@/models/User";
 import { IProduct } from "@/types/product";
-import { deleteImage } from "@/services/cloudinaryService";
 
 export default async function handler(
   req: NextApiRequest,
@@ -33,24 +32,13 @@ export default async function handler(
         .json({ message: "'ean' is required and must be a number" });
     }
 
-    const user = await User.findOne({ provider_id: providerId });
-
-    if (!user) throw new Error("User not found");
-
-    const productToDelete = user.products.find(
-      (product) => product.ean === Number(ean),
-    );
-
-    if (!productToDelete) throw new Error("Product not found");
-
-    if (productToDelete.public_id) {
-      await deleteImage(productToDelete.public_id);
-    }
-
-    await User.updateOne(
-      { provider_id: providerId },
+    const result = await User.updateOne(
+      { provider_id: providerId, "products.ean": Number(ean) },
       { $pull: { products: { ean: Number(ean) } } },
     );
+    if (!result.matchedCount) {
+      return res.status(404).json({ message: "Product not found" });
+    }
 
     return res.status(200).json({ message: "Product deleted successfully" });
   }
@@ -62,7 +50,6 @@ export default async function handler(
     brand,
     description,
     image,
-    public_id,
     user_rating,
     user_note,
   } = req.body;
@@ -81,7 +68,6 @@ export default async function handler(
     brand: brand ?? undefined,
     description: description ?? undefined,
     image: image ?? undefined,
-    public_id: public_id ?? undefined,
     user_rating: Number(user_rating) ?? undefined,
     user_note: user_note ?? undefined,
   };
@@ -98,7 +84,6 @@ export default async function handler(
         "products.$.brand": productData.brand,
         "products.$.description": productData.description,
         "products.$.image": productData.image,
-        "products.$.public_id": productData.public_id,
         "products.$.user_rating": productData.user_rating,
         "products.$.user_note": productData.user_note,
       },

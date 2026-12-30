@@ -16,13 +16,15 @@ export default async function handler(
     return response.status(401).json({ message: "Unauthorized" });
   }
 
-  await dbConnect();
-
   const token = await getToken({ req: request });
   const providerId = token?.sub;
+  if (!providerId) {
+    return response.status(401).json({ message: "Unauthorized" });
+  }
+  await dbConnect();
 
   if (request.method === "GET") {
-    const user = await findUserByProviderId(providerId!);
+    const user = await findUserByProviderId(providerId);
 
     if (!user) {
       response.status(404).json({ message: `User not found` });
@@ -32,7 +34,7 @@ export default async function handler(
     return;
   }
   if (request.method === "POST") {
-    const newUser = await createUser(providerId!);
+    const newUser = await createUser(providerId);
     response.status(201).json(newUser);
     return;
   } else {

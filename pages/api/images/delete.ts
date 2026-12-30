@@ -1,5 +1,4 @@
 import { getToken } from "next-auth/jwt";
-import { deleteImage } from "@/services/cloudinaryService";
 import { NextApiRequest, NextApiResponse } from "next";
 
 export default async function handler(
@@ -16,13 +15,6 @@ export default async function handler(
   if (!providerId) {
     return res.status(401).json({ message: "Unauthorized" });
   }
-  const id = req.body;
-  if (id) {
-    const result = await deleteImage(id);
-    return res.status(result.result === "ok" ? 200 : 400).json(result);
-  } else {
-    return res
-      .status(400)
-      .json({ message: "Image ID missing - Nothing deleted" });
-  }
+  // Legacy public IDs have no verified owner, even when stored on a product.
+  return res.status(403).json({ message: "Physical image deletion is disabled" });
 }
