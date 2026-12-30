@@ -13,7 +13,7 @@ import { photoLibrary } from '../photoLibrary.mjs';
 export async function assertGalleryRoundTrip(jpeg, thumbnail) {
   const owner='00000000-0000-4000-8000-000000000001', peer='00000000-0000-4000-8000-000000000002';
   const name='pack-gallery-proof.jpg';
-  const device=(user,id)=>setupSync({rows:[],lang:'de',sort:'latest'},'pilot-'+user,false,()=>id);
+  const device=(user,id)=>setupSync({rows:[],lang:'de',sort:'latest'},'pilot-exampleexample123456-email-'+user,false,()=>id);
   function disk(entries=[]) {
     const bytes=new Map(entries);
     return { bytes, has:n=>bytes.has(n), read:n=>bytes.get(n), install:async(n,b)=>bytes.set(n,b) };

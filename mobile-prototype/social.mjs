@@ -1,4 +1,5 @@
 import { codes, gtin, lookup, withoutBarcode } from './catalog.mjs';
+import { replicaShelf } from './accounts.mjs';
 
 export const invitePrefix = 'app.yummyrater.prototype://invite/';
 const uuid = '[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}';
@@ -20,7 +21,7 @@ export function sharedFile(p) {
 // Neither an invite secret nor received fields belong in an outgoing change.
 export function installSocial(data, reply) {
   const { identity, etag, name, contacts, incoming, invited } = reply;
-  if (!identity || !data.sync.account.endsWith('-' + identity) || !etag) throw Error('identity');
+  if (identity !== replicaShelf(data.sync) || !etag) throw Error('identity');
   if (etag === data.sync.social?.etag) return data;
   if (
     !Array.isArray(contacts) ||

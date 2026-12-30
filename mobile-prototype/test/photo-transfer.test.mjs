@@ -6,7 +6,7 @@ import { refreshSharing } from '../social.mjs';
 const identity='00000000-0000-4000-8000-000000000001';
 const owner='00000000-0000-4000-8000-000000000002';
 const photo='pack-picked.jpg';
-const base={rows:[{id:'p',saved:true,ownPhoto:photo}],sync:{device:'device-a',version:1,queue:[],account:'pilot-'+identity}};
+const base={rows:[{id:'p',saved:true,ownPhoto:photo}],sync:{device:'device-a',version:1,queue:[],account:'pilot-exampleexample123456-email-'+identity}};
 const binary=Uint8Array.of(255,216,255,217);
 const remote={
   exchange:async()=>({device:'device-a',operation:null,version:1,ack:false,skipped:false}),
@@ -36,7 +36,7 @@ test('A contact view is not declared ready before its private photo cache write 
 test('Changing the active account while a local photo is loading stops the pending upload', async () => {
   const { setupSync, enqueue } = await import('../sync.mjs');
   const { withoutBarcode, saveEntry } = await import('../catalog.mjs');
-  const start = setupSync({rows:[],lang:'de',sort:'latest'},'pilot-'+identity,false,()=> 'device-a');
+  const start = setupSync({rows:[],lang:'de',sort:'latest'},'pilot-exampleexample123456-email-'+identity,false,()=> 'device-a');
   const entry = {...withoutBarcode([],42,'device-a'),name:'Galerieglas',ownPhoto:photo};
   const pending = enqueue(start,{...start,rows:saveEntry([],entry)});
   let active=true, uploaded=false;

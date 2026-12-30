@@ -4,11 +4,14 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { lookup, removeEntry, saveEntry, withoutBarcode } from '../catalog.mjs';
 import { enqueue, resolve, setupSync } from '../sync.mjs';
+import { accountSessions, rememberMethods } from '../accounts.mjs';
+import { backup, erase, inspect } from '../ownership.mjs';
+import { installSocial, refreshSharing } from '../social.mjs';
 import { supabaseAuth } from '../supabase.mjs';
 import { exchangeOne } from '../remote.mjs';
 import { differences, linkPacks } from '../packs.mjs';
+import { uid, shelfClient, openShelfSession } from './fixtures/shelf-client.mjs';
 
-const uid = (i) => '00000000-0000-4000-8000-' + String(i).padStart(12, '0');
 const identity = (user) => uid(user + 10);
 const account = (user) => 'pilot-exampleexample123456-email-' + identity(user);
 const start = (device, user = 1) =>
@@ -87,7 +90,7 @@ async function fixture(t, providers = ['email', 'email'], migrationCount = migra
     };
   }
   await select(1);
-  return { db, select, remote };
+  return { db, select, remote, images };
 }
 function photos() {
   const files = new Map();
@@ -614,40 +617,124 @@ test('A15: RPC allocates a stable shelf and opens it only for verified methods o
   await assert.rejects(scope(), /invalid session/);
 });
 
+test('A15: contacts open on a fresh stable shelf, not its provider namespace', async t => {
+  const session = await openShelfSession(await fixture(t), 1);
+  assert.notEqual(session.account.shelf, identity(1));
+  assert.equal(session.data.sync.account, account(1));
+  const next = await refreshSharing(session.data, session.remote, photos(), () => true);
+  assert.deepEqual(next.sync.social.contacts, []);
+});
+
+test('A15: a fresh shelf grants and revokes a review to a migrated shelf without changing its namespace or receipt', async t => {
+  const f = await fixture(t, ['email', 'email'], 4);
+  const old = await openShelfSession(f, 2, { stable: false });
+  const inspected = await inspect(old.data, old.remote, () => true);
+  const pending = edit(inspected, { ...lookup([], '96385074'), rating: 2 });
+  const sent = await exchangeOne(pending, old.remote, photos()); // the old device lost the answer
+  const originalCommand = JSON.stringify(pending.sync.queue[0]);
+  await f.db.exec('reset role');
+  for (const migration of migrations.slice(4)) await f.db.exec(migration);
+
+  const owner = await openShelfSession(f, 1);
+  const peer = await openShelfSession(f, 2, { prior: pending });
+  assert.notEqual(owner.account.shelf, identity(1));
+  assert.equal(peer.account.shelf, identity(2));
+  assert.deepEqual(peer.store.names, old.store.names);
+  assert.equal(owner.store.names.directory, 'photos-' + account(1));
+  assert.equal(JSON.stringify(peer.data.sync.queue[0]), originalCommand);
+  peer.data = await exchangeOne(peer.data, peer.remote, photos());
+  assert.equal(peer.data.sync.version, sent.sync.version);
+  assert.deepEqual(peer.data.sync.queue, []);
+  assert.equal((await inspect(peer.data, peer.remote, () => true)).sync.ticket, inspected.sync.ticket);
+
+  async function contact(session, op, args) {
+    const reply = await session.remote.social(op, args);
+    session.data = installSocial(session.data, reply); // same boundary as Contacts
+    return reply;
+  }
+  await contact(owner, 'profile', { name: 'Owner' });
+  await contact(peer, 'profile', { name: 'Peer' });
+  const { token } = await contact(owner, 'invite');
+  await contact(peer, 'accept', { token });
+  owner.data = await refreshSharing(owner.data, owner.remote, photos(), () => true);
+  const product = { ...lookup([], '036000291452'), rating: 5, note: 'Only by permission' };
+  owner.data = await exchangeOne(edit(owner.data, product), owner.remote, photos());
+  assert.deepEqual(owner.data.sync.social.contacts.map(c => c.peer), [peer.account.shelf]);
+  const grant = (sender, items) => contact(sender, 'grant', {
+    ...sender.data.sync.social.contacts[0], all: false, revision: sender.data.sync.version, items,
+  });
+  await grant(owner, [{ id: product.id, note: true, photo: false }]);
+  peer.data = await refreshSharing(peer.data, peer.remote, photos(), () => true);
+  const [shared] = peer.data.sync.social.incoming;
+  assert.equal(shared.owner, owner.account.shelf);
+  assert.equal(shared.note, 'Only by permission');
+  assert.deepEqual(owner.data.sync.social.incoming, []);
+
+  // A real response for a different logged-in user cannot replace this view.
+  const foreign = await owner.remote.social('read');
+  assert.throws(() => installSocial(peer.data, foreign), /identity/);
+  assert.throws(() => installSocial(owner.data, { ...foreign, identity: identity(1) }), /identity/);
+
+  await grant(owner, []);
+  peer.data = await refreshSharing(peer.data, peer.remote, photos(), () => true);
+  assert.deepEqual(peer.data.sync.social.incoming, []);
+  assert.equal(peer.data.rows[0].rating, 2);
+
+  // The fresh shelf also consumes inbound grants and removals (not just its own writes).
+  await grant(peer, [{ id: peer.data.rows[0].id, note: false, photo: false }]);
+  owner.data = await refreshSharing(owner.data, owner.remote, photos(), () => true);
+  assert.deepEqual(owner.data.sync.social.incoming.map(p => p.rating), [2]);
+  await grant(peer, []);
+  owner.data = await refreshSharing(owner.data, owner.remote, photos(), () => true);
+  assert.deepEqual(owner.data.sync.social.incoming, []);
+});
+
+test('A15: an export after a cold legacy login uses the shelf confirmed during this session', async t => {
+  const f = await fixture(t);
+  const old = start(151);
+  const id = account(1);
+  // A 0.8 client saved its refresh token locally but never synced a remote entry.
+  const auth = shelfClient(f, 1, true, { id, refresh: 'fixture' });
+  const session = accountSessions(auth, {
+    selected: () => id,
+    open: () => ({ load: () => old, persist() {} }),
+  }).restore();
+  assert.equal(session.account.shelf, undefined);
+  const online = await inspect(session.data, session.remote, () => true);
+  const proof = session.remote.currentAccount();
+  assert.notEqual(proof.shelf, identity(1));
+  const bound = rememberMethods(online, proof); // same durable write as CloudSync
+  assert.equal(backup(bound, session.account, false).account.shelf, proof.shelf);
+  assert.throws(() => backup(bound, { ...session.account, id: account(2) }, false), /identity/);
+  assert.throws(() => backup(bound, { ...proof, shelf: identity(1) }, false), /identity/);
+});
+
+test('A15: erasing a fresh shelf uses its stable Storage prefix and leaves the other owner’s same-name photo intact', async t => {
+  const f = await fixture(t);
+  const a = await openShelfSession(f, 1), b = await openShelfSession(f, 2);
+  const name = 'pack-scope.jpg';
+  for (const [session, tag] of [[a, 1], [b, 2]]) {
+    session.data = await inspect(session.data, session.remote, () => true);
+    await session.remote.upload(name, Uint8Array.of(255, 216, tag, 255, 217));
+  }
+  assert.notEqual(a.data.sync.ticket, b.data.sync.ticket);
+  await assert.rejects(a.remote.removeFiles([identity(1) + '/' + name]), /photo/);
+  await assert.rejects(a.remote.removeFiles([b.account.shelf + '/' + name]), /photo/);
+  await assert.rejects(erase(a.remote, b.data.sync.ticket), /confirmation/);
+  assert.deepEqual(await a.remote.download(name), Uint8Array.of(255, 216, 1, 255, 217));
+  await erase(a.remote, a.data.sync.ticket);
+  assert.equal(await a.remote.erased(a.data.sync.ticket), true);
+  assert.equal(await b.remote.erased(b.data.sync.ticket), false);
+  assert.deepEqual(await b.remote.download(name), Uint8Array.of(255, 216, 2, 255, 217));
+});
+
 for (const [firstMethod, secondMethod] of [
   ['email','google'], ['google','email'], ['google','github'], ['github','google'],
 ]) {
   test('A15: ' + firstMethod + ' → ' + secondMethod + ' opens the same saved rating on a new device', async (t) => {
-    const {db,select} = await fixture(t,[firstMethod,'email']);
-    const makeClient = () => {
-      let saved;
-      return supabaseAuth('exampleexample123456','sb_publishable_sample',{
-        stableShelves:true,
-        vault:{read:()=>saved,write:v=>(saved=v),clear:()=>{saved=undefined}},
-        pkce:async()=>({verifier:'fixture',challenge:'fixture'}),
-        authorize:async(url,callback)=>({type:'success',url:callback+'?code=ok'}),
-        request:async(url,opts)=>{
-          const path=new URL(url).pathname;
-          if (path.endsWith('/logout')) return new Response(null,{status:204});
-          if (path.endsWith('/token') || path.endsWith('/verify'))
-            return Response.json({access_token:'session',refresh_token:'fixture',expires_in:3600});
-          assert.equal(opts.headers.Authorization,'Bearer session');
-          if (path.endsWith('/user')) {
-            await db.exec('reset role');
-            const {rows}=await db.query('select id as identity_id,user_id,provider from auth.identities where user_id=$1',[uid(1)]);
-            return Response.json({id:uid(1),identities:rows});
-          }
-          await select(1);
-          if (path.endsWith('/yummy_shelf_context'))
-            return Response.json((await db.query('select public.yummy_shelf_context() as a')).rows[0].a);
-          assert.equal(path,'/rest/v1/rpc/yummy_sync');
-          const a=JSON.parse(opts.body);
-          return Response.json((await db.query('select public.yummy_sync($1,$2,$3,$4,$5) as a',
-            [a.p_identity,a.p_device,a.p_version,a.p_command,a.p_updates])).rows[0].a);
-        },
-      });
-    };
-    const source=makeClient();
+    const f = await fixture(t,[firstMethod,'email']);
+    const { db } = f;
+    const source=shelfClient(f, 1);
     const first=await source.signIn(firstMethod,'a@example.invalid','123456');
     const original=setupSync({rows:[]},first.id,false,()=>uid(150));
     const pending=edit(original,{...lookup([], '036000291452'),rating:4,name:'Mein Regal'});
@@ -656,7 +743,7 @@ for (const [firstMethod, secondMethod] of [
     // Simulated provider callback, never a real login/link or an email match in the app.
     await db.exec('reset role; update yummy_private.shelf_policy set allow_linked=true');
     await db.query('insert into auth.identities(id,user_id,provider) values ($1,$2,$3)',[uid(84),uid(1),secondMethod]);
-    const target=makeClient();
+    const target=shelfClient(f, 1);
     const second=await target.signIn(secondMethod,'a@example.invalid','123456');
     assert.equal(second.shelf,first.shelf);
     assert.equal(second.id,first.id);
@@ -687,7 +774,6 @@ test('A16 preflight only observes an existing shelf; it cannot provision, link, 
 test('A17: two independently bound synthetic shelves can preview conflicts and cancel without changing rights', async (t) => {
   const {db,select,remote}=await fixture(t);
   const {previewShelves}=await import('../scripts/shelf-preview.mjs');
-  const {backup}=await import('../ownership.mjs');
   const local=[];
   for (const i of [1,2]) {
     await select(i);

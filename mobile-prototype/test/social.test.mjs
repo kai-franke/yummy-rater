@@ -15,7 +15,7 @@ import { photoLibrary } from '../photoLibrary.mjs';
 
 const identity = '00000000-0000-4000-8000-000000000001';
 const owner = '00000000-0000-4000-8000-000000000002';
-const start = { rows: [], sync: { account: 'pilot-' + identity, queue: [] } };
+const start = { rows: [], sync: { account: 'pilot-exampleexample123456-email-' + identity, queue: [] } };
 const review = {
   owner,
   item: 'a',
@@ -95,6 +95,23 @@ test('A8: partial revoke clears only the note and photo from a previously indexe
   assert.equal(results({ rows }, 'Zimt', {}).length, 0);
   assert.equal(results({ rows }, 'Apfel', {}).length, 1);
   assert.equal(sharedFile(rows[0].shared), null);
+});
+
+test('A15: only a complete unbound legacy account may use its provider identity', () => {
+  assert.deepEqual(installSocial(start, reply).sync.social.incoming, [review]);
+  for (const account of ['pilot-' + identity, 'demo-' + identity,
+    'pilot-exampleexample123456-unknown-' + identity, 'pilot-short-email-' + identity]) {
+    assert.throws(() => installSocial({ ...start, sync: { ...start.sync, account } }, reply), /identity/);
+  }
+  assert.throws(() => installSocial(start, { ...reply, identity: identity.slice(-12) }), /identity/);
+});
+
+test('A15: a bound shelf never falls back to its namespace, even on an unchanged etag', () => {
+  const local = { ...start, sync: { ...start.sync, binding: { subject: identity, shelf: owner } } };
+  const cached = installSocial(local, { ...reply, identity: owner });
+  assert.throws(() => installSocial(cached, reply), /identity/);
+  for (const binding of [null, {}, { shelf: identity }, { subject: 'bad', shelf: identity }])
+    assert.throws(() => installSocial({ ...start, sync: { ...start.sync, binding } }, reply), /identity/);
 });
 
 test('A7: offline QR round trip with the bundled ZXing decoder', async () => {

@@ -2,6 +2,27 @@ import { setupSync } from './sync.mjs';
 import { initial, seed } from './catalog.mjs';
 
 export const providers = ['google', 'apple', 'github', 'email'];
+const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+export const isUuid = (value) => typeof value === 'string' && uuid.test(value);
+
+export function parsePilotAccount(id) {
+  const match = typeof id === 'string' && /^pilot-([a-z0-9]{20})-([a-z]+)-(.+)$/.exec(id);
+  if (!match || !providers.includes(match[2]) || !isUuid(match[3])) return null;
+  return { project: match[1], provider: match[2], identity: match[3] };
+}
+
+// accountSessions opens a bound replica only after checking its subject and shelf.
+// Only an unbound legacy replica compares replies to its original provider UUID.
+export function replicaShelf({ account, binding }) {
+  if (binding === undefined) {
+    const legacy = parsePilotAccount(account);
+    if (legacy) return legacy.identity;
+  } else if (isUuid(binding?.subject) && isUuid(binding.shelf)) {
+    return binding.shelf;
+  }
+  throw Error('identity');
+}
+
 export const demoAccounts = [
   { id: 'demo-mia', name: 'Mia', provider: 'google', subject: '42' },
   { id: 'demo-noah', name: 'Noah', provider: 'apple', subject: '58' },

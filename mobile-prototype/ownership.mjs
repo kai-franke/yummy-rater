@@ -1,4 +1,5 @@
 import { Zip, ZipPassThrough, strToU8 } from 'fflate';
+import { replicaShelf } from './accounts.mjs';
 import { stripIncoming } from './social.mjs';
 
 const quote = (value) => {
@@ -9,10 +10,19 @@ const quote = (value) => {
 };
 export function backup(data, account, consent) {
   const { name, contacts = [] } = data.sync.social ?? {};
+  let shelf = account.shelf;
+  if (data.sync.binding !== undefined) {
+    // The 0.8 session pointer may predate the first online shelf confirmation.
+    shelf = replicaShelf(data.sync);
+    const hasProof = account.shelf !== undefined || account.subject !== undefined;
+    if (account.id !== data.sync.account ||
+      (hasProof && (account.shelf !== shelf || account.subject !== data.sync.binding.subject)))
+      throw Error('identity');
+  }
   return {
     format: 'yummy-rater/1',
     created: new Date().toISOString(),
-    account: { id: account.id, provider: account.provider, ...(account.shelf && { shelf: account.shelf }), name },
+    account: { id: account.id, provider: account.provider, ...(shelf && { shelf }), name },
     preferences: { language: data.lang, sort: data.sort, openFoodFacts: consent },
     contacts: contacts.map(({ peer, all, items }) => ({ peer, all, items })),
     entries: data.rows.filter((p) => p.saved).map(stripIncoming),

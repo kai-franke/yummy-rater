@@ -1,7 +1,6 @@
-import { providers } from './accounts.mjs';
+import { isUuid, parsePilotAccount, providers } from './accounts.mjs';
 
 export const redirect = 'app.yummyrater.prototype://auth/callback';
-const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const photoName = /^pack-[a-z0-9-]+\.jpg$/;
 const maxBytes = 10 * 1024 * 1024;
 
@@ -18,14 +17,13 @@ export function supabaseAuth(
   let generation = 0;
 
   function restore(id) {
-    if (!configured || !id.startsWith(prefix)) return null;
-    const suffix = id.slice(prefix.length);
-    const provider = providers.find((p) => suffix.startsWith(p + '-'));
-    if (!provider || !uuid.test(suffix.slice(provider.length + 1))) return null;
+    const namespace = parsePilotAccount(id);
+    if (!configured || !namespace || namespace.project !== project) return null;
+    const { provider } = namespace;
     const saved = stableShelves && vault.read?.();
     if (saved?.id === id && providers.includes(saved.method) && Array.isArray(saved.methods) &&
       saved.methods.includes(saved.method) && saved.methods.every(p => providers.includes(p)) &&
-      uuid.test(saved.subject) && uuid.test(saved.shelf))
+      isUuid(saved.subject) && isUuid(saved.shelf))
       return { id, provider: saved.method, localProvider: provider,
         methods: saved.methods, subject: saved.subject, shelf: saved.shelf };
     return { id, provider };
@@ -114,8 +112,8 @@ export function supabaseAuth(
       let binding;
       if (stableShelves) {
         const identities = user.identities;
-        if (!uuid.test(user.id) || !Array.isArray(identities) || !identities.length ||
-          identities.some(i => i.user_id !== user.id || !providers.includes(i.provider) || !uuid.test(i.identity_id)) ||
+        if (!isUuid(user.id) || !Array.isArray(identities) || !identities.length ||
+          identities.some(i => i.user_id !== user.id || !providers.includes(i.provider) || !isUuid(i.identity_id)) ||
           !identities.some(i => i.provider === provider)) throw Error('identity');
         if (epoch !== generation) throw Error('cancel');
         const ctx = await send('/rest/v1/rpc/yummy_shelf_context', {}, token).catch(error => {
@@ -123,7 +121,7 @@ export function supabaseAuth(
           throw error;
         });
         const methods = identities.map(i => i.provider).sort();
-        if (ctx?.subject !== user.id || !uuid.test(ctx.shelf) || !uuid.test(ctx.local_identity) ||
+        if (ctx?.subject !== user.id || !isUuid(ctx.shelf) || !isUuid(ctx.local_identity) ||
           !providers.includes(ctx.local_provider) || !Array.isArray(ctx.methods) ||
           new Set(methods).size !== methods.length || JSON.stringify(methods) !== JSON.stringify([...ctx.methods].sort()))
           throw Error('identity');
@@ -136,8 +134,8 @@ export function supabaseAuth(
         user.identities?.length !== 1 ||
         identity?.provider !== provider ||
         identity.user_id !== user.id ||
-        !uuid.test(user.id) ||
-        !uuid.test(identity.identity_id)
+        !isUuid(user.id) ||
+        !isUuid(identity.identity_id)
       )
         throw Error('identity');
       const id = binding?.id ?? prefix + provider + '-' + identity.identity_id;
@@ -179,7 +177,7 @@ export function supabaseAuth(
   function remote(id) {
     if (!restore(id)) throw Error('identity');
     const epoch = generation;
-    const legacy = id.slice(-36);
+    const legacy = parsePilotAccount(id).identity;
     function check() {
       if (epoch !== generation || (access && access.id !== id)) throw Error('cancel');
     }
@@ -200,7 +198,7 @@ export function supabaseAuth(
       if (!stableShelves) return action(legacy);
       return ensureAccess().then(() => {
         check();
-        if (!uuid.test(access?.shelf)) throw Error('identity');
+        if (!isUuid(access?.shelf)) throw Error('identity');
         return action(access.shelf);
       });
     }
@@ -258,7 +256,7 @@ export function supabaseAuth(
       social: (op, args = {}) =>
         bound(identity => authorized('/rest/v1/rpc/yummy_social', { who: identity, op, args })),
       sharedPhoto(owner, photo) {
-        if (!uuid.test(owner) || !photoName.test(photo)) throw Error('photo');
+        if (!isUuid(owner) || !photoName.test(photo)) throw Error('photo');
         return bound(identity => authorized(
           '/functions/v1/shared-photo?who=' + identity + '&owner=' + owner + '&photo=' + photo,
           undefined,
