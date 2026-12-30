@@ -9,6 +9,7 @@ import { backup, erase, inspect } from '../ownership.mjs';
 import { installSocial, refreshSharing } from '../social.mjs';
 import { supabaseAuth } from '../supabase.mjs';
 import { exchangeOne } from '../remote.mjs';
+import { applyShelfLookups, collectShelfLookups, foodClient, queueLookup } from '../food.mjs';
 import { differences, linkPacks } from '../packs.mjs';
 import { uid, shelfClient, openShelfSession } from './fixtures/shelf-client.mjs';
 
@@ -100,6 +101,123 @@ function photos() {
     install: (k, v) => files.set(k, v),
   };
 }
+
+const batchCodes = ['036000291452', '96385074', '4006381333931'];
+
+async function hydrationDevices(t, size) {
+  const { remote, select } = await fixture(t);
+  const api = remote();
+  const exchange = (shelf) => exchangeOne(shelf, api, photos());
+  const empty = start(110);
+  const rows = batchCodes.slice(0, size).reduce((rows, code) => saveEntry(rows, lookup([], code)), []);
+  const a = await exchange(enqueue(empty, { ...empty, rows }));
+  const b = await exchange(start(111));
+  return { a, b, api, select, exchange };
+}
+
+// Offline entries can receive different automatic suggestions on two devices.
+// Use the actual collection/apply path, with only the external HTTP response replaced.
+async function hydrate(shelf, lang, subset = shelf.rows) {
+  const client = foodClient(async (url) => {
+    const code = new URL(url).pathname.split('/').pop().split('.')[0];
+    return Response.json({ status: 1, product: { code, product_name: lang + '-' + code, brands: 'Testmarke' } });
+  });
+  const queued = shelf.rows.map((row) => queueLookup(row, true, true));
+  const ids = new Set(subset.map((row) => row.id));
+  const consent = { detail: true, shelf: true };
+  const subsetQueued = queued.filter((row) => ids.has(row.id));
+  const { answers } = await collectShelfLookups(subsetQueued, lang, client, () => true, consent);
+  assert.equal(answers.size, subset.length);
+  const rows = applyShelfLookups(queued, answers, consent);
+  return enqueue({ ...shelf, rows: queued }, { ...shelf, rows });
+}
+
+test('A18: a conflict in the middle of a lookup batch preserves both neighbours and a later personal edit', async (t) => {
+  const { a, b, exchange } = await hydrationDevices(t, 3);
+  const [before, middle, after] = a.rows;
+  const local = await hydrate(a, 'de');
+  await exchange(await hydrate(b, 'en', [middle]));
+  const waiting = await exchange(local);
+  assert.deepEqual(waiting.sync.conflict.keys, ['name']);
+  const edited = edit(waiting, { ...lookup(waiting.rows, after.code), note: 'Noch im Zug' });
+  const chosen = resolve(edited, { name: 1 });
+  let done = await exchange(chosen);
+  assert.equal(lookup(done.rows, after.code).note, 'Noch im Zug');
+  done = await exchange(done);
+  assert.deepEqual(done.sync.queue, []);
+  const replica = await exchange(start(112));
+  assert.equal(lookup(replica.rows, before.code).name, 'de-' + before.code);
+  assert.equal(lookup(replica.rows, middle.code).name, 'en-' + middle.code);
+  assert.equal(lookup(replica.rows, after.code).name, 'de-' + after.code);
+  assert.equal(lookup(replica.rows, after.code).note, 'Noch im Zug');
+});
+
+test('A11/A18: replay a skipped Build 12 batch byte-for-byte, then recover its sibling before later edits', async (t) => {
+  const { a, b, api, select, exchange } = await hydrationDevices(t, 2);
+  const [gone, keep] = a.rows;
+  const local = await hydrate(a, 'de');
+  const pending = edit(local, {
+    ...lookup(local.rows, keep.code), name: 'Meine Korrektur', manual: { name: true },
+  });
+  // An old client sent its two-change batch and lost the skip receipt.
+  const bytes = JSON.stringify(pending.sync.queue[0]);
+  const deleted = await exchange(enqueue(b, { ...b, rows: removeEntry(b.rows, gone.id) }));
+  const oldRequest = {
+    p_command: JSON.parse(bytes), p_device: a.sync.device, p_version: deleted.sync.version, p_updates: {},
+  };
+  const lost = await api.exchange(oldRequest);
+  assert.ok(lost.ack && lost.skipped);
+  const restored = await exchange(edit(deleted, { ...lookup([], gone.code), note: 'Neuer Eintrag' }));
+
+  const reopen = (shelf) => setupSync(JSON.parse(JSON.stringify(shelf)), a.sync.account, false, () => uid(119));
+  const recovered = await exchange(reopen(pending));
+  assert.equal(recovered.sync.skipped, true);
+  assert.equal(lookup(recovered.rows, keep.code).name, 'Meine Korrektur');
+  await select(2);
+  await assert.rejects(exchange(recovered), /invalid session/);
+  await select(1);
+  await assert.rejects(exchangeOne(recovered, api, photos(), () => false), /cancel/);
+  assert.equal((await api.exchange(oldRequest)).version, restored.sync.version);
+  assert.equal(JSON.stringify(pending.sync.queue[0]), bytes);
+
+  // The replacement is persisted before transmission. Lose its acknowledgement too.
+  await exchange(recovered);
+  let done = await exchange(reopen(recovered));
+  if (done.sync.queue.length) done = await exchange(done);
+  assert.deepEqual(done.sync.queue, []);
+  const replica = await exchange(start(112));
+  assert.equal(lookup(replica.rows, gone.code).name, undefined);
+  assert.equal(lookup(replica.rows, gone.code).note, 'Neuer Eintrag');
+  assert.equal(lookup(replica.rows, keep.code).name, 'Meine Korrektur');
+  assert.equal(lookup(replica.rows, keep.code).brand, 'Testmarke');
+});
+
+test('A10/A11: decisions on two products cannot lift the deletion fence of their third sibling', async (t) => {
+  const { a, b, exchange } = await hydrationDevices(t, 3);
+  const [first, second, replaced] = a.rows;
+  const local = await hydrate(a, 'de');
+  const competing = await exchange(await hydrate(b, 'en', [first, second]));
+  const deleted = await exchange(enqueue(competing, { ...competing, rows: removeEntry(competing.rows, replaced.id) }));
+  await exchange(edit(deleted, { ...lookup([], replaced.code), note: 'Frisch hinzugefügt' }));
+
+  let next = local;
+  const decisions = [];
+  for (let i = 0; i < 8 && next.sync.queue.length; i++) {
+    next = await exchange(next);
+    if (next.sync.conflict) {
+      const row = next.sync.conflict.left.id;
+      decisions.push(row);
+      next = resolve(next, { name: Number(row === second.id) });
+    }
+  }
+  assert.deepEqual(next.sync.queue, []);
+  assert.deepEqual(decisions, [first.id, second.id]);
+  const replica = await exchange(start(112));
+  assert.equal(lookup(replica.rows, first.code).name, 'de-' + first.code);
+  assert.equal(lookup(replica.rows, second.code).name, 'en-' + second.code);
+  assert.equal(lookup(replica.rows, replaced.code).name, undefined);
+  assert.equal(lookup(replica.rows, replaced.code).note, 'Frisch hinzugefügt');
+});
 
 test('PostgreSQL: two devices, lost receipt, concurrent writes, link, tombstone and private photo', async (t) => {
   const { db, select, remote } = await fixture(t);

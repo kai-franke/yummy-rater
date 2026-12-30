@@ -499,3 +499,44 @@ test('Two saved pack links compose without dropping codes or reapplying a lost m
     ['Lisa', 'Ben'],
   );
 });
+
+test('A10: an independent deletion decision keeps another queued edit; it is not a pack link', (t) => {
+  const store = localDevice(t);
+  const a = mia();
+  const [gone, keep] = a.rows;
+  const rows = removeEntry(saveEntry(a.rows, { ...keep, note: 'Geschwistereintrag' }), gone.id);
+  const other = switchDevice(enqueue(a, { ...a, rows }));
+  const changed = synchronize(edit(other, { ...gone, note: 'Neuer Stand' }));
+  const waiting = synchronize(switchDevice(changed));
+  store().persist(waiting);
+  const reopened = store().load();
+  assert.equal(reopened.sync.conflict.deleting, true);
+  // A legacy stored comparison for the same queue mistook delete/edit for a
+  // link. Re-open the intended deletion decision instead of acting on stale UI.
+  const left = lookup(reopened.trial.server.rows, keep.code);
+  const right = lookup(reopened.trial.server.rows, gone.code);
+  const keys = differences(left, right);
+  const legacy = { ...reopened, sync: { ...reopened.sync,
+    conflict: { version: reopened.sync.conflict.version, merge: true, left, right, keys } } };
+  const stillWaiting = resolve(legacy, Object.fromEntries(keys.map((key) => [key, 0])));
+  assert.equal(stillWaiting.sync.conflict?.deleting, true);
+  const done = resolve(stillWaiting, { deletion: 1 });
+  const replica = synchronize(switchDevice(done));
+  assert.equal(lookup(replica.rows, gone.code).note, 'Neuer Stand');
+  assert.equal(lookup(replica.rows, keep.code).note, 'Geschwistereintrag');
+});
+
+test('A6/A11: reclaiming a deleted barcode never revives one half of an older pack link', () => {
+  const local = mia();
+  const [left, right] = local.rows;
+  const choices = Object.fromEntries(differences(left, right).map((field) => [field, 0]));
+  const linked = enqueue(local, { ...local, rows: linkPacks(local.rows, left, right, choices) });
+  const deleted = synchronize(erase(switchDevice(linked), right.id));
+  const recreated = synchronize(edit(deleted, { ...right, note: 'Andere Packung' }));
+  const again = synchronize(switchDevice(recreated));
+  assert.equal(again.sync.skipped, true);
+  assert.deepEqual(again.sync.queue, []);
+  assert.equal(lookup(again.rows, left.code).id, left.id);
+  assert.equal(lookup(again.rows, right.code).id, right.id);
+  assert.equal(lookup(again.rows, right.code).note, 'Andere Packung');
+});

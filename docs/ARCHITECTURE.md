@@ -16,6 +16,14 @@ Die [Datenbank](../supabase/README.md) prüft Empfänger, Richtung, Bewertungszu
 
 [Grenzen und Stand der Abnahme](PILOT.md). Die nachfolgenden Abschnitte halten die Entwicklungsschritte und frühere Entwürfe fest.
 
+## Mehrere Einträge in einem Abgleichauftrag (A6, A10, A11, A18)
+
+Ein Regalabruf kann mehrere **unabhängige** Einträge in einer Transaktion ergänzen. Eine Feldwahl ersetzt nur die Änderung am verglichenen Eintrag. Alle anderen behalten ihren Ausgangsstand. Wird ein Barcode zwischenzeitlich auf einem anderen Gerät gelöscht und neu erfasst, erhält die neue Packung keine älteren Änderungen.
+
+Der vorhandene SQL-Dienst quittiert bei einer Löschmarkierung den **gesamten Auftrag** als übersprungen; er hat keine Teiländerung angewandt. Nach dieser Quittung stellt der Client die noch gültigen Änderungen als neuen Auftrag **vor** spätere, noch unversandte Bearbeitungen. Ein echtes Verknüpfen zweier Packungen bleibt unteilbar. Bei ausbleibender Antwort wird zuerst der unveränderte gespeicherte Auftrag wiederholt, auch nach einem Upgrade. Bereits durch einen alten Client endgültig verworfene Änderungen lassen sich nicht aus einer Quittung wiederherstellen.
+
+[SQLite- und Demoprobe](../mobile-prototype/test/offline.test.mjs) · [Zwei Geräte mit den unveränderten PostgreSQL-Funktionen in PGlite](../mobile-prototype/test/postgres.test.mjs). Synthetische Daten, keine Servermigration und keine Gerätefreigabe.
+
 ## Anmeldung ab 0.4.0
 
 **Lokale Probe.** Der [Kontoablauf](../mobile-prototype/accounts.mjs) unterscheidet vier feste Testidentitäten. Die Anmeldung prüft den gemeldeten Netzstatus, ohne einen Server zu kontaktieren. Mia und Alex haben absichtlich dieselbe Anbieterkennung bei verschiedenen Anbietern. Die bisherigen Demodaten sind nur Mia zugeordnet. Die Lösung enthält keine automatische Zuordnung von Altbeständen.

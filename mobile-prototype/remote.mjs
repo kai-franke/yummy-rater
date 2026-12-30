@@ -1,5 +1,5 @@
 import { validateCodes } from './catalog.mjs';
-import { apply } from './sync.mjs';
+import { apply, consumeReceipt } from './sync.mjs';
 
 function validate(reply, version, sync) {
   if (reply?.device !== sync.device || reply.operation !== (sync.queue[0]?.id ?? null))
@@ -51,7 +51,7 @@ async function obtainPhotos(rows, remote, files, active) {
 // server commits, the same queue head will be recognized before recomputing it.
 export async function exchangeOne(data, remote, files, active = () => true) {
   const { sync } = data;
-  const [command, ...rest] = sync.queue;
+  const [command] = sync.queue;
   if (
     data.trial ||
     (command && (command.account !== sync.account || command.device !== sync.device))
@@ -98,9 +98,9 @@ export async function exchangeOne(data, remote, files, active = () => true) {
     validate(reply, version, sync);
     if (!reply.rows || !active()) throw Error('incomplete');
   }
-  const next = { ...sync, queue: rest, conflict: null, skipped: sync.skipped || reply.skipped };
+  const next = consumeReceipt(sync, reply);
   // Preserve all optimistic edits until the last command is acknowledged.
-  if (rest.length) return { ...data, sync: next };
+  if (next.queue.length) return { ...data, sync: next };
   await obtainPhotos(reply.rows, remote, files, active);
   const pending = new Set(data.rows.filter((p) => p.pendingLookup).map((p) => p.id));
   const rows = reply.rows.map((p) => (pending.has(p.id) ? { ...p, pendingLookup: true } : p));

@@ -1,4 +1,4 @@
-import { validateCodes, withShares } from './catalog.mjs';
+import { codes, validateCodes, withShares } from './catalog.mjs';
 import { differences, sameField, copyField, chooseFields, linkPacks } from './packs.mjs';
 
 // Only personal entries travel. Lookup consent and work, UI settings and received
@@ -98,12 +98,30 @@ function reconcile(from, local, current) {
   return { proposed, conflicts };
 }
 
+// Build 12 has no operation-kind tag. A pack link moves the removed pack's
+// barcode(s) to the surviving pack; a mere delete plus an edit is independent.
+function isPackLink(changes) {
+  if (changes.length !== 2) return false;
+  const removed = changes.find((change) => !change.to)?.from;
+  const aliases = changes.find((change) => change.to)?.to.aliases;
+  return !!(removed?.code && aliases && codes(removed).every((code) => aliases.includes(code)));
+}
+
+function blocked(change, command, rows, deleted) {
+  const mark = deleted[change.id];
+  return (mark?.version > command.version && mark.device !== command.device) ||
+    (!!change.from && !rows.has(change.id));
+}
+
 export function apply(server, command) {
   const rows = index(server.rows);
   const deleted = { ...server.deleted };
   const version = server.version + 1;
   const { changes } = command;
-  const merge = changes.length === 2 && changes.some((c) => !c.to) && changes.some((c) => c.to);
+  // Match SQL's all-or-nothing deletion check before displaying a comparison.
+  if (changes.some((change) => blocked(change, command, rows, deleted)))
+    return { server, skipped: true };
+  const merge = isPackLink(changes);
   if (merge) {
     const first = changes.find((c) => c.to);
     const second = changes.find((c) => !c.to);
@@ -115,13 +133,6 @@ export function apply(server, command) {
   }
   for (const { id, from, to } of changes) {
     const current = rows.get(id);
-    // A disconnected device cannot write through a deletion, even after a later re-add.
-    const tombstone = deleted[id];
-    if (
-      (tombstone?.version > command.version && tombstone.device !== command.device) ||
-      (from && !current)
-    )
-      return { server, skipped: true };
     if (!to) {
       if (!merge && current && !equal(current, from))
         return { server, conflict: { deleting: true, left: from, right: current, keys: ['deletion'] } };
@@ -167,12 +178,32 @@ export function deliver(server, command) {
   };
 }
 
+// SQL skips the *entire* command when any source was deleted. Consume its exact
+// receipt first (including on upgrade/replay). The still-valid rows become a new
+// command, before any subsequent local edits. No tail command could have been
+// sent by our ordered sender. The original base revision remains the deletion fence.
+export function consumeReceipt(sync, reply) {
+  const [head, ...rest] = sync.queue;
+  const next = { ...sync, queue: rest, conflict: null, skipped: sync.skipped || reply.skipped };
+  if (!reply.skipped || head.changes.length < 2 || isPackLink(head.changes)) return next;
+
+  const rows = index(reply.rows);
+  const survivors = head.changes.filter((change) => !blocked(change, head, rows, reply.deleted));
+  if (!survivors.length) return next;
+  const queue = [{ ...head, changes: survivors }, ...rest].map((op, i) => {
+    const sequence = head.sequence + i + 1;
+    return { ...op, sequence, id: op.device + '-' + sequence };
+  });
+  return { ...next, sequence: sync.sequence + 1, queue };
+}
+
 export function synchronize(data, loseReply = false) {
   let { sync, trial } = data;
   let { server } = trial;
   if (sync.account !== server.account || sync.version > server.version) throw Error('Wrong scope');
   if (!sync.queue.length && sync.version === server.version) return data;
-  for (const command of sync.queue) {
+  while (sync.queue.length) {
+    const [command] = sync.queue;
     if (command.device !== sync.device) throw Error('Wrong device');
     const reply = deliver(server, command);
     server = reply.server;
@@ -185,12 +216,7 @@ export function synchronize(data, loseReply = false) {
       ...server,
       receipts: { ...server.receipts, [sync.device]: { sequence: command.sequence } },
     };
-    sync = {
-      ...sync,
-      queue: sync.queue.slice(1),
-      conflict: null,
-      skipped: sync.skipped || reply.skipped,
-    };
+    sync = consumeReceipt(sync, { ...server, skipped: reply.skipped });
   }
   const local = index(data.rows);
   const rows = withShares(server.rows, data.rows).map((p) =>
@@ -204,22 +230,29 @@ export function resolve(data, choices) {
   const { left, right, keys, merge, deleting, version } = sync.conflict;
   if (trial && version !== trial.server.version) return synchronize(data);
   const [head, ...rest] = sync.queue;
+  if (merge && !isPackLink(head.changes)) {
+    // An older stored comparison called every two-row delete/edit a link.
+    // Re-evaluate the exact pending request rather than merging unrelated packs.
+    const recheck = { ...data, sync: { ...sync, conflict: null } };
+    return trial ? synchronize(recheck) : recheck;
+  }
   let changes;
-  if (deleting) {
-    if (![0, 1].includes(choices.deletion)) throw Error('Missing choice');
-    changes = [{ id: right.id, from: right, to: choices.deletion ? right : null }];
-  } else if (merge) {
+  if (merge) {
     const [to] = linkPacks([left, right], left, right, choices);
     changes = [
       { id: left.id, from: left, to: personal([to])[0] },
       { id: right.id, from: right, to: null },
     ];
   } else {
-    changes = [{ id: left.id, from: right, to: chooseFields(left, right, keys, choices) }];
+    if (deleting && ![0, 1].includes(choices.deletion)) throw Error('Missing choice');
+    const chosen = deleting ? (choices.deletion ? right : null) : chooseFields(left, right, keys, choices);
+    changes = head.changes.map((change) => change.id === right.id
+      ? { id: right.id, from: right, to: chosen }
+      : change);
   }
-  // The rejected attempt never acquired a receipt. Revalidate the chosen values
-  // against the displayed revision before processing any subsequent local edits.
-  const command = { ...head, id: head.device + '-' + head.sequence + '-choice', version, changes };
+  // No receipt existed for this attempt. Revalidate the chosen field(s) against
+  // the displayed row. Keep the original revision for every deletion fence.
+  const command = { ...head, id: head.device + '-' + head.sequence + '-choice', changes };
   if (!trial) return { ...data, sync: { ...sync, queue: [command, ...rest], conflict: null } };
   return synchronize({ ...data, sync: { ...sync, queue: [command, ...rest], conflict: null } });
 }
