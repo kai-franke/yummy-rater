@@ -6,6 +6,8 @@ export const authOptions: NextAuthOptions = {
   // Configure one or more authentication providers
   providers: [
     GithubProvider({
+      // GitHub returns the OAuth authorization-server issuer (RFC 9207).
+      issuer: "https://github.com/login/oauth",
       clientId: process.env.GITHUB_ID as string,
       clientSecret: process.env.GITHUB_SECRET as string,
     }),
