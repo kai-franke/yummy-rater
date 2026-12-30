@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { test, before, after } from 'node:test';
 import puppeteer from 'puppeteer-core';
 import { assertGalleryRoundTrip } from './gallery-roundtrip.mjs';
+import { lookup } from '../catalog.mjs';
 
 // Serve the standalone export alone. No asset endpoint, dev server or remote decoder.
 const html = readFileSync('dist/Yummy-Rater.html');
@@ -676,7 +677,7 @@ test('A1: sign in, switch, resume offline and sign out across all four test iden
   assert.deepEqual(errors, []);
 });
 
-async function offlineShelf(t, width, product) {
+async function offlineShelf(t, width, product, images = new Map(), syntheticNetwork = false) {
   const browser = await puppeteer.launch({
     executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
     headless: true,
@@ -688,19 +689,39 @@ async function offlineShelf(t, width, product) {
   await page.setViewport({ width, height: 844 });
   const errors = [],
     requests = [];
+  let testOffline = false;
+  // Synthetic sync fixtures intercept every external request. In A18 only,
+  // model the network information consumed by Expo as well, so the scenario
+  // is independent of headless-shell support for CDP network emulation.
+  if (syntheticNetwork) await page.evaluateOnNewDocument(() => {
+    Object.defineProperty(navigator, 'onLine', { get: () => localStorage.getItem('test-offline') !== 'yes' });
+  });
+  const setOffline = async offline => {
+    if (!syntheticNetwork) return page.setOfflineMode(offline);
+    testOffline = offline;
+    await page.evaluate(value => {
+      localStorage.setItem('test-offline', value ? 'yes' : 'no');
+      window.dispatchEvent(new Event(value ? 'offline' : 'online'));
+    }, offline);
+  };
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setRequestInterception(true);
   page.on('request', (req) => {
     const url = req.url();
     if (url === origin + '/') return req.respond({ contentType: 'text/html', body: html });
     if (!/^https?:/.test(url)) return req.continue();
+    if (syntheticNetwork && testOffline) { errors.push('offline: ' + url); return req.abort(); }
     if (product && url.startsWith('https://world.openfoodfacts.org/api/v2/product/')) {
       requests.push(url);
       return req.respond({
         headers: { 'access-control-allow-origin': '*' },
         contentType: 'application/json',
-        body: JSON.stringify({ status: 1, product }),
+        body: JSON.stringify({ status: 1, product: typeof product === 'function' ? product(url) : product }),
       });
+    }
+    if (images.has(url)) {
+      requests.push(url);
+      return req.respond({ headers: { 'access-control-allow-origin': '*' }, contentType: 'image/jpeg', body: images.get(url) });
     }
     errors.push(url);
     return req.abort();
@@ -713,9 +734,9 @@ async function offlineShelf(t, width, product) {
   await page.goto(origin);
   await press('Mit Google anmelden');
   await press('Automatisch laden');
-  await page.setOfflineMode(true);
+  await setOffline(true);
   await page.waitForFunction(() => navigator.onLine === false);
-  return { page, visible, press, rows, errors, requests };
+  return { page, visible, press, rows, errors, requests, setOffline };
 }
 
 test('A5: switch from wish to unrated to stars offline in two independent accounts', async (t) => {
@@ -842,6 +863,80 @@ for (const revoke of [false, true]) {
       assert.deepEqual(errors, []);
     },
   );
+}
+
+for (const consent of [true, false]) {
+  test('A18: synced and initially cached imported products show API thumbnails on the shelf ' +
+    (consent ? 'without opening details' : 'only with consent'), async (t) => {
+    const codes = ['3017620422003', '036000291452', '4006381333931'];
+    const images = new Map();
+    const urlFor = code => 'https://images.openfoodfacts.org/images/products/' + code + '/front_de.1.200.jpg';
+    const { page, visible, press, rows, errors, requests, setOffline } = await offlineShelf(t, 390, url => {
+      const code = new URL(url).pathname.split('/').at(-1).replace('.json', '');
+      assert.ok(codes.includes(code));
+      return { code, product_name_de: 'API-Name darf nicht überschreiben', brands: 'API-Marke', image_front_small_url: urlFor(code) };
+    }, images, true);
+    // Synthetic images; no actual product data or real OFF requests.
+    const [image, ownPhoto] = await page.evaluate(() => ['#397f82', '#f98140'].map(color => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 64;
+      const context = canvas.getContext('2d');
+      context.fillStyle = color;
+      context.fillRect(0, 0, 64, 64);
+      return canvas.toDataURL('image/jpeg', 0.8);
+    }));
+    for (const code of codes) images.set(urlFor(code), Buffer.from(image.split(',')[1], 'base64'));
+    const [cached, incoming, privatePhoto] = codes.map((code, index) => ({
+      ...lookup([], code), saved: true, name: ['Import-A', 'Import-B', 'Privates Foto'][index],
+      brand: 'Eigene Marke', wish: false, rating: 4, again: 'yes', note: 'Eigene Notiz', order: 100 + index,
+      ...(index === 2 ? { ownPhoto } : {}),
+    }));
+    // Model one previously synced row and one arriving from a later remote
+    // revision. Neither is marked pendingLookup (as with migrated records).
+    await page.evaluate(({ cached, incoming, privatePhoto }) => {
+      const key = 'yummy-prototype-v1';
+      const data = JSON.parse(localStorage.getItem(key));
+      data.rows.push(cached, privatePhoto);
+      data.trial.server.rows.push(cached, incoming, privatePhoto);
+      data.trial.server.version += 1;
+      localStorage.setItem(key, JSON.stringify(data));
+    }, { cached, incoming, privatePhoto });
+    await page.reload();
+    await visible('Import-A');
+    await visible('Privates Foto');
+    assert.deepEqual(requests, []);
+    assert.equal((await rows()).find(p => p.id === cached.id).preview, undefined);
+    if (!consent) {
+      await press('Persönliche Einstellungen');
+      await press('Ohne Abruf nutzen');
+      await press('Zur Sammlung');
+    }
+    await setOffline(false);
+    await visible('Import-B');
+    await visible('Meine Sammlung');
+    if (consent) {
+      await page.waitForFunction((uri) => [...document.images].filter(img => img.src === uri && img.naturalWidth === 64).length >= 2, {}, image);
+    } else {
+      // A server snapshot was installed, but no public request is allowed.
+      assert.equal((await rows()).find(p => p.id === incoming.id).preview, undefined);
+    }
+    assert.equal((await rows()).find(p => p.id === privatePhoto.id).ownPhoto, ownPhoto);
+    for (const entry of (await rows()).filter(p => codes.includes(p.code))) {
+      assert.equal(entry.rating, 4);
+      assert.equal(entry.note, 'Eigene Notiz');
+      assert.equal(entry.brand, 'Eigene Marke');
+      assert.ok(['Import-A','Import-B','Privates Foto'].includes(entry.name));
+      if (entry.id !== privatePhoto.id) assert.equal(entry.preview, consent ? image : undefined);
+    }
+    assert.equal(requests.length, consent ? 4 : 0);
+    assert.doesNotMatch(requests.join(''), /4006381333931|Eigene|Notiz|base64/);
+    await setOffline(true);
+    await page.reload();
+    await visible('Import-B');
+    if (consent) await page.waitForFunction((uri) => [...document.images].filter(img => img.src === uri && img.naturalWidth === 64).length >= 2, {}, image);
+    assert.equal(requests.length, consent ? 4 : 0);
+    assert.deepEqual(errors, []);
+  });
 }
 
 test('A6: cancel a link, choose each difference, reopen both codes offline, delete only mine', async (t) => {

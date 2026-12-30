@@ -2,6 +2,12 @@
 
 [Produkt](../PRODUCT.md) · [Umfang](MVP.md) · [Migration](MIGRATION.md)
 
+## 0.8.2 · Android Build 12 · API-Bilder im Regal
+
+Der Fehlerbericht zu 0.8.1 Build 11: Nach dem Abgleich waren eigene Fotos sichtbar, fehlende API-Bilder erschienen jedoch erst nach Aufruf einer Detailansicht. Der bisherige Regalabruf berücksichtigte nur lokal vorgemerkte Offline-Abfragen und reagierte nicht auf neu synchronisierte Zeilen. Der neue Ablauf lädt bei Zustimmung fehlende Vorschauen für eigene gespeicherte GTINs in Regalsortierung seriell nach, schreibt ausschließlich die Bildvorschau und den Quellenstatus und lässt Textfelder, persönliche Bilder und Bewertungen bestehen. Ein zuvor offline vorgemerkter Abruf ergänzt weiterhin fehlende Angaben. Keine Änderung des Serverschemas oder des migrierten Bestands.
+
+[A18](MVP.md) prüft den verbundenen Regalstart nach einem synthetischen Abgleich, die Einwilligung und den Offline-Neustart. Die signierte 0.8.2-APK muss mit dem bisherigen Testschlüssel im autorisierten Android-Buildumfeld erstellt und separat veröffentlicht werden. Physische Abnahme offen; [0.8.1 Build 11](https://github.com/kai-franke/yummy-rater/tree/android-0.8.1) bleibt das bisherige installierbare Testpaket.
+
 ## Übergabe für die nächste Entwicklung
 
 Die acht Entscheidungen aus Runde 1 sind als [Q47–Q54](REQUIREMENTS.md) bestätigt. [Galerieauswahl und mehrere Anmeldewege](GALERIE-UND-ZUGAENGE.md) beschreibt die Arbeitspakete und Abhängigkeiten. Für [A14–A17](MVP.md) stehen lokale Proben und physische Abnahme getrennt. Ausgangsbasis für die Updateprobe ist die veröffentlichte 0.8.0, Android Build 10.

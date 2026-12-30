@@ -16,7 +16,7 @@ import {
   results,
 } from '../catalog.mjs';
 import { openCollection } from '../offline.mjs';
-import { setupSync, enqueue, switchDevice, synchronize, resolve, deliver } from '../sync.mjs';
+import { setupSync, enqueue, switchDevice, synchronize, resolve, deliver, apply } from '../sync.mjs';
 import { differences, linkPacks } from '../packs.mjs';
 import { photoLibrary } from '../photoLibrary.mjs';
 
@@ -310,6 +310,25 @@ test('A10: disjoint edits converge, a conflict survives restart and needs a fres
     assert.equal(oat(chosen).rating, choice ? 1 : 4);
     assert.deepEqual(oat(synchronize(switchDevice(chosen))), oat(chosen));
   }
+});
+
+test('A18: concurrent automatic thumbnails do not create an edit conflict; a manual blank and private photo remain authoritative', () => {
+  const base = { ...lookup([], '036000291452'), saved: true, name: 'Glas', order: 1 };
+  const local = { ...base, preview: 'data:image/jpeg;base64,AAAA', off: { imageUntil: 100, status: 'found' } };
+  const command = { device: 'a', version: 1, changes: [{ id: base.id, from: base, to: local }] };
+  const remote = { ...base, rating: 5, preview: 'data:image/jpeg;base64,BBBB', off: { until: 200, status: 'found' }, ownPhoto: 'pack-b.jpg' };
+  const incoming = { rows: [remote], deleted: {}, version: 2 };
+  const result = apply(incoming, command);
+  assert.equal(result.conflict, undefined);
+  assert.equal(result.server.rows[0].preview, remote.preview);
+  assert.equal(result.server.rows[0].rating, 5);
+  assert.equal(result.server.rows[0].ownPhoto, remote.ownPhoto);
+  assert.deepEqual(result.server.rows[0].off, { until: 200, imageUntil: 100, status: 'found' });
+  const cleared = { ...remote, preview: null, manual: { preview: true } };
+  const manual = apply({ ...incoming, rows: [cleared] }, command);
+  assert.equal(manual.conflict, undefined);
+  assert.equal(manual.server.rows[0].preview, null);
+  assert.equal(manual.server.rows[0].manual.preview, true);
 });
 
 test('A11: offline deletion, lost receipt and stale edits never restore a personal record', (t) => {

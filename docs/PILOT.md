@@ -1,4 +1,12 @@
-# Familienpilot: Quellstand 0.8.1 · Build 11
+# Familienpilot: Quellstand 0.8.2 · Build 12
+
+## Korrektur des Regalabrufs am 30.12.2026
+
+**138 lokale Prüfungen bestanden:** 114 Mobile-Logik-/SQLite-/PGlite-Tests, 12 Migrationstests, 10 isolierte Sync-Pilot-Proben und zwei A18-Bedienfälle in Chromium mit synthetischen HTTP-Antworten und nachgestellten Verbindungsereignissen. Der tatsächlich gebündelte Webprototyp zeigte beide API-Vorschauen ohne Aufruf der Detailansicht; die Zustimmung-aus-Probe sendete keine Anfrage. Offline-Neustart, private Fotos, bestehende Texte, Sterne und Notizen wurden geprüft. Konkurrierende automatisch abgerufene Vorschaubilder erfordern keine Konfliktwahl; manuelles Entfernen gewinnt. Migration wiederholt und Rückkehrprobe bestanden. Android/iOS/Web-Export und Versionsprüfung im Demomodus. Kein Zugriff auf produktive Konten oder Daten.
+
+Die vollständige ältere Chromium-Suite konnte auf dem erreichbaren Rechner nicht erneut mit echter Netzwerkemulation ausgeführt werden: der normale Chromium-Pfad verweist auf eine fehlende Datei, die temporäre Headless-Shell unterstützt keine Umschaltung von `navigator.onLine`. Die neuen A18-Bedienfälle verwenden deshalb ausdrücklich synthetische Verbindungsereignisse und blockieren externe HTTP-Anfragen außerhalb der Testantworten. Keine physische Geräteabnahme und keine signierte Build-12-APK; Android-SDK und bisheriger Testschlüssel sind dort nicht eingerichtet. [Build-11-APK](https://github.com/kai-franke/yummy-rater/tree/android-0.8.1) bleibt das bisherige Testpaket.
+
+## Historischer Quellstand 0.8.1 · Build 11
 
 ## Lokaler Gesamtprüflauf am 29.12.2026
 
@@ -6,7 +14,7 @@
 
 - Galerie (Q51–Q54): Offline-Auswahl, Zuschneiden, Drehen, EXIF-Filter, private Kopie, simulierte Wiederübertragung an ein zweites Gerät, Export und Widerruf geprüft. Echte Android-/iOS-Systemdialoge, HEIC, knapper Speicher und zwei physische Geräte sind noch abzunehmen.
 - Kontobindung (Q47–Q50): stabile Regalbindung, dieselbe Sammlung über mehrere nachgestellte Anmeldewege, Entzugssperre, synthetische Konflikt-/Kopierproben; siehe [REGALBINDUNG.md](REGALBINDUNG.md). Produktive Anbieterverknüpfung, Entknüpfung und Zusammenführung sind nicht freigegeben. Keine neue Migration auf einem Live-System angewendet.
-- **Keine signierte 0.8.1-APK:** Build 11 ist als Quellstand vorbereitet. Die bisherige private Testsignatur und das passende Android-Buildumfeld sind auf dem erreichbaren Entwicklungsrechner nicht verfügbar. Kein Ersatzschlüssel, kein APK-Branch, keine Deinstallation bestehender Versionen. Erst den bisherigen Schlüssel im autorisierten Buildumfeld verwenden, Zertifikat, Manifest, Version, ARM64 und Download nach [GERAETETEST.md](GERAETETEST.md) prüfen; dann den neuen Teststand getrennt veröffentlichen.
+- **Signierte 0.8.1-APK:** Nach dem lokalen Quellstand wurde Build 11 separat auf [android-0.8.1](https://github.com/kai-franke/yummy-rater/tree/android-0.8.1) veröffentlicht. Für Build 12 weiterhin ausschließlich denselben privaten Testschlüssel im autorisierten Buildumfeld nutzen; keine Deinstallation bestehender Versionen.
 
 Der folgende Stand 0.8.0 dokumentiert die bisherige veröffentlichte APK und deren historische Prüfungen.
 

@@ -1,8 +1,9 @@
-import React, { useEffect, useEffectEvent, useState } from 'react';
+import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { AppState, Linking, View } from 'react-native';
 import { fetch } from 'expo/fetch';
 import { c, common as s, Action, Label, Hit } from './ui';
-import { foodClient, needsLookup, needsImage, collectLookups, enrich } from './food.mjs';
+import { results } from './catalog.mjs';
+import { foodClient, needsLookup, needsImageLookup, shelfLookupKey, collectShelfLookups, applyShelfLookups } from './food.mjs';
 
 const client = foodClient(fetch);
 
@@ -31,24 +32,51 @@ export function useFoodSetting({ lookupPreference, setLookupEnabled }) {
 }
 
 export function useShelfLookups(data, active, commit) {
-  const pending = useEffectEvent(() => data.rows);
-  const apply = useEffectEvent((answers) => {
-    if (!active || !answers.size) return;
-    const rows = data.rows.map((p) =>
-      p.pendingLookup && answers.has(p.id) ? enrich(p, answers.get(p.id)) : p,
-    );
-    commit({ ...data, rows });
+  const stopped = useRef(false);
+  const [attempt, retry] = useState(0);
+  const device = data.sync.device;
+  // Use the shelf ordering for the first thumbnails and re-run when new rows
+  // arrive from sync, even if the collection has never been left.
+  const ordered = React.useMemo(() => results(data, '', {}), [data.rows, data.sort, data.lang]);
+  const key = shelfLookupKey(ordered);
+  const pending = useEffectEvent(() => ordered);
+  const apply = useEffectEvent((answers, sourceDevice) => {
+    if (!active || device !== sourceDevice || !answers.size) return;
+    const rows = applyShelfLookups(data.rows, answers);
+    if (rows !== data.rows && !commit({ ...data, rows })) stopped.current = true;
   });
   useEffect(() => {
+    stopped.current = false;
     if (!active) return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        stopped.current = false;
+        retry(n => n + 1);
+      }
+    });
+    return () => sub.remove();
+  }, [active, data.lang, device]);
+  useEffect(() => {
+    if (!active || stopped.current || key === '[]') return;
     let current = true;
-    collectLookups(pending(), data.lang, client, () => current).then((answers) => {
-      if (current) apply(answers);
+    let timer;
+    collectShelfLookups(pending(), data.lang, client, () => current).then(({ answers, retryAt, stopped: pause }) => {
+      if (!current) return;
+      stopped.current = pause;
+      apply(answers, device);
+      // Normally the next batch is triggered by the changed candidate key.
+      // Resume at the end of our local budget window, without a busy loop.
+      if (retryAt !== null && !stopped.current) {
+        timer = setTimeout(() => retry(n => n + 1), Math.max(100, retryAt - Date.now() + 50));
+      }
+    }).catch(() => {
+      if (current) stopped.current = true;
     });
     return () => {
       current = false;
+      clearTimeout(timer);
     };
-  }, [active, data.lang]);
+  }, [active, data.lang, device, key, attempt]);
 }
 
 export function useFoodLookup(item, lang, enabled, online, receive) {
@@ -65,7 +93,7 @@ export function useFoodLookup(item, lang, enabled, online, receive) {
       return;
     }
     set('loading');
-    client.lookup(item.code, lang, needsImage(item)).then(respond);
+    client.lookup(item.code, lang, needsImageLookup(item)).then(respond);
   });
   useEffect(() => {
     let current = true;

@@ -6,7 +6,7 @@
 - [Roadmap](docs/ROADMAP.md) und [Abnahmeszenarien](docs/MVP.md) helfen bei der Auswahl und Prüfung eines Ausbauschritts. [Design B · Regal](docs/DESIGN.md) ist als Startansicht festgelegt. Weitere Vorschläge in Architektur, Datenmodell und Gestaltung bleiben offen.
 - Der aktuelle Checkout enthält die bisherige Next.js-App. Verwende sie als Quelle für Fachverhalten, Bildmaterial und [Datenübernahme](docs/MIGRATION.md). Die neue App zielt auf React Native mit Expo, iOS und Android, Deutsch und Englisch.
 
-Für den Quellstand 0.8.1 Build 11 zuerst die [Übergabe](docs/ROADMAP.md), den [Galerie-Arbeitsplan](docs/GALERIE-UND-ZUGAENGE.md) und die [Regalbindungs- und Zugangsproben](docs/REGALBINDUNG.md) lesen. Q47–Q54 sind bestätigt. A14 ist lokal im Bedienablauf geprüft; lokale und synthetische Ergebnisse zu A15–A17 sind keine Freigabe für echte Anbieteroperationen oder Kontenzusammenführungen. Signierte APK und physische Abnahme separat nachweisen.
+Für den Quellstand 0.8.2 Build 12 zuerst die [Übergabe](docs/ROADMAP.md), den [Galerie-Arbeitsplan](docs/GALERIE-UND-ZUGAENGE.md) und die [Regalbindungs- und Zugangsproben](docs/REGALBINDUNG.md) lesen. Q47–Q54 sind bestätigt. A14 ist lokal im Bedienablauf geprüft; lokale und synthetische Ergebnisse zu A15–A17 sind keine Freigabe für echte Anbieteroperationen oder Kontenzusammenführungen. A18 ergänzt den initialen Abruf öffentlicher Bilder für eigene Einträge bei Zustimmung. Signierte APK und physische Abnahme separat nachweisen.
 
 ## Bei der Entwicklung
 

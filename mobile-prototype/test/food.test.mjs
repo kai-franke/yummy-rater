@@ -8,6 +8,10 @@ import {
   queueLookup,
   clearLookup,
   collectLookups,
+  shelfLookupMode,
+  shelfLookupKey,
+  collectShelfLookups,
+  applyShelfLookups,
 } from '../food.mjs';
 import { initial, lookup } from '../catalog.mjs';
 
@@ -30,7 +34,7 @@ test('Only public product fields and a small front image are requested for a val
     calls.push(url);
     assert.equal(options.credentials, 'omit');
     assert.equal(options.redirect, 'error');
-    assert.match(options.headers['User-Agent'], /YummyRater\/0\.8\.0/);
+    assert.match(options.headers['User-Agent'], /YummyRater\/0\.8\.2/);
     return url === image
       ? new Response(new Uint8Array([255, 216, 255, 217]), {
           headers: { 'Content-Type': 'image/jpeg' },
@@ -208,7 +212,7 @@ test('An offline photo wins over late image suggestions while missing text is fi
   assert.equal(updated.note, 'Mild');
 });
 
-test('A4: only saved offline gaps with consent can start a shelf lookup', async () => {
+test('A4: offline metadata lookup still requires explicitly queued saved gaps with consent', async () => {
   const saved = { ...draft, saved: true };
   const rows = [
     queueLookup(draft, true, true),
@@ -276,4 +280,91 @@ test('A4: an unavailable service keeps work pending, a confirmed miss ends it an
   assert.equal(calls, 1);
   assert.equal(enrich(other, result.get(pending.id)), other);
   assert.deepEqual(enrich(pending, result.get(pending.id)), clearLookup(pending));
+});
+
+
+test('Migrated rows without offline intent get only missing shelf thumbnails; private, shared, cached and deliberately cleared rows do not', async () => {
+  const saved = { ...draft, saved: true, name: 'Mein Glas', rating: 4, note: 'Privat', order: 20 };
+  const another = { ...lookup([], '036000291452'), saved: true, name: 'Zweite Packung', order: 19 };
+  const manual = { ...another, manual: { preview: true }, preview: null };
+  const privatePhoto = { ...another, ownPhoto: 'pack-local.jpg' };
+  const sharedOnly = { ...another, saved: false, shared: { name: 'Kontakt' } };
+  const cached = { ...another, preview: 'cached' };
+  const rows = [saved, manual, privatePhoto, sharedOnly, cached, initial.rows[0]];
+  assert.deepEqual(rows.map(p => shelfLookupMode(p)), ['image', null, null, null, null, null]);
+  assert.notEqual(shelfLookupKey([]), shelfLookupKey(rows));
+  const requests = [];
+  const client = foodClient(async (url) => {
+    requests.push(url);
+    return url === image ? new Response(new Uint8Array([255, 216, 255, 217]), {
+      headers: { 'Content-Type': 'image/jpeg' },
+    }) : found();
+  });
+  const { answers } = await collectShelfLookups(rows, 'de', client, () => true);
+  assert.deepEqual(requests.length, 2);
+  assert.doesNotMatch(requests.join(''), /Glas|Privat|Kontakt|pack-local/);
+  const old = [saved];
+  const next = applyShelfLookups(old, answers);
+  assert.match(next[0].preview, /^data:image\/jpeg;base64,/);
+  assert.equal(next[0].name, saved.name);
+  assert.equal(next[0].brand, saved.brand);
+  assert.equal(next[0].description, saved.description);
+  assert.equal(next[0].rating, saved.rating);
+  assert.equal(next[0].note, saved.note);
+  assert.equal(next[0].order, saved.order);
+  assert.equal(shelfLookupKey(next), '[]');
+  assert.equal(needsLookup(next[0]), true); // description/brand can still be fetched in detail
+  assert.equal((await collectShelfLookups(next, 'de', client, () => true)).answers.size, 0);
+  // The result for the old version must not resurrect a removed image, replace
+  // a private photo, change a new code, or recreate a deleted product.
+  for (const changed of [
+    [{ ...saved, manual: { preview: true } }],
+    [{ ...saved, ownPhoto: 'pack-new.jpg' }],
+    [{ ...saved, code: another.code }],
+    [],
+  ]) assert.equal(applyShelfLookups(changed, answers), changed);
+  const current = [{ ...saved, rating: 5, note: 'Neues Urteil' }];
+  const merged = applyShelfLookups(current, answers);
+  assert.equal(merged[0].rating, 5);
+  assert.equal(merged[0].note, 'Neues Urteil');
+});
+
+test('Shelf lookup batches are bounded; confirmed misses and partial results persist an expiry; failures stop before further calls', async () => {
+  const items = [];
+  for (let n = 10000000; items.length < 5; n++) {
+    const p = lookup([], String(n));
+    if (p) items.push({ ...p, saved: true, name: 'Import', rating: 3, order: n });
+  }
+  let calls = 0;
+  const client = foodClient(async () => { calls++; return new Response(null, { status: 404 }); });
+  const first = await collectShelfLookups(items, 'de', client, () => true);
+  assert.equal(calls, 3);
+  assert.equal(first.answers.size, 3);
+  const after = applyShelfLookups(items, first.answers);
+  assert.equal(after[0].off.status, 'unknown');
+  assert.equal(shelfLookupMode(after[0]), null);
+  assert.equal(shelfLookupMode(after[0], after[0].off.imageUntil + 1), 'image');
+  // Image-only attempts do not suppress a later explicit detail lookup for text.
+  assert.equal(needsLookup(after[0]), true);
+  const second = await collectShelfLookups(after, 'de', client, () => true);
+  assert.equal(calls, 5);
+  assert.equal(second.answers.size, 2);
+  assert.equal(shelfLookupKey(applyShelfLookups(after, second.answers)), '[]');
+  const data = await collectShelfLookups(items, 'de', {
+    lookup: async () => ({ status: 'limited', retryAt: Date.now() + 60000 }),
+  }, () => true);
+  assert.equal(data.stopped, false);
+  assert.ok(data.retryAt > Date.now());
+  calls = 0;
+  const failed = await collectShelfLookups(items, 'de', {
+    lookup: async () => { calls++; return { status: 'unavailable' }; },
+  }, () => true);
+  assert.equal(failed.stopped, true);
+  assert.equal(calls, 1);
+  assert.equal(failed.answers.size, 0);
+  let permitted = true;
+  const cancelled = await collectShelfLookups(items, 'de', {
+    lookup: async () => { permitted = false; return { status: 'unknown', key: items[0].id, until: Date.now() + 1000 }; }
+  }, () => permitted);
+  assert.equal(cancelled.answers.size, 0);
 });

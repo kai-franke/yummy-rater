@@ -6,7 +6,7 @@ const examples = new Set([...seed.map((p) => gtin(p.code)), gtin('2000000000091'
 const fields = ['name', 'brand', 'description', 'preview'];
 const allowedImage =
   /^https:\/\/images\.openfoodfacts\.org\/images\/products\/(?:\d+\/)+front_[a-z]{2}\.\d+\.(?:100|200|400)\.jpg$/;
-const headers = { 'User-Agent': 'YummyRater/0.8.0 (https://github.com/kai-franke/yummy-rater)' };
+const headers = { 'User-Agent': 'YummyRater/0.8.2 (https://github.com/kai-franke/yummy-rater)' };
 
 function missing(p, key) {
   if (p.manual?.[key]) return false;
@@ -19,17 +19,23 @@ export function needsImage(p) {
   return missing(p, 'preview');
 }
 
+// Image-only attempts have their own refresh deadline in the existing source
+// metadata. They must not prevent a later explicit detail view from filling
+// missing text. An earlier full product lookup still throttles both kinds.
+export function needsImageLookup(p, now = Date.now()) {
+  return needsImage(p) && now >= Math.max(p.off?.until ?? 0, p.off?.imageUntil ?? 0);
+}
+
 export function needsLookup(p, now = Date.now()) {
   const key = gtin(p.code || '');
-  return (
-    !!key &&
-    !examples.has(key) &&
-    (!p.off || now >= p.off.until) &&
-    fields.some((field) => missing(p, field))
+  return !!key && !examples.has(key) && (
+    (now >= (p.off?.until ?? 0) && fields.slice(0, 3).some(field => missing(p, field))) ||
+    needsImageLookup(p, now)
   );
 }
 
-// Persist the intent with the entry. Never infer it from all barcodes on the shelf.
+// Preserve explicit offline-lookup intent. Shelf image retrieval is separately
+// restricted to missing, non-manual images of saved own entries.
 export function queueLookup(p, enabled, offline) {
   const pending = enabled && p.saved && (offline || p.pendingLookup) && needsLookup(p);
   if (pending) return { ...p, pendingLookup: true };
@@ -48,11 +54,82 @@ export async function collectLookups(rows, lang, client, current) {
   for (const p of rows) {
     if (!current()) break;
     if (!p.saved || !p.pendingLookup || !needsLookup(p)) continue;
-    const result = await client.lookup(p.code, lang, needsImage(p));
+    const result = await client.lookup(p.code, lang, needsImageLookup(p));
     if (result.status === 'limited' || result.status === 'unavailable') break;
     if (result.fields || result.status === 'unknown') answers.set(p.id, result);
   }
   return answers;
+}
+
+// General metadata is still fetched automatically only for explicitly queued
+// offline entries. The shelf may also hydrate a missing public preview, but
+// never from a shared-only, demo, unidentifiable, private-photo or cleared row.
+export function shelfLookupMode(p, now = Date.now()) {
+  if (!p.saved || !needsLookup(p, now)) return null;
+  if (p.pendingLookup) return 'pending';
+  return needsImageLookup(p, now) ? 'image' : null;
+}
+
+export function shelfLookupKey(rows, now = Date.now()) {
+  return JSON.stringify(rows.flatMap(p => {
+    const mode = shelfLookupMode(p, now);
+    return mode ? [[p.id, gtin(p.code), mode, needsImageLookup(p, now)]] : [];
+  }));
+}
+
+// A small sequential batch bounds the size of one durable sync operation and
+// makes successful thumbnails visible while the rest of the shelf is queued.
+// A rate-limit pause from the local rolling window can resume in this visit;
+// a service failure or upstream rate limit waits for the next visit/reconnect.
+export async function collectShelfLookups(rows, lang, client, current, limit = 3) {
+  const answers = new Map();
+  let retryAt = null;
+  let stopped = false;
+  let count = 0;
+  for (const p of rows) {
+    if (!current() || count >= limit) break;
+    const mode = shelfLookupMode(p);
+    if (!mode) continue;
+    count++;
+    const result = await client.lookup(p.code, lang, needsImageLookup(p));
+    if (!current()) break;
+    if (result.status === 'limited' || result.status === 'unavailable') {
+      retryAt = result.status === 'limited' ? result.retryAt ?? null : null;
+      stopped = retryAt === null;
+      break;
+    }
+    if (result.fields || result.status === 'unknown') answers.set(p.id, { mode, result });
+  }
+  return { answers, retryAt, stopped };
+}
+
+// Re-read the current row on the UI side. A deletion, change of barcode,
+// manual removal or newly chosen private image wins over late public bytes.
+// A confirmed miss or partial result is remembered durably to avoid a scan
+// on every render/restart. Previously cached previews are never replaced.
+export function applyShelfLookups(rows, answers) {
+  let changed = false;
+  const next = rows.map(p => {
+    const answer = answers.get(p.id);
+    if (!answer || shelfLookupMode(p) !== answer.mode ||
+        answer.result.key !== gtin(p.code || '')) return p;
+    const { mode, result } = answer;
+    let enriched;
+    if (mode === 'pending') {
+      enriched = enrich(p, result);
+      if (result.status === 'unknown' && result.until) {
+        enriched = { ...enriched, off: { until: result.until, status: result.status } };
+      }
+    } else {
+      // A regular shelf visit only obtains a preview; it does not fill or
+      // overwrite text fields as a side effect of viewing the collection.
+      enriched = { ...p, off: { ...p.off, imageUntil: result.until, status: p.off?.status ?? result.status } };
+      if (result.fields?.preview && needsImage(p)) enriched.preview = result.fields.preview;
+    }
+    if (enriched !== p) changed = true;
+    return enriched;
+  });
+  return changed ? next : rows;
 }
 
 // Only fill gaps. In particular never spread an API response over a personal entry.
@@ -60,7 +137,7 @@ export function enrich(p, result) {
   if (!result?.key || result.key !== gtin(p.code || '')) return p;
   if (result.status === 'unknown') return clearLookup(p);
   if (!result.fields) return p;
-  const next = { ...clearLookup(p), off: { until: result.until, status: result.status } };
+  const next = { ...clearLookup(p), off: { ...p.off, until: result.until, status: result.status } };
   for (const field of fields) {
     if (missing(p, field) && result.fields[field]) next[field] = result.fields[field];
   }
@@ -131,7 +208,8 @@ export function foodClient(request, now = Date.now) {
     const hit = cache.get(id);
     if (hit && hit.until > now()) return hit;
     while (times.length && times[0] <= now() - 60000) times.shift();
-    if (now() < blockedUntil || times.length >= 30) return { status: 'limited' };
+    if (now() < blockedUntil) return { status: 'limited' };
+    if (times.length >= 30) return { status: 'limited', retryAt: times[0] + 60000 };
     times.push(now());
     const task = download(code, key, locale, withImage, generation);
     pending.set(id, task);

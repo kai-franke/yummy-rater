@@ -77,6 +77,11 @@ function reconcile(from, local, current) {
     const suggested = ['name', 'brand', 'description', 'preview'].includes(key);
     // An automatic suggestion cannot replace a correction or an intentional blank.
     if (suggested && !local.manual?.[key] && current.manual?.[key]) continue;
+    // Two devices may automatically download a missing public image in
+    // different locales. Keep the already confirmed thumbnail rather than
+    // asking the person to resolve a conflict between derived previews.
+    if (key === 'preview' && !local.manual?.preview && !from.preview &&
+        !from.photo && local.preview && current.preview && !sameField(from, current, key)) continue;
     if (
       !sameField(from, current, key) &&
       !(suggested && local.manual?.[key] && !current.manual?.[key])
@@ -84,7 +89,12 @@ function reconcile(from, local, current) {
       conflicts.push(key);
     proposed = copyField(proposed, local, key);
   }
-  if (local.off && !equal(local.off, from.off)) proposed.off = local.off;
+  if (local.off && !equal(local.off, from.off)) {
+    // Image-only attempts and text lookups can complete on different devices.
+    // Merge the changed cache fields, not personal fields or stale deadlines.
+    const updates = Object.fromEntries(Object.entries(local.off).filter(([key, value]) => !equal(value, from.off?.[key])));
+    proposed.off = { ...current.off, ...updates };
+  }
   return { proposed, conflicts };
 }
 

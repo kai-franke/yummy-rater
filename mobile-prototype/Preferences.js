@@ -55,8 +55,8 @@ export default function Preferences({
         </Label>
         <Label>
           {t(
-            'Open Food Facts kann beim Öffnen fehlende Angaben und Bilder ergänzen. Speichere offline und die App holt den Abruf bei Verbindung nach. Deine Eingaben haben Vorrang.',
-            'Open Food Facts can fill in missing details and images when you open a product. If you save offline, the app checks again when you reconnect. Your entries take priority.',
+            'Open Food Facts kann beim Öffnen eines Produkts fehlende Angaben und Bilder ergänzen. Für eigene Produkte lädt das Regal fehlende Bilder bei Verbindung automatisch nach. Auch offline vorgemerkte Abrufe werden nachgeholt. Deine Eingaben haben Vorrang.',
+            'Open Food Facts can fill in missing details and images when you open a product. The shelf also downloads missing images for your own products when online, and resumes lookups queued offline. Your entries take priority.',
           )}
         </Label>
         <Label color={c.subtle} size={15}>

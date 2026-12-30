@@ -2,9 +2,15 @@
 
 [Produkt](../PRODUCT.md) · [Prototyp einrichten](../mobile-prototype/README.md) · [Testblatt](Scantest.pdf) · [Abnahmefälle](MVP.md)
 
+## Vorabstand 0.8.2 · Build 12
+
+**Quellstand, noch keine signierte Build-12-APK.** Die bestehende Installation von [0.8.1 Build 11](https://github.com/kai-franke/yummy-rater/tree/android-0.8.1) behalten. Im autorisierten Android-Buildumfeld den unten beschriebenen bisherigen Testschlüssel nutzen sowie Paket, Zertifikat, Prüfsumme, ARM64 und Manifest verifizieren. Anschließend die signierte Version darüber installieren, nicht deinstallieren.
+
+Für A18 auf einem isolierten Testkonto mit synthetischen Produkten die Vorschauen im eigenen Regal bei eingeschaltetem Abruf ohne Detailansicht prüfen. In einem zweiten Test mit ausgeschaltetem Abruf darf keine neue Vorschau aus dem Netz erscheinen. Bereits heruntergeladene Bilder bleiben im Flugmodus nach Neustart sichtbar. Ein eigenes Produktfoto und eine bewusst entfernte Vorschau haben Vorrang. Den Ablauf mit frisch synchronisierten Einträgen wiederholen. Keine echten Konten löschen oder Teständerungen im migrierten Regal vornehmen.
+
 ## Vorabstand 0.8.1 · Build 11
 
-**Quellstand, keine zum Download freigegebene APK.** Paketkennung bleibt `app.yummyrater.prototype`. Version und Buildnummer sind für ein direktes Testupdate von 0.8.0 vorbereitet. Die unten verlinkte APK für **0.8.0** ist keine 0.8.1. Die lokalen Galerieprüfungen stehen im [Arbeitsplan](GALERIE-UND-ZUGAENGE.md); der [Pilotprüflauf](PILOT.md) ist davon getrennt.
+**Historischer Quellstand:** Die signierte ARM64-Testversion wurde inzwischen auf [android-0.8.1](https://github.com/kai-franke/yummy-rater/tree/android-0.8.1) veröffentlicht. Paketkennung bleibt `app.yummyrater.prototype`. Version und Buildnummer sind für ein direktes Testupdate von 0.8.0 vorbereitet. Die unten verlinkte APK für **0.8.0** ist keine 0.8.1. Die lokalen Galerieprüfungen stehen im [Arbeitsplan](GALERIE-UND-ZUGAENGE.md); der [Pilotprüflauf](PILOT.md) ist davon getrennt.
 
 1. In der bisherigen privaten Build-Umgebung den tatsächlich geprüften Staging-Commit auschecken, die Paketverzeichnisse aus ihren Lockdateien installieren und `npm run test:pilot` ausführen. Für einen Anbietertest nur das isolierte Testprojekt verwenden. Abweichungen notieren.
 2. Wie im Abschnitt zum **ARM64-Testpaket** bauen und ausschließlich mit dem bisherigen Testschlüssel über `mobile-prototype/scripts/sign-android.sh` signieren. Keinen Ersatzschlüssel erzeugen oder veröffentlichen. Das Skript prüft Paketname, Version, ARM64, bekanntes Zertifikat, v2/v3, 16-KiB-Ausrichtung und verbotene Berechtigungen im tatsächlich gebauten Manifest: insbesondere breite Medien-/Dateirechte, Audio sowie Zugriff auf Standort-Metadaten. Eine lokale Probe mit synthetischen Manifesten ist kein Nachweis für eine gebaute APK.
